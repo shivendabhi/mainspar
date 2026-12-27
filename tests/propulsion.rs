@@ -7,7 +7,7 @@ use mainspar::Scalar;
 use mainspar::aero::Air;
 use mainspar::design::{Battery, Motor, Motors, Power, Propeller};
 use mainspar::power::{
-    BladeGeometry, OperatingPoint, Places, PowerError, PowerModel, Rotor, Station,
+    BATTERY, BladeGeometry, OperatingPoint, PowerError, PowerModel, Rotor, Station,
 };
 use nalgebra::SVector;
 use num_dual::gradient;
@@ -324,14 +324,7 @@ fn two_motors_share_one_battery() {
 /// Every output of an operating point, and the masses and energy of its parts.
 fn outputs<T: Scalar>(model: &PowerModel, x: &[T]) -> [T; 17] {
     let p = operate(model, Motors::Two, x);
-    let nowhere = [T::from(0.0); 3];
-    let places = Places {
-        motors: nowhere,
-        propellers: nowhere,
-        controllers: nowhere,
-        battery: nowhere,
-    };
-    let parts = model.mass_items(&power(x), Motors::Two, &places);
+    let parts = model.mass_items(&power(x), Motors::Two, [T::from(0.0); 3]);
     [
         p.thrust,
         p.shaft_torque,
@@ -386,21 +379,16 @@ fn gradients_match_a_numerical_check() {
 #[test]
 fn mass_lines_have_the_names_that_sizing_looks_up() {
     let model = PowerModel::new().unwrap();
-    let places = Places {
-        motors: [0.1, 0.0, 0.0],
-        propellers: [0.0; 3],
-        controllers: [0.2, 0.0, 0.0],
-        battery: [0.3, 0.0, 0.0],
-    };
-    let parts = model.mass_items(&power(&POINT), Motors::Two, &places);
+    let position = [0.1, 0.0, 0.0];
+    let parts = model.mass_items(&power(&POINT), Motors::Two, position);
     let names: Vec<_> = parts.iter().map(|part| part.name.0.as_ref()).collect();
     assert_eq!(
         names,
-        ["motors", "propellers", "speed controllers", "battery"]
+        ["motors", "propellers", "speed controllers", BATTERY]
     );
     assert_eq!(parts[0].mass, 2.0 * POINT[2]);
     assert_eq!(parts[3].mass, POINT[4]);
-    assert_eq!(parts[3].position, places.battery);
+    assert!(parts.iter().all(|part| part.position == position));
     // Two 11 inch APC propellers weigh about 23 g each.
     assert!((0.035..0.060).contains(&parts[1].mass), "{}", parts[1].mass);
 }

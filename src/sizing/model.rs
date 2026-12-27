@@ -12,7 +12,7 @@ use crate::loads::{GRAVITY, LoadRequirements, larger};
 use crate::mass::{Basis, MassItem, MassList, SourceId};
 use crate::material::{Estimate, Properties, PropertyError};
 use crate::mission::{Mission, MissionError, Rules, check_all, is_positive, is_zero_or_more};
-use crate::power::{OperatingPoint, Places};
+use crate::power::{BATTERY, OperatingPoint};
 use crate::sizing::{Models, SizingError};
 use crate::structure::{Construction, Style, boom_slope, mass_list};
 use crate::updates::MassUpdates;
@@ -603,7 +603,6 @@ impl<'a> Aircraft<'a> {
         takeoff_mass: T,
         balance: T,
     ) -> Result<Balanced<T>, SizingError> {
-        const BATTERY: &str = "battery";
         let zero = T::from(0.0);
         let wing = [design.wing.x, zero, zero];
         let payload = self.brief.mission.payload;
@@ -615,13 +614,6 @@ impl<'a> Aircraft<'a> {
                 zero,
                 zero,
             ],
-        };
-        let places = Places {
-            motors,
-            propellers: motors,
-            controllers: motors,
-            // The battery moves below, to balance the aircraft.
-            battery: wing,
         };
         let half_payload = 0.5 * payload.size[0];
         let avionics = [
@@ -636,10 +628,11 @@ impl<'a> Aircraft<'a> {
             position,
             basis,
         };
+        // The battery starts with the motors, and moves below to balance the aircraft.
         let mut equipment =
             self.models
                 .power
-                .mass_items(&design.power, self.concept.motors, &places);
+                .mass_items(&design.power, self.concept.motors, motors);
         if self.concept.motors == Motors::Two {
             let both = design.power.motor.mass * 2.0;
             let Estimate { value, low, high } = self.pod_share;
