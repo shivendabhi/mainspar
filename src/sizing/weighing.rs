@@ -4,7 +4,6 @@ use crate::Scalar;
 use crate::design::{Design, Lift, Motors};
 use crate::loads::LoadRequirements;
 use crate::mass::{Basis, MassItem, MassList, SourceId};
-use crate::material::Estimate;
 use crate::power::BATTERY;
 use crate::sizing::geometry::{AVIONICS_LENGTH, NOSE_LENGTH};
 use crate::sizing::problem::Problem;
@@ -64,39 +63,22 @@ impl Problem<'_> {
             self.models
                 .power
                 .mass_items(&design.power, self.concept.motors, motors);
-        if self.concept.motors == Motors::Two {
-            let both = design.power.motor.mass * 2.0;
-            equipment.push(allowance("motor pods", both, &self.pod_share, motors));
+        match self.concept.motors {
+            Motors::One => {}
+            Motors::Two => {
+                let mass = design.power.motor.mass * self.concept.motors.count() * self.pod_share;
+                equipment.push(MassItem::calculated("motor pods", mass, motors));
+            }
         }
         equipment.push(given("payload", mission.payload.mass, at(wing_x)));
         equipment.push(given("avionics", avionics.mass, at(behind_payload)));
-        if self.concept.lift == Lift::Flapped {
-            let servos = T::from(avionics.flap_mass);
-            equipment.push(allowance(
-                "flap servos",
-                servos,
-                &self.flap_hardware,
-                at(wing_x),
-            ));
+        match self.concept.lift {
+            Lift::Plain => {}
+            Lift::Flapped => {
+                let mass = T::from(avionics.flap_mass) * self.flap_hardware;
+                equipment.push(MassItem::calculated("flap servos", mass, at(wing_x)));
+            }
         }
         equipment
-    }
-}
-
-/// A part that weighs `share` of what it belongs to.
-fn allowance<T: Scalar>(
-    name: &'static str,
-    of: T,
-    share: &Estimate,
-    position: [T; 3],
-) -> MassItem<T> {
-    MassItem {
-        name: name.into(),
-        mass: of * share.value,
-        position,
-        basis: Basis::Assumed {
-            low: of.re() * share.low,
-            high: of.re() * share.high,
-        },
     }
 }

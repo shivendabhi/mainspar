@@ -9,7 +9,6 @@ mod surface;
 
 pub use body::{BodyConstruction, CrossSection, Formers, Plate, PlateSize, Truss};
 pub use boom::{BoomConstruction, boom_slope};
-pub(crate) use range::Spread;
 pub use range::mass_range;
 pub use style::{BodyStyle, Style, TailStyle, WingStyle};
 pub use surface::{Ribs, Skin, Spar, Strip, SurfaceConstruction, SurfaceLoads, surface_items};

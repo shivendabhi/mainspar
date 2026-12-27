@@ -6,8 +6,8 @@ mod common;
 
 use std::time::Instant;
 
-use mainspar::design::{Aircraft, Concept, Lift, Motors, Outcome, TailShape};
-use mainspar::sizing::size;
+use mainspar::design::{Concept, Lift, Motors, TailShape};
+use mainspar::sizing::{Aircraft, Outcome, size};
 
 const STARTS: usize = 16;
 
@@ -93,7 +93,7 @@ fn print(name: &str, aircraft: &Aircraft) {
     table(
         "results",
         &[
-            ("takeoff mass", performance.lift / mainspar::loads::GRAVITY),
+            ("takeoff mass", performance.takeoff_mass()),
             ("mass", aircraft.masses.total()),
             ("drag", drag.total()),
             ("induced drag", drag.induced),

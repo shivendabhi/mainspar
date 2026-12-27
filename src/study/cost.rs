@@ -118,7 +118,7 @@ impl Solved {
                 models,
             ) {
                 Ok(problem) => Ok((moved, problem.aircraft(&x)?.requirements)),
-                Err(SizingError::Mission(_)) => Ok((value, nominal.clone())),
+                Err(SizingError::Brief(_)) => Ok((value, nominal.clone())),
                 Err(error) => Err(error),
             };
             let (low, easier) = requirements_at(value - step)?;

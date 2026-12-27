@@ -5,7 +5,7 @@ use nalgebra::{SMatrix, SVector};
 use super::search::MAX_EVALUATIONS;
 use super::*;
 use crate::aero::Grid;
-use crate::design::{Aircraft, Lift, Motors, TailShape};
+use crate::design::{Lift, Motors, TailShape};
 use crate::fixtures::{brief, models};
 use crate::mass::SourceId;
 use crate::mission::Mission;
@@ -275,7 +275,7 @@ fn a_long_climb_ends_before_arrival() {
 #[test]
 fn a_distance_too_short_for_the_climb_is_an_error() {
     let result = size(&long_climb(6e3), Concept::default(), &models(), 1);
-    assert!(matches!(result, Err(SizingError::Mission(_))), "{result:?}");
+    assert!(matches!(result, Err(SizingError::Brief(_))), "{result:?}");
 }
 
 fn long_climb(distance: f64) -> Brief {
@@ -319,7 +319,7 @@ fn a_mission_without_a_climb_rate_is_an_error() {
         ..brief()
     };
     let result = size(&brief, Concept::default(), &models(), 1);
-    assert!(matches!(result, Err(SizingError::Mission(_))), "{result:?}");
+    assert!(matches!(result, Err(SizingError::Brief(_))), "{result:?}");
 }
 
 #[test]

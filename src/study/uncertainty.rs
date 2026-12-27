@@ -1,5 +1,7 @@
 //! The uncertain inputs of the models, and which concepts each of them moves in.
 
+use std::collections::BTreeSet;
+
 use crate::design::{Concept, Lift, Motors, TailShape};
 use crate::material::Bound;
 use crate::sizing::{Brief, Models, Problem, SizingError};
@@ -37,7 +39,7 @@ enum Model {
 }
 
 /// The concepts that an error is common to.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Affects {
     All,
     Wings(Lift),
@@ -133,18 +135,19 @@ impl Input {
 impl Affects {
     /// The separate errors of one constant, for the concepts that are compared.
     fn of(name: &str, concepts: &[Concept]) -> impl Iterator<Item = Self> {
-        let separate = if OF_AIRFOIL.contains(&name) {
-            vec![Self::Wings(Lift::Plain), Self::Wings(Lift::Flapped)]
-        } else if OF_DRIVE.contains(&name) {
-            vec![Self::Drives(Motors::One), Self::Drives(Motors::Two)]
-        } else if OF_VEE_TAIL.contains(&name) {
-            vec![Self::Tails(TailShape::Vee)]
-        } else {
-            vec![Self::All]
+        let affects = |concept: &Concept| {
+            if OF_AIRFOIL.contains(&name) {
+                Some(Self::Wings(concept.lift))
+            } else if OF_DRIVE.contains(&name) {
+                Some(Self::Drives(concept.motors))
+            } else if OF_VEE_TAIL.contains(&name) {
+                (concept.tail == TailShape::Vee).then_some(Self::Tails(concept.tail))
+            } else {
+                Some(Self::All)
+            }
         };
-        separate
-            .into_iter()
-            .filter(|affects| concepts.iter().any(|concept| affects.includes(*concept)))
+        let separate: BTreeSet<Self> = concepts.iter().filter_map(affects).collect();
+        separate.into_iter()
     }
 
     fn includes(self, concept: Concept) -> bool {
@@ -153,6 +156,29 @@ impl Affects {
             Self::Wings(lift) => concept.lift == lift,
             Self::Drives(motors) => concept.motors == motors,
             Self::Tails(tail) => concept.tail == tail,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fixtures::models;
+
+    /// A name that no model has would quietly count its input as common to all concepts.
+    #[test]
+    fn inputs_with_separate_errors_are_in_the_models() {
+        let models = models();
+        let aerodynamics = models.aerodynamics.constants();
+        for name in OF_AIRFOIL.iter().chain(&OF_VEE_TAIL) {
+            assert!(
+                aerodynamics.uncertain().any(|known| known == *name),
+                "{name}"
+            );
+        }
+        let power = models.power.constants();
+        for name in OF_DRIVE {
+            assert!(power.uncertain().any(|known| known == name), "{name}");
         }
     }
 }

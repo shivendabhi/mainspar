@@ -102,7 +102,7 @@ fn masses_along(
         match Problem::new(&brief, contender.entry.concept, models) {
             Ok(problem) => Ok(problem.follow(start)),
             // The number went past what a mission allows.
-            Err(SizingError::Mission(_)) => Ok(None),
+            Err(SizingError::Brief(_)) => Ok(None),
             Err(error) => Err(error),
         }
     };

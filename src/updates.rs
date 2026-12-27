@@ -43,7 +43,7 @@ struct Update {
 
 impl MassUpdates {
     /// `calculated` is the list, without updates, of the design that the known masses belong
-    /// to. [`Aircraft::calculated`](crate::design::Aircraft::calculated) holds it.
+    /// to. [`Aircraft::calculated`](crate::sizing::Aircraft::calculated) holds it.
     pub fn new(calculated: &MassList<f64>, known: Vec<KnownMass>) -> Result<Self, UpdateError> {
         let mut given = vec![false; calculated.items.len()];
         let mut updates = Vec::new();

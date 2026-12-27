@@ -12,11 +12,10 @@ mod cost;
 mod trade;
 mod uncertainty;
 
-use crate::design::{Aircraft, Concept};
-use crate::material::{Bound, Estimate};
+use crate::design::Concept;
+use crate::material::{Bound, Estimate, Spread};
 use crate::parallel::try_in_parallel;
-use crate::sizing::{Brief, Found, Models, Problem, Requirement, SizingError};
-use crate::structure::Spread;
+use crate::sizing::{Aircraft, Brief, Found, Models, Problem, Requirement, SizingError};
 use uncertainty::Input;
 
 pub use cost::Cost;
@@ -47,7 +46,13 @@ impl Study {
 
     /// Whether another concept may be as light as the lightest.
     pub fn is_tie(&self) -> bool {
-        self.ranked.iter().skip(1).any(Contender::ties)
+        self.ranked.iter().skip(1).any(Contender::is_near_lightest)
+    }
+
+    /// Whether this concept ties for the lowest mass. The lightest does when another one
+    /// ties with it.
+    pub fn ties(&self, contender: &Contender) -> bool {
+        self.is_tie() && contender.is_near_lightest()
     }
 }
 
@@ -68,7 +73,7 @@ pub struct Contender {
     pub behind: Estimate,
     /// What moves `behind`, from the largest change to the smallest.
     pub drivers: Vec<Driver>,
-    /// What each number in the mission and the rules costs, from the most expensive to
+    /// What the numbers of the mission and the rules cost, from the most expensive to
     /// the cheapest. It is `None` when the mass does not change smoothly.
     pub costs: Option<Vec<Cost>>,
     /// The scaled unknowns of the aircraft, to start other searches from.
@@ -78,7 +83,7 @@ pub struct Contender {
 impl Contender {
     /// Whether this concept may be as light as the lightest, or so close that the difference
     /// means nothing.
-    pub fn ties(&self) -> bool {
+    fn is_near_lightest(&self) -> bool {
         let lightest = self.mass.value - self.behind.value;
         self.behind.low < SMALLEST_LEAD * lightest
     }
@@ -88,7 +93,7 @@ impl Contender {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Failure {
     pub entry: Entry,
-    /// The demands in the way, as in [`crate::design::Outcome::DoesNotClose`].
+    /// The demands in the way, as in [`crate::sizing::Outcome::DoesNotClose`].
     pub limiting: Vec<Requirement<f64>>,
     /// The inputs that let it fly, each alone at the end of its range that is named.
     pub flies_with: Vec<String>,

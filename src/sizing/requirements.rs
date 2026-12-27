@@ -1,9 +1,10 @@
 //! Everything that an aircraft must meet, in one list.
 
 use crate::Scalar;
-use crate::design::{Design, Motors, Performance};
+use crate::design::{Design, Motors};
 use crate::loads::{GRAVITY, LoadRequirements, larger};
 use crate::power::OperatingPoint;
+use crate::sizing::Performance;
 use crate::sizing::geometry::{AVIONICS_LENGTH, NOSE_LENGTH};
 use crate::sizing::problem::Problem;
 use crate::structure::boom_slope;
@@ -149,13 +150,17 @@ impl Problem<'_> {
         list.push(
             at_least("thrust in cruise", performance.cruise_power.thrust, drag).of(Kind::Balance),
         );
-        if self.concept.motors == Motors::One {
-            let [width, height] = self.section;
-            list.push(at_least(
-                "propeller around the body",
-                design.power.propeller.diameter,
-                rules.propeller_to_body * 0.5 * (width + height),
-            ));
+        match self.concept.motors {
+            Motors::One => {
+                let [width, height] = self.section;
+                list.push(at_least(
+                    "propeller around the body",
+                    design.power.propeller.diameter,
+                    rules.propeller_to_body * 0.5 * (width + height),
+                ));
+            }
+            // The propellers are clear of the body.
+            Motors::Two => {}
         }
         for (names, point, shaft_speed) in [
             (

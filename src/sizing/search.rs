@@ -16,7 +16,7 @@ pub(super) const MAX_EVALUATIONS: usize = 150;
 pub(crate) enum Found {
     /// The scaled unknowns of the lightest aircraft.
     Lightest(Vec<f64>),
-    /// The demands in the way, as in [`Outcome::DoesNotClose`](crate::design::Outcome).
+    /// The demands in the way, as in [`Outcome::DoesNotClose`](crate::sizing::Outcome).
     Nothing {
         limiting: Vec<Requirement<f64>>,
         /// The scaled unknowns of the aircraft that misses them by the least.

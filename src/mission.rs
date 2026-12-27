@@ -42,14 +42,14 @@ pub struct Payload {
 
 #[derive(Debug, Clone, Copy, PartialEq, Error)]
 #[error("the brief needs {0}")]
-pub struct MissionError(&'static str);
+pub struct BriefError(&'static str);
 
 /// The first of `checks` that is not met becomes the error.
 pub(crate) fn check_all(
     checks: impl IntoIterator<Item = (bool, &'static str)>,
-) -> Result<(), MissionError> {
+) -> Result<(), BriefError> {
     match checks.into_iter().find(|(met, _)| !met) {
-        Some((_, needed)) => Err(MissionError(needed)),
+        Some((_, needed)) => Err(BriefError(needed)),
         None => Ok(()),
     }
 }
@@ -67,7 +67,7 @@ impl Mission {
         standard_air(self.altitude, self.temperature)
     }
 
-    pub(crate) fn check(&self) -> Result<(), MissionError> {
+    pub(crate) fn check(&self) -> Result<(), BriefError> {
         check_all([
             (
                 is_zero_or_more(self.payload.mass),
@@ -225,7 +225,7 @@ impl Default for Rules {
 }
 
 impl Rules {
-    pub(crate) fn check(&self) -> Result<(), MissionError> {
+    pub(crate) fn check(&self) -> Result<(), BriefError> {
         check_all([
             (self.static_margin.is_finite(), "a static margin"),
             (
@@ -265,6 +265,9 @@ impl Rules {
     }
 
     pub(crate) fn loads<T: Scalar>(&self, mission: &Mission, cruise: T) -> LoadRequirements<T> {
+        // Both are assumptions. The wing has its flaps up at the speeds that load it most.
+        const WING_MAX_LIFT: f64 = 1.5;
+        const MAX_TIP_DEFLECTION: f64 = 0.15;
         LoadRequirements {
             manoeuvre_factor: self.manoeuvre_factor,
             airspeed: cruise * self.speed_margin,
@@ -272,9 +275,9 @@ impl Rules {
             gust_speed: self.gust_speed,
             safety_factor: self.safety_factor,
             landing_factor: self.landing_factor,
-            wing_max_lift: 1.5,
+            wing_max_lift: WING_MAX_LIFT,
             tail_max_lift: self.tail_max_lift,
-            max_tip_deflection: Some(0.15),
+            max_tip_deflection: Some(MAX_TIP_DEFLECTION),
         }
     }
 }

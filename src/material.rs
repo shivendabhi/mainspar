@@ -150,6 +150,31 @@ impl Properties {
     }
 }
 
+/// Sums of squared changes, downwards and upwards.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Spread {
+    below: f64,
+    above: f64,
+}
+
+impl Spread {
+    pub(crate) fn add(&mut self, change: f64) {
+        if change < 0.0 {
+            self.below += change * change;
+        } else {
+            self.above += change * change;
+        }
+    }
+
+    pub(crate) fn around(&self, value: f64) -> Estimate {
+        Estimate {
+            value,
+            low: value - self.below.sqrt(),
+            high: value + self.above.sqrt(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Solid {
     pub density: f64,

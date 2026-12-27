@@ -23,8 +23,8 @@ pub use blade::{BladeGeometry, Rotor, Station};
 use crate::Scalar;
 use crate::aero::{AeroError, Air};
 use crate::design::{Battery, Motors, Power};
-use crate::mass::{Basis, MassItem, PartName};
-use crate::material::{Bound, Estimate, Properties, PropertyError};
+use crate::mass::MassItem;
+use crate::material::{Bound, Properties, PropertyError};
 use battery::Pack;
 use blade::Twist;
 use motor::MotorFits;
@@ -241,30 +241,16 @@ impl PowerModel {
         position: [T; 3],
     ) -> Vec<MassItem<T>> {
         let count = motors.count();
-        let line = |name: &'static str, mass: T, basis| MassItem {
-            name: PartName::from(name),
-            mass,
-            position,
-            basis,
-        };
-        let estimated = |name, law: &PowerLaw, x: T| {
-            let mass = law.at(x) * count;
-            let Estimate { value, low, high } = law.coefficient;
-            let basis = Basis::Assumed {
-                low: mass.re() * low / value,
-                high: mass.re() * high / value,
-            };
-            line(name, mass, basis)
-        };
+        let line = |name: &'static str, mass: T| MassItem::calculated(name, mass, position);
+        let propeller = self.propeller_mass.at(power.propeller.diameter);
+        let controller = self
+            .controller_mass
+            .at(self.motor.greatest_current(&power.motor));
         vec![
-            line("motors", power.motor.mass * count, Basis::Calculated),
-            estimated("propellers", &self.propeller_mass, power.propeller.diameter),
-            estimated(
-                "speed controllers",
-                &self.controller_mass,
-                self.motor.greatest_current(&power.motor),
-            ),
-            line(BATTERY, power.battery.mass, Basis::Calculated),
+            line("motors", power.motor.mass * count),
+            line("propellers", propeller * count),
+            line("speed controllers", controller * count),
+            line(BATTERY, power.battery.mass),
         ]
     }
 
@@ -282,20 +268,20 @@ impl PowerModel {
 /// A value `coefficient * x^exponent`.
 #[derive(Debug, Clone, Copy)]
 struct PowerLaw {
-    coefficient: Estimate,
+    coefficient: f64,
     exponent: f64,
 }
 
 impl PowerLaw {
     fn read(constants: &Properties, group: &str) -> Result<Self, PropertyError> {
         Ok(Self {
-            coefficient: constants.estimate(&format!("{group}.coefficient"))?,
+            coefficient: constants.get(&format!("{group}.coefficient"))?,
             exponent: constants.get(&format!("{group}.exponent"))?,
         })
     }
 
     fn at<T: Scalar>(&self, x: T) -> T {
-        x.powf(self.exponent) * self.coefficient.value
+        x.powf(self.exponent) * self.coefficient
     }
 }
 

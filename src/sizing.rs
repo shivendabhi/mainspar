@@ -4,6 +4,7 @@
 // mass, in the order in which an engineer works them out. `requirements.rs` lists what the
 // aircraft must then meet, and `search.rs` looks for the lightest one that does.
 
+mod aircraft;
 mod brief;
 mod geometry;
 mod problem;
@@ -14,15 +15,16 @@ mod weighing;
 
 use thiserror::Error;
 
+pub use aircraft::{Aircraft, Outcome, Performance};
 pub use brief::{Avionics, Brief};
 pub(crate) use problem::Problem;
 pub use requirements::{Kind, Measure, Requirement};
 pub(crate) use search::Found;
 
 use crate::aero::{AeroError, Aerodynamics};
-use crate::design::{Concept, Outcome};
+use crate::design::Concept;
 use crate::material::PropertyError;
-use crate::mission::MissionError;
+use crate::mission::BriefError;
 use crate::power::{PowerError, PowerModel};
 
 #[derive(Debug, Clone, PartialEq, Error)]
@@ -34,7 +36,7 @@ pub enum SizingError {
     #[error(transparent)]
     Property(#[from] PropertyError),
     #[error(transparent)]
-    Mission(#[from] MissionError),
+    Brief(#[from] BriefError),
     #[error("the wing makes no lift in cruise")]
     NoLift,
     #[error("no starting point has a value. The last one failed because {0}")]

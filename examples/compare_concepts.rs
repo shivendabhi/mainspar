@@ -39,7 +39,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             behind.value,
             behind.low,
             behind.high,
-            if contender.ties() { "" } else { "  heavier" }
+            if study.ties(contender) { "  tie" } else { "" }
         );
     }
     for failure in &study.failed {
@@ -50,8 +50,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         None if study.ranked.is_empty() => println!("\nNo concept flies this mission."),
         None if !study.is_tie() => println!("\nNo clear winner."),
         None => {
-            let tied: Vec<_> = study.ranked.iter().filter(|c| c.ties()).collect();
-            let names: Vec<_> = tied.iter().map(|c| c.entry.name.as_str()).collect();
+            let tied = study.ranked.iter().filter(|c| study.ties(c));
+            let names: Vec<_> = tied.map(|c| c.entry.name.as_str()).collect();
             println!("\nA tie between: {}.", names.join("; "));
         }
     }

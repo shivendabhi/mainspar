@@ -4,8 +4,8 @@
 
 mod common;
 
-use mainspar::design::{Concept, Outcome};
-use mainspar::sizing::size;
+use mainspar::design::Concept;
+use mainspar::sizing::{Outcome, size};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let concept = Concept::default();

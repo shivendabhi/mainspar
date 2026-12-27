@@ -4,9 +4,9 @@
 
 mod common;
 
-use mainspar::design::{Aircraft, Concept, Outcome};
+use mainspar::design::Concept;
 use mainspar::mass::SourceId;
-use mainspar::sizing::{Brief, Models, size};
+use mainspar::sizing::{Aircraft, Brief, Models, Outcome, size};
 use mainspar::updates::{KnownMass, MassUpdates};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

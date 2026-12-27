@@ -5,13 +5,12 @@ use num_dual::{Derivative, DualSVec64};
 
 use crate::Scalar;
 use crate::aero::Flight;
-use crate::design::{Aircraft, Concept, Performance};
-use crate::material::Estimate;
+use crate::design::Concept;
 use crate::optimize::Values;
 use crate::sizing::geometry::CLEARANCE;
 use crate::sizing::unknowns::{COUNT, Unknowns, Variable};
 use crate::sizing::weighing::Weighed;
-use crate::sizing::{Brief, Models, SizingError};
+use crate::sizing::{Aircraft, Brief, Models, Performance, SizingError};
 use crate::structure::Construction;
 
 /// One concept to size for a brief, with everything that stays the same while the unknowns
@@ -22,9 +21,9 @@ pub(crate) struct Problem<'a> {
     pub(super) models: &'a Models,
     pub(super) construction: Construction,
     /// Mass of the housings divided by the mass of motors on the wing.
-    pub(super) pod_share: Estimate,
+    pub(super) pod_share: f64,
     /// Mass of the flap servos once built in, divided by their mass before.
-    pub(super) flap_hardware: Estimate,
+    pub(super) flap_hardware: f64,
     /// Width and height of the body, around the payload.
     pub(super) section: [f64; 2],
     pub(super) variables: [Variable; COUNT],
@@ -51,8 +50,8 @@ impl<'a> Problem<'a> {
             brief,
             concept,
             models,
-            pod_share: properties.estimate("allowance.motor_pods")?,
-            flap_hardware: properties.estimate("allowance.flap_hardware")?,
+            pod_share: properties.get("allowance.motor_pods")?,
+            flap_hardware: properties.get("allowance.flap_hardware")?,
             section: construction.body.cross_section.around(width, height),
             construction,
             bounds: variables.iter().map(Variable::bounds).collect(),

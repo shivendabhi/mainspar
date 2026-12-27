@@ -1,7 +1,7 @@
 //! The 90% range of a mass list.
 
 use crate::mass::{Basis, MassList};
-use crate::material::{Bound, Estimate, Properties, PropertyError};
+use crate::material::{Bound, Estimate, Properties, PropertyError, Spread};
 
 /// Evaluates `model`, then gives each calculated line and the total a 90% range.
 /// Lines with a source keep it, but the total still counts how they move.
@@ -39,31 +39,6 @@ pub fn mass_range<E: From<PropertyError>>(
     }
     let total = whole.around(list.total());
     Ok((list, total))
-}
-
-/// Sums of squared changes, downwards and upwards.
-#[derive(Debug, Clone, Copy, Default)]
-pub(crate) struct Spread {
-    below: f64,
-    above: f64,
-}
-
-impl Spread {
-    pub(crate) fn add(&mut self, change: f64) {
-        if change < 0.0 {
-            self.below += change * change;
-        } else {
-            self.above += change * change;
-        }
-    }
-
-    pub(crate) fn around(&self, value: f64) -> Estimate {
-        Estimate {
-            value,
-            low: value - self.below.sqrt(),
-            high: value + self.above.sqrt(),
-        }
-    }
 }
 
 #[cfg(test)]

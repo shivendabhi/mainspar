@@ -9,11 +9,11 @@
 //!
 //! ```no_run
 //! use mainspar::aero::{Aerodynamics, Grid};
-//! use mainspar::design::{Concept, Outcome};
+//! use mainspar::design::Concept;
 //! use mainspar::material::Properties;
 //! use mainspar::mission::{Mission, Payload, Rules};
 //! use mainspar::power::PowerModel;
-//! use mainspar::sizing::{Avionics, Brief, Models, size};
+//! use mainspar::sizing::{Avionics, Brief, Models, Outcome, size};
 //! use mainspar::structure::{BodyStyle, Style, TailStyle, WingStyle};
 //! use mainspar::updates::MassUpdates;
 //!

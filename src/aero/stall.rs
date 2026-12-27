@@ -130,7 +130,7 @@ impl Aerodynamics {
                 moment: moment * pressure,
             });
         }
-        Err(AeroError::NoStall)
+        Err(AeroError::NoWingStall)
     }
 
     /// Greatest lift coefficient of the airfoil at each strip, from root to tip.

@@ -4,7 +4,7 @@ use serde::Deserialize;
 
 use crate::design::{Concept, TailShape};
 use crate::material::Properties;
-use crate::mission::{Mission, MissionError, Rules, check_all, is_positive, is_zero_or_more};
+use crate::mission::{BriefError, Mission, Rules, check_all, is_positive, is_zero_or_more};
 use crate::structure::Style;
 use crate::updates::MassUpdates;
 
@@ -35,7 +35,7 @@ pub struct Avionics {
 }
 
 impl Brief {
-    pub(super) fn check(&self, concept: Concept) -> Result<(), MissionError> {
+    pub(super) fn check(&self, concept: Concept) -> Result<(), BriefError> {
         /// The panels of a V tail lie flatter with less. Close to the wake of the wing, the
         /// lattice gives them a false force.
         const FLATTEST: f64 = 0.004;

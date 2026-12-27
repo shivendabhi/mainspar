@@ -27,7 +27,7 @@ pub use section::{Airfoil, Flap, SectionFlow, Sections};
 pub use stall::{Stall, WingStall};
 
 use crate::Scalar;
-use crate::design::{Body, Concept, Design, Drag, Lift, Motor, Motors, Surface, Wing};
+use crate::design::{Body, Concept, Design, Lift, Motor, Motors, Surface, Wing};
 use crate::material::{Bound, Properties, PropertyError};
 use geometry::sheets;
 use lattice::{Flow, Lattice, drag_direction, lift_direction};
@@ -80,6 +80,25 @@ impl<T: Scalar> Forces<T> {
     /// in trim when the moment about its centre of gravity is zero.
     pub fn moment_about(&self, x: T) -> T {
         self.moment + self.lift * x
+    }
+}
+
+/// Drag of the whole aircraft, in newtons.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Drag<T> {
+    pub induced: T,
+    /// Airfoil drag of the wing, tail, and fin.
+    pub surfaces: T,
+    pub body: T,
+    pub fittings: T,
+    pub flap_gaps: T,
+    /// Housings of motors on the wing.
+    pub pods: T,
+}
+
+impl<T: Scalar> Drag<T> {
+    pub fn total(&self) -> T {
+        self.induced + self.surfaces + self.body + self.fittings + self.flap_gaps + self.pods
     }
 }
 
@@ -152,7 +171,7 @@ impl Aerodynamics {
             },
             pods: match concept.motors {
                 Motors::One => T::from(0.0),
-                Motors::Two => self.pod_drag(&design.power.motor, flight) * 2.0,
+                Motors::Two => self.pod_drag(&design.power.motor, flight) * concept.motors.count(),
             },
         };
         let upset = body::upsetting_moment(&design.body) * flight.angle;
@@ -328,6 +347,8 @@ pub enum AeroError {
     LiftOutOfReach { lift: f64 },
     #[error("the airfoil has no stall below 24 degrees")]
     NoStall,
+    #[error("the search for the angle at which the wing stalls did not settle")]
+    NoWingStall,
 }
 
 impl AeroError {

@@ -79,8 +79,6 @@ fn summary(study: &Study) -> String {
 }
 
 fn summarize(study: &Study, contender: &Contender) -> Value {
-    // The lightest concept ties when another one ties with it.
-    let ties = contender.ties() && study.is_tie();
     let aircraft = &contender.aircraft;
     let wing = &aircraft.design.wing.surface;
     let masses = aircraft.masses.items.iter();
@@ -88,7 +86,7 @@ fn summarize(study: &Study, contender: &Contender) -> Value {
         "name": contender.entry.name,
         "mass": estimate(&contender.mass),
         "behind": estimate(&contender.behind),
-        "ties": ties,
+        "ties": study.ties(contender),
         "wing_span": wing.span,
         "wing_area": wing.area(),
         "airspeed": aircraft.cruise.airspeed,
@@ -146,7 +144,7 @@ fn solve(py: Python<'_>, input: &str) -> PyResult<String> {
 
 fn python_error(error: SizingError) -> PyErr {
     match error {
-        SizingError::Mission(_) => PyValueError::new_err(error.to_string()),
+        SizingError::Brief(_) => PyValueError::new_err(error.to_string()),
         _ => PyRuntimeError::new_err(error.to_string()),
     }
 }

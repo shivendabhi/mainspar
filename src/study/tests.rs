@@ -25,7 +25,7 @@ fn one_concept_under_two_names_is_a_tie() {
     let study = compare(&brief(), &entries, &models(), 4).unwrap();
     let second = &study.ranked[1];
     println!("{:?} behind, mass {:?}", second.behind, second.mass);
-    assert!(second.ties());
+    assert!(study.ranked.iter().all(|contender| study.ties(contender)));
     assert_eq!(study.winner(), None);
     // The errors are the same, so they cancel.
     assert_eq!(second.behind.high, 0.0);
@@ -70,7 +70,7 @@ fn a_concept_that_just_fails_leaves_no_winner() {
             .flies_with
             .contains(&"max_lift.section at its high end".to_owned())
     );
-    assert!(!study.is_tie());
+    assert!(!study.ranked.iter().any(|contender| study.ties(contender)));
     assert_eq!(study.winner(), None);
 }
 
@@ -350,9 +350,7 @@ fn trades_follow_the_mission_and_match_a_fresh_sizing() {
     let (brief, models) = (brief(), models());
     let entries = [entry("flaps", Lift::Flapped, Motors::One)];
     let study = compare(&brief, &entries, &models, 8).unwrap();
-    let start = std::time::Instant::now();
     let trades = trades(&brief, &study, &models).unwrap();
-    println!("{:.1} s for one concept", start.elapsed().as_secs_f64());
     let names: Vec<_> = trades.iter().map(|trade| trade.name).collect();
     assert_eq!(names, ["distance", "stall speed", "time limit"]);
     for trade in &trades {
