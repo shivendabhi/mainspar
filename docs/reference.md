@@ -103,7 +103,6 @@ The tail arm is the distance from the quarter chord of the wing to that of the t
 | `winner` | Name of the lightest concept. It is `None` when other concepts tie with it, when no concept flies the mission, or when a concept that failed may fly it after all |
 | `ranked` | A `Contender` for each concept that flies the mission, from the lightest to the heaviest |
 | `failed` | A `Failure` for each concept that does not fly the mission |
-| `report(path)` | Writes the report as one HTML file, and returns its path |
 
 ### Contender
 
@@ -132,7 +131,7 @@ An `Estimate` has a best estimate `value`, and the ends `low` and `high` of its 
 
 ## Requirements
 
-`controlling` and the report name these requirements:
+`controlling` names these requirements:
 
 | Requirement | What must hold |
 |---|---|

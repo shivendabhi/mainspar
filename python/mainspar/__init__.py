@@ -1,8 +1,7 @@
 """Sizes small battery aircraft for a mission and compares concepts.
 
 Describe a mission and the concepts that you allow in a :class:`Study`. Call
-:meth:`Study.solve` to get a :class:`Result`, and :meth:`Result.report` to write a page that
-shows the reasons.
+:meth:`Study.solve` to get a :class:`Result`.
 
 All quantities are in SI units: metres, kilograms, seconds, watts, volts, and kelvin.
 """
@@ -12,9 +11,7 @@ from __future__ import annotations
 import json
 import math
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass, field, replace
-from os import PathLike
-from pathlib import Path
+from dataclasses import asdict, dataclass, replace
 from typing import Literal
 
 from . import _native
@@ -202,13 +199,6 @@ class Result:
     ranked: list[Contender]
     """From the lightest to the heaviest."""
     failed: list[Failure]
-    _solved: _native.Solved = field(repr=False, compare=False)
-
-    def report(self, path: str | PathLike[str]) -> Path:
-        """Writes the report as one HTML file, and returns its path."""
-        path = Path(path)
-        path.write_text(self._solved.report(), encoding="utf-8")
-        return path
 
 
 _MOST_STARTS = 1000
@@ -250,8 +240,7 @@ class Study:
         study["rules"] = {
             name: value for name, value in study["rules"].items() if value is not None
         }
-        solved = _native.solve(json.dumps(study, allow_nan=False))
-        summary = json.loads(solved.summary())
+        summary = json.loads(_native.solve(json.dumps(study, allow_nan=False)))
         return Result(
             winner=summary["winner"],
             ranked=[_contender(contender) for contender in summary["ranked"]],
@@ -259,7 +248,6 @@ class Study:
                 Failure(**failure | {"limiting": dict(failure["limiting"])})
                 for failure in summary["failed"]
             ],
-            _solved=solved,
         )
 
 

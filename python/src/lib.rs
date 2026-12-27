@@ -8,7 +8,6 @@ use mainspar::design::{Concept, Lift, Motors, TailShape};
 use mainspar::material::{Estimate, Properties};
 use mainspar::mission::{Mission, Payload, Rules};
 use mainspar::power::PowerModel;
-use mainspar::report;
 use mainspar::sizing::{Avionics, Brief, Models, Requirement, SizingError};
 use mainspar::structure::Style;
 use mainspar::study::{Contender, Entry, Study, compare};
@@ -101,64 +100,43 @@ impl ConceptInput {
     }
 }
 
-#[pyclass(frozen)]
-struct Solved {
-    brief: Brief,
-    models: Models,
-    study: Study,
+fn summary(study: &Study) -> String {
+    let ranked = study.ranked.iter();
+    json!({
+        "winner": study.winner().map(|winner| &winner.entry.name),
+        "ranked": ranked.map(|contender| summarize(study, contender)).collect::<Vec<_>>(),
+        "failed": study.failed.iter().map(|failure| json!({
+            "name": failure.entry.name,
+            "limiting": failure.limiting.iter().map(demand).collect::<Vec<_>>(),
+            "flies_with": failure.flies_with,
+        })).collect::<Vec<_>>(),
+    })
+    .to_string()
 }
 
-#[pymethods]
-impl Solved {
-    fn summary(&self) -> String {
-        json!({
-            "winner": self.study.winner().map(|winner| &winner.entry.name),
-            "ranked": self.study.ranked.iter().map(|contender| self.contender(contender)).collect::<Vec<_>>(),
-            "failed": self.study.failed.iter().map(|failure| json!({
-                "name": failure.entry.name,
-                "limiting": failure.limiting.iter().map(demand).collect::<Vec<_>>(),
-                "flies_with": failure.flies_with,
-            })).collect::<Vec<_>>(),
-        })
-        .to_string()
-    }
-
-    /// The study never changes, so a copy can share it.
-    fn __deepcopy__(slf: Py<Self>, _memo: &Bound<'_, PyAny>) -> Py<Self> {
-        slf
-    }
-
-    fn report(&self, py: Python<'_>) -> PyResult<String> {
-        py.detach(|| report::html(&self.brief, &self.study, &self.models))
-            .map_err(python_error)
-    }
-}
-
-impl Solved {
-    fn contender(&self, contender: &Contender) -> Value {
-        // The lightest concept ties when another one ties with it.
-        let ties = contender.ties() && self.study.is_tie();
-        let aircraft = &contender.aircraft;
-        let wing = &aircraft.design.wing.surface;
-        let masses = aircraft.masses.items.iter();
-        json!({
-            "name": contender.entry.name,
-            "mass": estimate(&contender.mass),
-            "behind": estimate(&contender.behind),
-            "ties": ties,
-            "wing_span": wing.span,
-            "wing_area": wing.area(),
-            "airspeed": aircraft.cruise.airspeed,
-            "masses": masses.map(|item| (item.name.0.to_string(), item.mass)).collect::<Vec<_>>(),
-            "controlling": aircraft.requirements.iter()
-                .filter(|requirement| requirement.is_tight() && !requirement.is_balance())
-                .map(|requirement| requirement.name)
-                .collect::<Vec<_>>(),
-            "costs": contender.costs.as_ref().map(|costs| {
-                costs.iter().map(|cost| (cost.name, cost.per_unit)).collect::<Vec<_>>()
-            }),
-        })
-    }
+fn summarize(study: &Study, contender: &Contender) -> Value {
+    // The lightest concept ties when another one ties with it.
+    let ties = contender.ties() && study.is_tie();
+    let aircraft = &contender.aircraft;
+    let wing = &aircraft.design.wing.surface;
+    let masses = aircraft.masses.items.iter();
+    json!({
+        "name": contender.entry.name,
+        "mass": estimate(&contender.mass),
+        "behind": estimate(&contender.behind),
+        "ties": ties,
+        "wing_span": wing.span,
+        "wing_area": wing.area(),
+        "airspeed": aircraft.cruise.airspeed,
+        "masses": masses.map(|item| (item.name.0.to_string(), item.mass)).collect::<Vec<_>>(),
+        "controlling": aircraft.requirements.iter()
+            .filter(|requirement| requirement.is_tight() && !requirement.is_balance())
+            .map(|requirement| requirement.name)
+            .collect::<Vec<_>>(),
+        "costs": contender.costs.as_ref().map(|costs| {
+            costs.iter().map(|cost| (cost.name, cost.per_unit)).collect::<Vec<_>>()
+        }),
+    })
 }
 
 /// JSON has no infinity, so an end without a limit becomes `null`.
@@ -171,7 +149,7 @@ fn demand(demand: &Requirement<f64>) -> Value {
 }
 
 #[pyfunction]
-fn solve(py: Python<'_>, input: &str) -> PyResult<Solved> {
+fn solve(py: Python<'_>, input: &str) -> PyResult<String> {
     let input: Input = serde_json::from_str(input).map_err(|error| {
         // The user never sees the JSON, so its lines and columns say nothing.
         let message = error.to_string();
@@ -197,12 +175,7 @@ fn solve(py: Python<'_>, input: &str) -> PyResult<Solved> {
             aerodynamics: Aerodynamics::new(Grid::COARSE)?,
             power: PowerModel::new()?,
         };
-        let study = compare(&brief, &entries, &models, input.starts)?;
-        Ok(Solved {
-            brief,
-            models,
-            study,
-        })
+        compare(&brief, &entries, &models, input.starts).map(|study| summary(&study))
     })
     .map_err(python_error)
 }
@@ -216,6 +189,5 @@ fn python_error(error: SizingError) -> PyErr {
 
 #[pymodule]
 fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
-    module.add_class::<Solved>()?;
     module.add_function(wrap_pyfunction!(solve, module)?)
 }

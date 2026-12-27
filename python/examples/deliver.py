@@ -1,4 +1,4 @@
-"""Compares four aircraft that carry 2 kg over 100 km in an hour, and writes a report."""
+"""Compares four aircraft that carry 2 kg over 100 km in an hour."""
 
 from mainspar import Avionics, Concept, Mission, Study, Style
 
@@ -31,5 +31,4 @@ for contender in result.ranked:
     print(f"{contender.name:24} {mass.value:5.2f} kg, {mass.low:.2f} to {mass.high:.2f}")
 for failure in result.failed:
     print(f"{failure.name:24} does not fly the mission")
-print("Winner:", result.winner or "none. The report says why")
-print("Report:", result.report("report.html").resolve())
+print("Winner:", result.winner or "none")

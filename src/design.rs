@@ -52,26 +52,6 @@ pub struct Concept {
     pub tail: TailShape,
 }
 
-impl Concept {
-    /// What was chosen, and the choice in words for a report.
-    pub(crate) fn choices(self) -> [(&'static str, &'static str); 3] {
-        let Self { lift, motors, tail } = self;
-        let wing = match lift {
-            Lift::Plain => "without flaps",
-            Lift::Flapped => "with flaps",
-        };
-        let motors = match motors {
-            Motors::One => "one",
-            Motors::Two => "two",
-        };
-        let tail = match tail {
-            TailShape::Conventional => "horizontal and vertical",
-            TailShape::Vee => "V",
-        };
-        [("Wing", wing), ("Motors", motors), ("Tail", tail)]
-    }
-}
-
 /// The continuous choices.
 ///
 /// Positions are measured from the nose: x aft, y to the right, z up.

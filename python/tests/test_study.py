@@ -1,11 +1,7 @@
 """Run these with ``python -m unittest discover python/tests`` after installing the package."""
 
-import copy
-import re
-import tempfile
 import unittest
 from dataclasses import replace
-from pathlib import Path
 
 from mainspar import Avionics, Concept, Mission, Rules, Study, Style
 
@@ -30,7 +26,7 @@ STUDY = Study(
 
 
 class StudyTest(unittest.TestCase):
-    def test_solves_and_writes_a_report(self):
+    def test_solves_a_study(self):
         result = STUDY.solve()
         [plain] = result.ranked
         self.assertEqual(result.winner, "plain")
@@ -42,10 +38,6 @@ class StudyTest(unittest.TestCase):
         self.assertGreater(plain.costs["distance"], 0.0)
         self.assertNotIn("takeoff mass adds up", plain.controlling)
         self.assertFalse(plain.ties)
-        self.assertEqual(copy.deepcopy(result), result)
-        with tempfile.TemporaryDirectory() as folder:
-            page = result.report(Path(folder) / "report.html").read_text("utf-8")
-        self.assertTrue(re.search(r"<h1>.*plain.* flies this mission</h1>", page))
 
     def test_a_v_tail_makes_a_different_aircraft(self):
         concepts = [*STUDY.concepts, Concept("vee", flaps=False, motors=1, tail="vee")]
@@ -54,9 +46,6 @@ class StudyTest(unittest.TestCase):
         self.assertNotAlmostEqual(masses["vee"], masses["plain"], places=4)
         self.assertIsNone(result.winner)
         self.assertTrue(all(contender.ties for contender in result.ranked))
-        with tempfile.TemporaryDirectory() as folder:
-            page = result.report(Path(folder) / "report.html").read_text("utf-8")
-        self.assertRegex(page, r"vee</span></td><td>without flaps</td><td>one</td><td>V</td>")
 
     def test_a_mission_too_far_names_what_is_in_the_way(self):
         far = replace(STUDY.mission, distance=5e6, time_limit=1e5)

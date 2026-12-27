@@ -1,6 +1,6 @@
 # mainspar for Python
 
-This package sizes small battery aircraft for a mission, compares concepts, and writes a report.
+This package sizes small battery aircraft for a mission and compares concepts.
 
 ## Install the package
 
@@ -28,7 +28,7 @@ If you use the GNU toolchain of Rust, the build can stop because it does not fin
 python python/examples/deliver.py
 ```
 
-The example compares four concepts that carry 2 kg over 100 km in one hour. It takes a minute or two, prints the takeoff masses, and writes `report.html` in the current folder.
+The example compares four concepts that carry 2 kg over 100 km in one hour. It takes a minute or two, and prints the takeoff masses.
 
 ## Next steps
 

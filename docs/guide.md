@@ -54,8 +54,6 @@ for failure in result.failed:
         print(f"  misses {requirement} by {share:.1%}")
     for change in failure.flies_with:
         print(f"  flies with {change}")
-
-result.report("my-report.html")
 ```
 
 All quantities are in SI units: metres, kilograms, seconds, watts, volts, and kelvin. The [reference](reference.md) explains each input.
@@ -145,33 +143,6 @@ Flaps and V tail does not fly the mission
 
 `flies_with` lists the uncertain inputs that would let the concept fly. In this example, each concept could fly the mission if its fittings had as little drag as the low end of the range. When `flies_with` is empty and `limiting` is not, no single input makes the concept fly.
 
-## Read the report
-
-`result.report("my-report.html")` writes one HTML file that you can open in any browser. Each number has a small letter:
-
-- **C** is calculated by the models.
-- **S** comes from a source, such as your brief.
-- **E** is an estimate with a range.
-
-Point at a number to see its source or its range. The report has these sections:
-
-| Section | What it tells you |
-|---|---|
-| The first table | The takeoff mass of each concept, and whether the difference from the lightest is larger than the uncertainty |
-| Concepts that do not fly this mission | What is in the way. The section appears only when a concept fails |
-| What was compared | The concepts, and how they are built |
-| What you asked for, and what it costs | The change of takeoff mass when each requirement gets 1% larger |
-| What holds each design back | The requirements with no room left, and the room in the others |
-| How the mass changes with the mission | The takeoff mass when the three most expensive numbers of the mission change by up to 20% |
-| Checks to redo by hand | The stall, climb, battery, and weight, step by step |
-| What the order depends on | The uncertain inputs that move the difference between two concepts the most |
-| Other inputs | The rest of your brief |
-
-Two parts of the report help you to decide what to do next:
-
-- **To settle a tie,** look at the first rows of "What the order depends on". They show which measurement tells you the most about the order, such as a test of your propeller.
-- **To check whether the design is at the edge of the models,** look at "Dimensions at the edge of what the models cover". A design could be lighter past that edge, but mainspar does not look there.
-
 ## Use mainspar from Rust
 
 The Rust library has the same models as the Python package. In Rust you can also use masses that you know, and change the properties of materials.
@@ -199,12 +170,11 @@ To run an example, give its name:
 cargo run --release --example compare_concepts
 ```
 
-To write the report from a study, call `report::html`:
+The Rust library also returns these:
 
-```rust
-let study = compare(&brief, &entries, &models, 16)?;
-std::fs::write("report.html", report::html(&brief, &study, &models)?)?;
-```
+- **To settle a tie,** look at the first entries of `contender.drivers`. They show which measurement tells you the most about the order, such as a test of your propeller.
+- **To check whether the design is at the edge of the models,** look at `contender.aircraft.at_model_limit`. A design could be lighter past that edge, but mainspar does not look there.
+- **To see how the mass changes with the mission,** call `study::trades`. It changes the three most expensive numbers of the mission by up to 20%.
 
 To read the documentation of every type, run `cargo doc --open` in the repository.
 

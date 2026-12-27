@@ -27,7 +27,7 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest]
-        module: [sizing, study, report]
+        module: [sizing, study]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:

@@ -29,7 +29,6 @@ The CI runs the same checks on Linux and Windows.
 | `src/sizing.rs`, `src/sizing/model.rs` | The search for the lightest aircraft, and its unknowns and requirements |
 | `src/aero/`, `src/power/`, `src/structure/` | The models |
 | `src/updates.rs` | Known masses |
-| `src/report/` | The HTML report |
 | `data/` | The numbers that the models read, and the published aircraft |
 | `python/` | The Python package |
 | `examples/` | Examples in Rust |

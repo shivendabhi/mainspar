@@ -13,7 +13,6 @@ use nalgebra::SVector;
 use num_dual::{DualNum, DualSVec64};
 use thiserror::Error;
 
-pub(crate) use model::BRIEF;
 pub use model::{Avionics, Brief, Measure, Requirement};
 
 use crate::aero::{AeroError, Aerodynamics};

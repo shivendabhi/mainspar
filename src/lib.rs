@@ -6,7 +6,6 @@
 //!
 //! - [`sizing::size`] finds the lightest aircraft of one concept.
 //! - [`study::compare`] sizes several concepts and ranks them, with 90% ranges.
-//! - [`report::html`] writes the comparison as a page.
 //!
 //! ```no_run
 //! use mainspar::aero::{Aerodynamics, Grid};
@@ -71,7 +70,6 @@ pub mod material;
 pub mod mission;
 pub mod optimize;
 pub mod power;
-pub mod report;
 pub mod sizing;
 pub mod structure;
 pub mod study;

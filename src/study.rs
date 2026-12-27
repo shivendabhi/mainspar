@@ -101,9 +101,8 @@ impl Failure {
 /// The change of [`Contender::behind`] with one uncertain input at each end of its range.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Driver {
-    /// The property that moved, such as `propeller.torque`.
-    pub property: String,
-    /// The property, and the concepts that it moved in if not in all.
+    /// The property that moved, such as `propeller.torque`, and the concepts that it moved
+    /// in if not in all.
     pub input: String,
     /// In kilograms, as is `at_high`.
     pub at_low: f64,
@@ -316,7 +315,6 @@ fn drivers(shifts: &[Shift], changes: impl Iterator<Item = f64>) -> Vec<Driver> 
         .chunks(2)
         .zip(changes.chunks(2))
         .map(|(ends, changes)| Driver {
-            property: ends[0].name.clone(),
             input: ends[0].describe(),
             at_low: changes[0],
             at_high: changes[1],

@@ -21,7 +21,7 @@ const ADDS_UP: &str = "takeoff mass adds up";
 const THRUST_IN_CRUISE: &str = "thrust in cruise";
 
 /// Source of the numbers in a [`Brief`].
-pub(crate) const BRIEF: &str = "your brief";
+const BRIEF: &str = "your brief";
 
 /// What to size an aircraft for, and how it is built.
 #[derive(Debug, Clone, PartialEq)]
