@@ -26,7 +26,10 @@ The CI runs the same checks on Linux and Windows.
 | Path | Contents |
 |---|---|
 | `src/study.rs` | The comparison of concepts, with ranges and costs |
-| `src/sizing.rs`, `src/sizing/model.rs` | The search for the lightest aircraft, and its unknowns and requirements |
+| `src/sizing/problem.rs` | One aircraft worked through lift, trim, power, energy, and mass. Start here |
+| `src/sizing/unknowns.rs` | The numbers that sizing finds, and their ranges |
+| `src/sizing/requirements.rs` | Everything that the aircraft must meet |
+| `src/sizing/search.rs` | The search for the lightest aircraft |
 | `src/aero/`, `src/power/`, `src/structure/` | The models |
 | `src/updates.rs` | Known masses |
 | `data/` | The numbers that the models read, and the published aircraft |

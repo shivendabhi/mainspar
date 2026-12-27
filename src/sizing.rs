@@ -1,9 +1,8 @@
 //! Finds the lightest aircraft of one concept that flies a mission.
-//!
-//! `problem.rs` is the place to start reading. It takes a set of unknowns through lift,
-//! drag, power, energy, and mass, in the order in which an engineer works them out.
-//! `requirements.rs` lists everything that the aircraft must then meet, and `search.rs`
-//! looks for the lightest one that does.
+
+// Start with `problem.rs`. It takes a set of unknowns through lift, drag, power, energy, and
+// mass, in the order in which an engineer works them out. `requirements.rs` lists what the
+// aircraft must then meet, and `search.rs` looks for the lightest one that does.
 
 mod brief;
 mod geometry;
