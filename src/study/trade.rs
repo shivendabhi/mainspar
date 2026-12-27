@@ -1,6 +1,6 @@
 //! How takeoff mass changes with one number of the mission.
 
-use super::{Contender, NUMBERS, Number, Part, Study};
+use super::{Contender, MISSION_NUMBERS, Number, Study};
 use crate::optimize::Minimum;
 use crate::sizing::{Brief, Models, Problem, SizingError, in_parallel};
 
@@ -88,9 +88,9 @@ fn most_expensive(brief: &Brief, contenders: &[Contender]) -> Vec<&'static Numbe
             .find(|cost| cost.name == number.name)
             .map_or(0.0, |cost| cost.per_percent().abs())
     };
-    let mut numbers: Vec<&Number> = NUMBERS
+    let mut numbers: Vec<&Number> = MISSION_NUMBERS
         .iter()
-        .filter(|number| number.part == Part::Mission && number.read(brief) != 0.0)
+        .filter(|number| number.read(brief) != 0.0)
         .collect();
     numbers.sort_by(|a, b| cost(b).total_cmp(&cost(a)));
     numbers.truncate(TRADES);

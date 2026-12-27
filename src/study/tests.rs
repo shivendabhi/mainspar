@@ -338,7 +338,8 @@ fn costs_match_sizing_again() {
         let solved = solve(&brief, &models, concept.clone());
         let costs = solved.costs(&brief, &models).unwrap().unwrap();
         let again = in_parallel(&costs, |cost| {
-            let number = NUMBERS.iter().find(|n| n.name == cost.name).unwrap();
+            let mut numbers = MISSION_NUMBERS.iter().chain(&RULE_NUMBERS);
+            let number = numbers.find(|n| n.name == cost.name).unwrap();
             let mass_at = |share: f64| {
                 let mut brief = brief.clone();
                 *(number.place)(&mut brief) = cost.value * (1.0 + share);

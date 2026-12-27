@@ -554,7 +554,7 @@ impl Solved {
         };
         let nominal = problem.excesses(&x)?;
         let mut costs = Vec::new();
-        for number in &NUMBERS {
+        for number in MISSION_NUMBERS.iter().chain(&RULE_NUMBERS) {
             let mut brief = brief.clone();
             let value = *(number.place)(&mut brief);
             let step = 1e-4 * if value == 0.0 { 1.0 } else { value };
@@ -595,98 +595,127 @@ impl Solved {
 }
 
 /// A number of the brief that the user can change.
-pub(crate) struct Number {
-    pub part: Part,
-    pub name: &'static str,
-    pub unit: &'static str,
-    pub place: fn(&mut Brief) -> &mut f64,
+struct Number {
+    name: &'static str,
+    unit: &'static str,
+    place: fn(&mut Brief) -> &mut f64,
 }
 
 impl Number {
-    pub fn read(&self, brief: &Brief) -> f64 {
+    fn read(&self, brief: &Brief) -> f64 {
         *(self.place)(&mut brief.clone())
     }
 }
 
-/// The part of the brief that a number is in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Part {
-    Mission,
-    Rules,
-}
-
-const fn number(
-    part: Part,
-    name: &'static str,
-    unit: &'static str,
-    place: fn(&mut Brief) -> &mut f64,
-) -> Number {
+const MISSION_NUMBERS: [Number; 8] = [
     Number {
-        part,
-        name,
-        unit,
-        place,
-    }
-}
+        name: "payload mass",
+        unit: "kg",
+        place: |b| &mut b.mission.payload.mass,
+    },
+    Number {
+        name: "distance",
+        unit: "m",
+        place: |b| &mut b.mission.distance,
+    },
+    Number {
+        name: "time limit",
+        unit: "s",
+        place: |b| &mut b.mission.time_limit,
+    },
+    Number {
+        name: "headwind",
+        unit: "m/s",
+        place: |b| &mut b.mission.headwind,
+    },
+    Number {
+        name: "stall speed",
+        unit: "m/s",
+        place: |b| &mut b.mission.stall_speed,
+    },
+    Number {
+        name: "climb rate",
+        unit: "m/s",
+        place: |b| &mut b.mission.climb_rate,
+    },
+    Number {
+        name: "climb height",
+        unit: "m",
+        place: |b| &mut b.mission.climb_height,
+    },
+    Number {
+        name: "battery reserve",
+        unit: "",
+        place: |b| &mut b.mission.battery_reserve,
+    },
+];
 
-pub(crate) const NUMBERS: [Number; 21] = [
-    number(Part::Mission, "payload mass", "kg", |b| {
-        &mut b.mission.payload.mass
-    }),
-    number(Part::Mission, "distance", "m", |b| &mut b.mission.distance),
-    number(Part::Mission, "time limit", "s", |b| {
-        &mut b.mission.time_limit
-    }),
-    number(Part::Mission, "headwind", "m/s", |b| {
-        &mut b.mission.headwind
-    }),
-    number(Part::Mission, "stall speed", "m/s", |b| {
-        &mut b.mission.stall_speed
-    }),
-    number(Part::Mission, "climb rate", "m/s", |b| {
-        &mut b.mission.climb_rate
-    }),
-    number(Part::Mission, "climb height", "m", |b| {
-        &mut b.mission.climb_height
-    }),
-    number(Part::Mission, "battery reserve", "", |b| {
-        &mut b.mission.battery_reserve
-    }),
-    number(Part::Rules, "static margin", "chord", |b| {
-        &mut b.rules.static_margin
-    }),
-    number(Part::Rules, "manoeuvre load", "g", |b| {
-        &mut b.rules.manoeuvre_factor
-    }),
-    number(Part::Rules, "gust speed", "m/s", |b| {
-        &mut b.rules.gust_speed
-    }),
-    number(Part::Rules, "safety factor", "", |b| {
-        &mut b.rules.safety_factor
-    }),
-    number(Part::Rules, "landing load", "g", |b| {
-        &mut b.rules.landing_factor
-    }),
-    number(Part::Rules, "speed margin", "", |b| {
-        &mut b.rules.speed_margin
-    }),
-    number(Part::Rules, "tail volume", "", |b| &mut b.rules.tail_volume),
-    number(Part::Rules, "fin volume", "", |b| &mut b.rules.fin_volume),
-    number(Part::Rules, "boom slope", "rad", |b| {
-        &mut b.rules.boom_slope
-    }),
-    number(Part::Rules, "greatest tail lift", "", |b| {
-        &mut b.rules.tail_max_lift
-    }),
-    number(Part::Rules, "propeller over body width", "", |b| {
-        &mut b.rules.propeller_to_body
-    }),
-    number(Part::Rules, "tail cone length", "body widths", |b| {
-        &mut b.rules.tail_cone
-    }),
-    number(Part::Rules, "propeller tip speed", "m/s", |b| {
-        &mut b.rules.tip_speed
-    }),
+const RULE_NUMBERS: [Number; 13] = [
+    Number {
+        name: "static margin",
+        unit: "chord",
+        place: |b| &mut b.rules.static_margin,
+    },
+    Number {
+        name: "manoeuvre load",
+        unit: "g",
+        place: |b| &mut b.rules.manoeuvre_factor,
+    },
+    Number {
+        name: "gust speed",
+        unit: "m/s",
+        place: |b| &mut b.rules.gust_speed,
+    },
+    Number {
+        name: "safety factor",
+        unit: "",
+        place: |b| &mut b.rules.safety_factor,
+    },
+    Number {
+        name: "landing load",
+        unit: "g",
+        place: |b| &mut b.rules.landing_factor,
+    },
+    Number {
+        name: "speed margin",
+        unit: "",
+        place: |b| &mut b.rules.speed_margin,
+    },
+    Number {
+        name: "tail volume",
+        unit: "",
+        place: |b| &mut b.rules.tail_volume,
+    },
+    Number {
+        name: "fin volume",
+        unit: "",
+        place: |b| &mut b.rules.fin_volume,
+    },
+    Number {
+        name: "boom slope",
+        unit: "rad",
+        place: |b| &mut b.rules.boom_slope,
+    },
+    Number {
+        name: "greatest tail lift",
+        unit: "",
+        place: |b| &mut b.rules.tail_max_lift,
+    },
+    Number {
+        name: "propeller over body width",
+        unit: "",
+        place: |b| &mut b.rules.propeller_to_body,
+    },
+    Number {
+        name: "tail cone length",
+        unit: "body widths",
+        place: |b| &mut b.rules.tail_cone,
+    },
+    Number {
+        name: "propeller tip speed",
+        unit: "m/s",
+        place: |b| &mut b.rules.tip_speed,
+    },
 ];
 
 #[cfg(test)]
