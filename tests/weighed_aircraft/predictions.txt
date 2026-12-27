@@ -1,1016 +1,227 @@
 arrow-227
-  wing spar                           56.9
-  wing spar joints                    14.2
-  wing ribs                           80.2
-  wing sheeting                      121.2
-  wing covering                      110.0
-  wing edges                          81.1
-  wing aileron hinge lines            17.1
-  wing glue                           28.8
-  horizontal tail spar                10.1
-  horizontal tail ribs                 4.5
-  horizontal tail sheeting            19.7
-  horizontal tail covering            17.9
-  horizontal tail edges               19.0
-  horizontal tail diagonals            3.8
-  horizontal tail glue                 4.5
-  vertical tail spar                   4.1
-  vertical tail ribs                   2.1
-  vertical tail sheeting               8.4
-  vertical tail covering               7.6
-  vertical tail edges                  7.6
-  vertical tail diagonals              1.5
-  vertical tail glue                   1.9
-  body shell                          43.0
-  body longerons                      71.0
-  body posts and diagonals            74.1
-  body firewall and bulkhead          88.4
-  body wing and gear mounts           56.9
-  body floor                          38.6
-  body glue                           22.3
+  wing                               509.5
+  tail                               112.8
+  body                               394.3
   landing gear                       207.8
-  equipment                         1040.7
   TOTAL                             2265.2  range 1752.6 to 3164.3
 
 asat-daedalus-2026
-  wing spar                           29.3
-  wing spar joints                     7.3
-  wing foam core                     218.2
-  wing skin                          351.3
-  wing hinge closeouts                85.9
-  wing glue                           41.5
-  horizontal tail spar                 5.6
-  horizontal tail spar joints          1.4
-  horizontal tail foam core            6.4
-  horizontal tail skin                31.6
-  horizontal tail hinge closeouts     26.1
-  horizontal tail glue                 4.3
-  vertical tail spar                   2.7
-  vertical tail spar joints            0.7
-  vertical tail foam core              4.1
-  vertical tail skin                  17.2
-  vertical tail hinge closeouts       12.1
-  vertical tail glue                   2.2
-  body shell                         293.2
-  body shell joints                   29.3
-  body formers                        68.1
-  body wing and gear mounts           85.0
-  body glue                           28.5
+  wing                               733.5
+  tail                               114.4
+  body                               504.1
   landing gear                       340.4
-  equipment                         1055.0
   TOTAL                             2747.5  range 2096.3 to 3939.6
 
 atlantiksolar
-  wing spar                          155.8
-  wing spar joints                    38.9
-  wing ribs                          114.5
-  wing nose box                      906.9
-  wing covering                      215.7
-  wing edges                         151.4
-  wing aileron hinge lines            31.9
-  wing glue                           96.9
-  horizontal tail spar                13.1
-  horizontal tail ribs                 8.9
-  horizontal tail sheeting            30.8
-  horizontal tail covering            28.0
-  horizontal tail edges               23.1
-  horizontal tail diagonals            4.6
-  horizontal tail glue                 6.5
-  vertical tail spar                   5.5
-  vertical tail ribs                   5.8
-  vertical tail sheeting              15.4
-  vertical tail covering              14.0
-  vertical tail edges                  9.0
-  vertical tail diagonals              1.8
-  vertical tail glue                   3.1
-  body shell                         122.9
-  body shell joints                   12.3
-  body formers                        25.6
-  body wing and gear mounts           33.1
-  body glue                           11.6
+  wing                              1712.0
+  tail                               169.5
+  body                               205.5
   boom                               194.3
-  equipment                            0.0
   TOTAL                             2281.2  range 1349.6 to 3891.0
 
 balsa-bullet
-  wing spar                           35.4
-  wing spar joints                     8.9
-  wing ribs                           46.8
-  wing sheeting                       85.4
-  wing covering                       77.5
-  wing edges                          57.1
-  wing aileron hinge lines            12.0
-  wing glue                           19.4
-  horizontal tail spar                10.0
-  horizontal tail ribs                 4.7
-  horizontal tail sheeting            20.1
-  horizontal tail covering            18.2
-  horizontal tail edges               18.7
-  horizontal tail diagonals            3.7
-  horizontal tail glue                 4.5
-  vertical tail spar                   4.5
-  vertical tail ribs                   1.1
-  vertical tail sheeting               6.9
-  vertical tail covering               6.3
-  vertical tail edges                  9.1
-  vertical tail diagonals              1.8
-  vertical tail glue                   1.8
-  body shell                          17.6
-  body longerons                      47.8
-  body posts and diagonals            36.0
-  body firewall and bulkhead          34.4
-  body wing and gear mounts           34.4
-  body floor                          20.2
-  body glue                           11.4
+  wing                               342.4
+  tail                               111.6
+  body                               201.9
   landing gear                       121.3
-  equipment                         1074.5
   TOTAL                             1851.6  range 1520.3 to 2426.8
 
 beihang-solar
-  wing spar                          133.7
-  wing spar joints                    33.4
-  wing ribs                           86.1
-  wing nose box                      887.7
-  wing covering                      211.1
-  wing edges                         151.6
-  wing aileron hinge lines            31.9
-  wing glue                           92.1
-  horizontal tail spar                12.7
-  horizontal tail ribs                 8.6
-  horizontal tail sheeting            29.9
-  horizontal tail covering            27.2
-  horizontal tail edges               22.4
-  horizontal tail diagonals            4.5
-  horizontal tail glue                 6.3
-  vertical tail spar                   5.3
-  vertical tail ribs                   4.5
-  vertical tail sheeting              13.6
-  vertical tail covering              12.3
-  vertical tail edges                  9.0
-  vertical tail diagonals              1.8
-  vertical tail glue                   2.8
-  body shell                         132.5
-  body shell joints                   13.3
-  body formers                        20.1
-  body wing and gear mounts           23.0
-  body glue                           11.3
+  wing                              1627.7
+  tail                               160.9
+  body                               200.2
   boom                                71.1
-  equipment                            0.0
   TOTAL                             2059.9  range 1173.9 to 3585.8
 
 blue-emu
-  wing spar                           51.5
-  wing spar joints                    12.9
-  wing ribs                           74.7
-  wing sheeting                      127.9
-  wing covering                      116.1
-  wing edges                          81.1
-  wing aileron hinge lines            17.1
-  wing glue                           28.9
-  horizontal tail spar                 8.4
-  horizontal tail ribs                 6.3
-  horizontal tail sheeting            20.4
-  horizontal tail covering            18.5
-  horizontal tail edges               14.7
-  horizontal tail diagonals            2.9
-  horizontal tail glue                 4.3
-  vertical tail spar                   4.2
-  vertical tail ribs                   2.5
-  vertical tail sheeting               9.2
-  vertical tail covering               8.4
-  vertical tail edges                  7.6
-  vertical tail diagonals              1.5
-  vertical tail glue                   2.0
-  body shell                          36.6
-  body longerons                      72.3
-  body posts and diagonals            66.0
-  body firewall and bulkhead          59.9
-  body wing and gear mounts          104.5
-  body floor                          53.3
-  body glue                           23.6
+  wing                               510.1
+  tail                               111.0
+  body                               416.2
   landing gear                       132.7
-  equipment                          855.9
   TOTAL                             2025.9  range 1512.3 to 2911.4
 
 bunny
-  wing spar                           51.0
-  wing spar joints                    12.7
-  wing ribs                           79.7
-  wing sheeting                      127.9
-  wing covering                      116.1
-  wing edges                          74.8
-  wing aileron hinge lines            15.7
-  wing glue                           28.7
-  horizontal tail spar                12.2
-  horizontal tail ribs                16.6
-  horizontal tail sheeting            37.6
-  horizontal tail covering            34.1
-  horizontal tail edges               18.6
-  horizontal tail diagonals            3.7
-  horizontal tail glue                 7.4
-  vertical tail spar                   6.1
-  vertical tail ribs                   4.6
-  vertical tail sheeting              14.9
-  vertical tail covering              13.5
-  vertical tail edges                 10.5
-  vertical tail diagonals              2.1
-  vertical tail glue                   3.1
-  body shell                          40.2
-  body longerons                      69.3
-  body posts and diagonals            70.0
-  body firewall and bulkhead          82.1
-  body wing and gear mounts          118.6
-  body floor                          54.5
-  body glue                           26.1
+  wing                               506.5
+  tail                               184.9
+  body                               460.8
   landing gear                       164.4
-  equipment                          944.3
   TOTAL                             2261.0  range 1689.0 to 3253.5
 
 cornell-dbf-2022
-  wing spar                           38.3
-  wing spar joints                     9.6
-  wing ribs                           57.8
-  wing nose box                      415.1
-  wing covering                       98.7
-  wing edges                          64.9
-  wing aileron hinge lines            13.7
-  wing glue                           41.9
-  horizontal tail spar                 9.3
-  horizontal tail ribs                 7.3
-  horizontal tail sheeting            23.0
-  horizontal tail covering            20.9
-  horizontal tail edges               16.0
-  horizontal tail diagonals            3.2
-  horizontal tail glue                 4.8
-  vertical tail spar                   3.8
-  vertical tail ribs                   1.7
-  vertical tail sheeting               7.4
-  vertical tail covering               6.7
-  vertical tail edges                  7.2
-  vertical tail diagonals              1.4
-  vertical tail glue                   1.7
-  body shell                          32.4
-  body longerons                      46.1
-  body posts and diagonals            54.9
-  body firewall and bulkhead         123.8
-  body wing and gear mounts          101.9
-  body floor                          33.6
-  body glue                           23.6
+  wing                               739.9
+  tail                               114.4
+  body                               416.2
   boom                               152.3
   landing gear                       244.9
-  equipment                         1321.7
   TOTAL                             2989.3  range 2369.8 to 4093.1
 
 dawdler
-  wing spar                           20.4
-  wing spar joints                     5.1
-  wing ribs                           13.5
-  wing sheeting                       41.3
-  wing covering                       37.5
-  wing edges                          40.5
-  wing aileron hinge lines             8.5
-  wing glue                           10.0
-  horizontal tail spar                 9.8
-  horizontal tail ribs                 3.5
-  horizontal tail sheeting            17.5
-  horizontal tail covering            15.9
-  horizontal tail edges               18.9
-  horizontal tail diagonals            3.8
-  horizontal tail glue                 4.2
-  vertical tail spar                   2.6
-  vertical tail ribs                   0.9
-  vertical tail sheeting               4.3
-  vertical tail covering               3.9
-  vertical tail edges                  5.1
-  vertical tail diagonals              1.0
-  vertical tail glue                   1.1
-  body shell                          16.3
-  body longerons                      44.2
-  body posts and diagonals            33.4
-  body firewall and bulkhead          34.4
-  body wing and gear mounts           34.4
-  body floor                          18.7
-  body glue                           10.9
+  wing                               177.0
+  tail                                92.6
+  body                               192.3
   landing gear                        69.3
-  equipment                          527.3
   TOTAL                             1058.5  range 830.0 to 1454.5
 
 drag-n-fly
-  wing spar                           36.1
-  wing spar joints                     9.0
-  wing ribs                           27.5
-  wing sheeting                       76.7
-  wing covering                       69.6
-  wing edges                          68.9
-  wing aileron hinge lines            14.5
-  wing glue                           18.1
-  horizontal tail spar                 6.0
-  horizontal tail ribs                 2.8
-  horizontal tail sheeting            11.8
-  horizontal tail covering            10.8
-  horizontal tail edges               11.4
-  horizontal tail diagonals            2.3
-  horizontal tail glue                 2.7
-  vertical tail spar                   3.6
-  vertical tail ribs                   1.7
-  vertical tail sheeting               7.1
-  vertical tail covering               6.5
-  vertical tail edges                  6.8
-  vertical tail diagonals              1.4
-  vertical tail glue                   1.6
-  body shell                          24.5
-  body longerons                      49.0
-  body posts and diagonals            45.0
-  body firewall and bulkhead          59.0
-  body wing and gear mounts           34.4
-  body floor                          20.7
-  body glue                           14.0
+  wing                               320.4
+  tail                                76.5
+  body                               246.5
   landing gear                        97.0
-  equipment                          740.5
   TOTAL                             1480.9  range 1161.8 to 2035.8
 
 el-toro
-  wing spar                           37.1
-  wing spar joints                     9.3
-  wing ribs                           36.3
-  wing sheeting                       88.4
-  wing covering                       80.2
-  wing edges                          67.6
-  wing aileron hinge lines            14.2
-  wing glue                           20.0
-  horizontal tail spar                 8.1
-  horizontal tail ribs                 3.6
-  horizontal tail sheeting            15.8
-  horizontal tail covering            14.3
-  horizontal tail edges               15.2
-  horizontal tail diagonals            3.0
-  horizontal tail glue                 3.6
-  vertical tail spar                   3.3
-  vertical tail ribs                   1.4
-  vertical tail sheeting               6.2
-  vertical tail covering               5.6
-  vertical tail edges                  6.4
-  vertical tail diagonals              1.3
-  vertical tail glue                   1.4
-  body shell                          35.0
-  body longerons                      60.3
-  body posts and diagonals            61.2
-  body firewall and bulkhead          78.6
-  body wing and gear mounts          137.6
-  body floor                          51.1
-  body glue                           25.4
+  wing                               353.1
+  tail                                89.3
+  body                               449.2
   landing gear                       137.7
-  equipment                         1073.0
   TOTAL                             2102.3  range 1665.2 to 2863.4
 
 elite
-  wing spar                           39.1
-  wing spar joints                     9.8
-  wing ribs                           32.7
-  wing sheeting                       82.6
-  wing covering                       75.0
-  wing edges                          62.1
-  wing aileron hinge lines            13.1
-  wing glue                           18.9
-  horizontal tail spar                 6.3
-  horizontal tail ribs                 2.4
-  horizontal tail sheeting            11.4
-  horizontal tail covering            10.3
-  horizontal tail edges               12.3
-  horizontal tail diagonals            2.5
-  horizontal tail glue                 2.7
-  vertical tail spar                   2.1
-  vertical tail ribs                   0.8
-  vertical tail sheeting               3.8
-  vertical tail covering               3.4
-  vertical tail edges                  4.1
-  vertical tail diagonals              0.8
-  vertical tail glue                   0.9
-  body shell                          23.9
-  body longerons                      45.4
-  body posts and diagonals            43.4
-  body firewall and bulkhead          70.2
-  body wing and gear mounts           70.2
-  body floor                          27.5
-  body glue                           16.8
+  wing                               333.1
+  tail                                63.9
+  body                               297.4
   landing gear                       134.5
-  equipment                          551.6
   TOTAL                             1380.5  range 1033.7 to 1994.5
 
 exodus-prime-mover
-  wing spar                           57.0
-  wing spar joints                    14.3
-  wing ribs                           61.7
-  wing sheeting                      122.5
-  wing covering                      111.2
-  wing edges                          78.0
-  wing aileron hinge lines            16.4
-  wing glue                           27.7
-  horizontal tail spar                 8.2
-  horizontal tail ribs                 5.0
-  horizontal tail sheeting            18.3
-  horizontal tail covering            16.6
-  horizontal tail edges               14.8
-  horizontal tail diagonals            3.0
-  horizontal tail glue                 3.9
-  vertical tail spar                   3.4
-  vertical tail ribs                   1.7
-  vertical tail sheeting               6.8
-  vertical tail covering               6.1
-  vertical tail edges                  6.3
-  vertical tail diagonals              1.3
-  vertical tail glue                   1.5
-  body shell                          34.0
-  body longerons                      71.7
-  body posts and diagonals            62.6
-  body firewall and bulkhead          56.8
-  body wing and gear mounts           60.1
-  body floor                          40.1
-  body glue                           19.5
+  wing                               488.7
+  tail                                96.7
+  body                               344.8
   landing gear                       198.0
-  equipment                         1895.0
   TOTAL                             3023.3  range 2551.3 to 3858.6
 
 f92-reliant
-  wing spar                           66.4
-  wing spar joints                    16.6
-  wing ribs                           69.2
-  wing sheeting                      108.9
-  wing covering                       98.8
-  wing edges                          79.9
-  wing aileron hinge lines            16.8
-  wing glue                           27.4
-  horizontal tail spar                11.8
-  horizontal tail ribs                 8.5
-  horizontal tail sheeting            28.2
-  horizontal tail covering            25.6
-  horizontal tail edges               20.5
-  horizontal tail diagonals            4.1
-  horizontal tail glue                 5.9
-  vertical tail spar                   3.5
-  vertical tail ribs                   2.2
-  vertical tail sheeting               7.8
-  vertical tail covering               7.1
-  vertical tail edges                  6.3
-  vertical tail diagonals              1.3
-  vertical tail glue                   1.7
-  body shell                          54.0
-  body longerons                      59.9
-  body posts and diagonals            87.2
-  body firewall and bulkhead         205.7
-  body wing and gear mounts          205.7
-  body floor                          62.0
-  body glue                           40.5
+  wing                               484.1
+  tail                               134.4
+  body                               714.9
   landing gear                       227.0
-  equipment                         1034.8
   TOTAL                             2595.2  range 1940.0 to 3755.5
 
 gatech-fuel-cell
-  wing spar                          225.0
-  wing spar joints                    56.2
-  wing foam core                    1071.7
-  wing skin                         1144.4
-  wing hinge closeouts               235.8
-  wing glue                          164.0
-  tail spar                           19.3
-  tail spar joints                     4.8
-  tail foam core                     243.5
-  tail skin                          276.3
-  tail hinge closeouts                52.6
-  tail glue                           35.8
-  body shell                         687.3
-  body shell joints                   68.7
-  body formers                       407.1
-  body wing and gear mounts          522.8
-  body glue                          101.2
+  wing                              2897.1
+  tail                               632.3
+  body                              1787.0
   boom                               381.8
-  equipment                         9677.0
   TOTAL                            15375.2  range 13065.0 to 19509.6
 
 helios-91
-  wing spar                           61.0
-  wing spar joints                    15.2
-  wing ribs                          106.5
-  wing nose box                      770.4
-  wing covering                      183.2
-  wing edges                          93.1
-  wing aileron hinge lines            19.6
-  wing glue                           74.9
-  horizontal tail spar                14.1
-  horizontal tail ribs                16.0
-  horizontal tail sheeting            40.8
-  horizontal tail covering            37.0
-  horizontal tail edges               22.4
-  horizontal tail diagonals            4.5
-  horizontal tail glue                 8.1
-  vertical tail spar                   4.0
-  vertical tail ribs                   1.4
-  vertical tail sheeting               7.0
-  vertical tail covering               6.4
-  vertical tail edges                  7.8
-  vertical tail diagonals              1.6
-  vertical tail glue                   1.7
-  body shell                          15.6
-  body longerons                      44.1
-  body posts and diagonals            32.5
-  body firewall and bulkhead          31.4
-  body wing and gear mounts           31.4
-  body floor                          17.9
-  body glue                           10.4
+  wing                              1323.9
+  tail                               172.9
+  body                               183.3
   boom                               194.8
-  equipment                         1885.7
   TOTAL                             3760.6  range 3004.0 to 5075.8
 
 hermes-cx7
-  wing spar                           52.0
-  wing spar joints                    13.0
-  wing ribs                           44.5
-  wing sheeting                      106.1
-  wing covering                       96.3
-  wing edges                          81.1
-  wing aileron hinge lines            17.1
-  wing glue                           24.6
-  horizontal tail spar                 8.5
-  horizontal tail ribs                 3.4
-  horizontal tail sheeting            15.8
-  horizontal tail covering            14.3
-  horizontal tail edges               16.4
-  horizontal tail diagonals            3.3
-  horizontal tail glue                 3.7
-  vertical tail spar                   3.8
-  vertical tail ribs                   2.3
-  vertical tail sheeting               8.4
-  vertical tail covering               7.6
-  vertical tail edges                  6.8
-  vertical tail diagonals              1.4
-  vertical tail glue                   1.8
-  body shell                          40.7
-  body longerons                      67.2
-  body posts and diagonals            70.3
-  body firewall and bulkhead          89.3
-  body wing and gear mounts           60.1
-  body floor                          37.6
-  body glue                           21.9
+  wing                               434.7
+  tail                                97.6
+  body                               387.1
   landing gear                       163.9
-  equipment                          874.6
   TOTAL                             1957.9  range 1498.9 to 2767.0
 
 icarus-rewaxed
-  wing spar                           36.8
-  wing spar joints                     9.2
-  wing ribs                           45.3
-  wing sheeting                       95.1
-  wing covering                       86.3
-  wing edges                          59.5
-  wing aileron hinge lines            12.5
-  wing glue                           20.7
-  horizontal tail spar                 8.8
-  horizontal tail ribs                 5.4
-  horizontal tail sheeting            19.7
-  horizontal tail covering            17.8
-  horizontal tail edges               15.9
-  horizontal tail diagonals            3.2
-  horizontal tail glue                 4.3
-  vertical tail spar                   3.4
-  vertical tail ribs                   1.7
-  vertical tail sheeting               6.8
-  vertical tail covering               6.1
-  vertical tail edges                  6.3
-  vertical tail diagonals              1.3
-  vertical tail glue                   1.5
-  body shell                          17.7
-  body longerons                      53.8
-  body posts and diagonals            37.8
-  body firewall and bulkhead          27.0
-  body wing and gear mounts           34.4
-  body floor                          22.8
-  body glue                           11.6
+  wing                               365.3
+  tail                               102.0
+  body                               205.1
   landing gear                       131.6
-  equipment                         1204.6
   TOTAL                             2008.6  range 1667.2 to 2605.6
 
 initial-guess
-  wing spar                           37.7
-  wing spar joints                     9.4
-  wing ribs                           56.7
-  wing sheeting                       89.8
-  wing covering                       81.5
-  wing edges                          56.8
-  wing aileron hinge lines            11.9
-  wing glue                           20.6
-  horizontal tail spar                 7.8
-  horizontal tail ribs                 4.3
-  horizontal tail sheeting            16.5
-  horizontal tail covering            14.9
-  horizontal tail edges               14.2
-  horizontal tail diagonals            2.8
-  horizontal tail glue                 3.6
-  vertical tail spar                   3.6
-  vertical tail ribs                   2.0
-  vertical tail sheeting               7.6
-  vertical tail covering               6.9
-  vertical tail edges                  6.5
-  vertical tail diagonals              1.3
-  vertical tail glue                   1.7
-  body shell                          32.1
-  body longerons                      60.9
-  body posts and diagonals            57.6
-  body firewall and bulkhead          70.2
-  body wing and gear mounts           70.2
-  body floor                          36.9
-  body glue                           19.7
+  wing                               364.4
+  tail                                93.6
+  body                               347.5
   landing gear                       125.9
-  equipment                          851.1
   TOTAL                             1782.6  range 1383.5 to 2474.1
 
 jeff
-  wing spar                           58.3
-  wing spar joints                    14.6
-  wing ribs                           73.2
-  wing sheeting                      127.9
-  wing covering                      116.1
-  wing edges                          81.1
-  wing aileron hinge lines            17.1
-  wing glue                           29.3
-  horizontal tail spar                19.8
-  horizontal tail ribs                 8.2
-  horizontal tail sheeting            38.2
-  horizontal tail covering            34.7
-  horizontal tail edges               37.6
-  horizontal tail diagonals            7.5
-  horizontal tail glue                 8.8
-  vertical tail spar                   7.6
-  vertical tail ribs                   4.4
-  vertical tail sheeting              16.8
-  vertical tail covering              15.3
-  vertical tail edges                 13.7
-  vertical tail diagonals              2.7
-  vertical tail glue                   3.6
-  body shell                          40.5
-  body longerons                      61.5
-  body posts and diagonals            68.8
-  body firewall and bulkhead          98.4
-  body wing and gear mounts          191.1
-  body floor                          61.4
-  body glue                           31.3
+  wing                               517.4
+  tail                               218.9
+  body                               553.2
   landing gear                       176.1
-  equipment                         1223.6
   TOTAL                             2689.2  range 2052.0 to 3802.3
 
 leeuav
-  wing spar                           80.4
-  wing spar joints                    20.1
-  wing ribs                          110.3
-  wing nose box                      779.4
-  wing covering                      185.4
-  wing edges                         120.4
-  wing aileron hinge lines            25.3
-  wing glue                           79.3
-  horizontal tail spar                 8.4
-  horizontal tail ribs                 3.9
-  horizontal tail sheeting            16.7
-  horizontal tail covering            15.1
-  horizontal tail edges               15.7
-  horizontal tail diagonals            3.1
-  horizontal tail glue                 3.8
-  vertical tail spar                   3.5
-  vertical tail ribs                   2.4
-  vertical tail sheeting               8.2
-  vertical tail covering               7.4
-  vertical tail edges                  6.3
-  vertical tail diagonals              1.3
-  vertical tail glue                   1.7
-  body shell                         249.8
-  body shell joints                   25.0
-  body formers                        71.4
-  body wing and gear mounts           79.6
-  body glue                           25.5
+  wing                              1400.6
+  tail                                97.5
+  body                               451.3
   boom                               122.3
-  equipment                            0.0
   TOTAL                             2071.8  range 1208.1 to 3576.5
 
 nood-rider-821
-  wing spar                           35.9
-  wing spar joints                     9.0
-  wing ribs                           39.3
-  wing sheeting                       74.7
-  wing covering                       67.8
-  wing edges                          56.7
-  wing aileron hinge lines            11.9
-  wing glue                           17.7
-  horizontal tail spar                 6.8
-  horizontal tail ribs                 1.8
-  horizontal tail sheeting            10.5
-  horizontal tail covering             9.6
-  horizontal tail edges               13.7
-  horizontal tail diagonals            2.7
-  horizontal tail glue                 2.7
-  vertical tail spar                   2.2
-  vertical tail ribs                   0.5
-  vertical tail sheeting               3.2
-  vertical tail covering               2.9
-  vertical tail edges                  4.6
-  vertical tail diagonals              0.9
-  vertical tail glue                   0.9
-  body shell                          40.2
-  body longerons                      50.7
-  body posts and diagonals            66.4
-  body firewall and bulkhead         158.8
-  body wing and gear mounts          158.8
-  body floor                          46.1
-  body glue                           31.3
+  wing                               313.0
+  tail                                62.9
+  body                               552.1
   landing gear                       144.7
-  equipment                         1137.0
   TOTAL                             2209.8  range 1759.2 to 3002.3
 
 pale-horse
-  wing spar                           39.2
-  wing spar joints                     9.8
-  wing ribs                           46.1
-  wing sheeting                       89.6
-  wing covering                       81.3
-  wing edges                          64.9
-  wing aileron hinge lines            13.7
-  wing glue                           20.7
-  horizontal tail spar                 6.6
-  horizontal tail ribs                 2.8
-  horizontal tail sheeting            12.3
-  horizontal tail covering            11.2
-  horizontal tail edges               12.5
-  horizontal tail diagonals            2.5
-  horizontal tail glue                 2.9
-  vertical tail spar                   3.2
-  vertical tail ribs                   1.2
-  vertical tail sheeting               5.8
-  vertical tail covering               5.3
-  vertical tail edges                  6.3
-  vertical tail diagonals              1.3
-  vertical tail glue                   1.4
-  body shell                          34.7
-  body longerons                      61.2
-  body posts and diagonals            61.0
-  body firewall and bulkhead          77.6
-  body wing and gear mounts          118.6
-  body floor                          48.1
-  body glue                           24.1
+  wing                               365.2
+  tail                                75.2
+  body                               425.1
   landing gear                       144.3
-  equipment                         1193.0
   TOTAL                             2202.8  range 1776.2 to 2947.9
 
 penguin
-  wing spar                           34.2
-  wing spar joints                     8.5
-  wing ribs                           23.0
-  wing sheeting                       59.7
-  wing covering                       54.2
-  wing edges                          56.8
-  wing aileron hinge lines            11.9
-  wing glue                           14.9
-  horizontal tail spar                 6.5
-  horizontal tail ribs                 2.4
-  horizontal tail sheeting            11.6
-  horizontal tail covering            10.5
-  horizontal tail edges               12.5
-  horizontal tail diagonals            2.5
-  horizontal tail glue                 2.8
-  vertical tail spar                   2.3
-  vertical tail ribs                   1.2
-  vertical tail sheeting               4.5
-  vertical tail covering               4.1
-  vertical tail edges                  4.3
-  vertical tail diagonals              0.9
-  vertical tail glue                   1.0
-  body shell                          30.6
-  body longerons                      64.5
-  body posts and diagonals            56.5
-  body firewall and bulkhead          50.5
-  body wing and gear mounts           25.3
-  body floor                          23.4
-  body glue                           15.1
+  wing                               263.1
+  tail                                67.0
+  body                               265.9
   landing gear                        95.6
-  equipment                          768.3
   TOTAL                             1460.0  range 1163.6 to 1980.9
 
 polito-aetos-2026
-  wing spar                           33.7
-  wing spar joints                     8.4
-  wing foam core                     353.5
-  wing skin                          414.5
-  wing hinge closeouts                93.2
-  wing glue                           54.2
-  tail spar                            8.9
-  tail spar joints                     2.2
-  tail foam core                      35.9
-  tail skin                           85.0
-  tail hinge closeouts                33.8
-  tail glue                            9.9
-  body shell                         284.3
-  body shell joints                   28.4
-  body formers                        69.0
-  body wing and gear mounts           79.6
-  body glue                           27.7
+  wing                               957.5
+  tail                               175.7
+  body                               489.1
   landing gear                       360.4
-  equipment                         1070.0
   TOTAL                             3052.7  range 2278.9 to 4457.7
 
 sunsailor-1
-  wing spar                           63.8
-  wing spar joints                    16.0
-  wing ribs                           81.3
-  wing nose box                      702.6
-  wing covering                      167.1
-  wing edges                         111.7
-  wing aileron hinge lines            23.5
-  wing glue                           70.0
-  tail spar                           10.8
-  tail ribs                            8.0
-  tail sheeting                       26.3
-  tail covering                       23.9
-  tail edges                          18.8
-  tail diagonals                       3.8
-  tail glue                            5.5
-  body shell                         144.3
-  body shell joints                   14.4
-  body formers                        31.7
-  body wing and gear mounts           44.1
-  body glue                           14.1
+  wing                              1236.0
+  tail                                97.1
+  body                               248.7
   boom                               174.4
-  equipment                         1803.0
   TOTAL                             3559.1  range 2853.9 to 4789.8
 
 ubi-bock-2026
-  wing spar                           53.8
-  wing spar joints                    13.5
-  wing foam core                     376.5
-  wing skin                          482.2
-  wing hinge closeouts               104.7
-  wing glue                           61.8
-  tail spar                            7.0
-  tail spar joints                     1.8
-  tail foam core                      22.0
-  tail skin                           60.9
-  tail hinge closeouts                28.3
-  tail glue                            7.2
-  body shell                         336.4
-  body shell joints                   33.6
-  body formers                        80.8
-  body wing and gear mounts          116.0
-  body glue                           34.0
+  wing                              1092.5
+  tail                               127.2
+  body                               600.8
   landing gear                       550.5
-  equipment                          847.0
   TOTAL                             3217.9  range 2322.7 to 4885.6
 
 upv-lince-2026
-  wing spar                           41.3
-  wing spar joints                    10.3
-  wing foam core                     223.3
-  wing skin                          392.1
-  wing hinge closeouts                85.2
-  wing glue                           45.1
-  tail spar                            6.1
-  tail spar joints                     1.5
-  tail foam core                      30.1
-  tail skin                           63.4
-  tail hinge closeouts                22.4
-  tail glue                            7.4
-  body shell                         342.3
-  body shell joints                   34.2
-  body formers                        92.2
-  body wing and gear mounts          130.7
-  body glue                           36.0
+  wing                               797.4
+  tail                               131.0
+  body                               635.4
   landing gear                       388.8
-  equipment                          830.0
   TOTAL                             2782.5  range 2028.5 to 4166.5
 
 wpi-beluga-2023
-  wing spar                           14.4
-  wing spar joints                     3.6
-  wing ribs                           10.1
-  wing nose box                      155.1
-  wing covering                       36.9
-  wing edges                          36.9
-  wing aileron hinge lines             7.8
-  wing glue                           15.9
-  horizontal tail spar                 4.8
-  horizontal tail ribs                 1.7
-  horizontal tail sheeting             8.3
-  horizontal tail covering             7.5
-  horizontal tail edges                9.3
-  horizontal tail diagonals            1.9
-  horizontal tail glue                 2.0
-  vertical tail spar                   2.3
-  vertical tail ribs                   0.6
-  vertical tail sheeting               3.3
-  vertical tail covering               3.0
-  vertical tail edges                  4.7
-  vertical tail diagonals              0.9
-  vertical tail glue                   0.9
-  body shell                          15.3
-  body longerons                      31.6
-  body posts and diagonals            28.9
-  body firewall and bulkhead          58.4
-  body wing and gear mounts           44.9
-  body floor                          15.3
-  body glue                           11.7
+  wing                               280.8
+  tail                                51.2
+  body                               206.1
   boom                                40.8
   landing gear                       177.4
-  equipment                          902.9
   TOTAL                             1659.2  range 1385.2 to 2164.4
 
 wpi-julie-2020
-  wing spar                           22.8
-  wing spar joints                     5.7
-  wing foam core                     194.5
-  wing skin                          235.3
-  wing hinge closeouts                65.8
-  wing glue                           31.4
-  horizontal tail spar                 3.6
-  horizontal tail spar joints          0.9
-  horizontal tail foam core            8.6
-  horizontal tail skin                28.1
-  horizontal tail hinge closeouts     15.4
-  horizontal tail glue                 3.4
-  vertical tail spar                   2.0
-  vertical tail spar joints            0.5
-  vertical tail foam core              7.7
-  vertical tail skin                  18.8
-  vertical tail hinge closeouts        7.7
-  vertical tail glue                   2.2
-  body shell                          80.2
-  body shell joints                    8.0
-  body formers                        17.6
-  body wing and gear mounts           34.8
-  body glue                            8.4
+  wing                               555.5
+  tail                                98.8
+  body                               149.1
   boom                                19.9
-  equipment                          598.7
   TOTAL                             1422.1  range 1076.2 to 2029.8
 
 wpi-phoenix-2024
-  wing spar                           23.0
-  wing spar joints                     5.8
-  wing ribs                           33.0
-  wing nose box                      240.9
-  wing covering                       57.3
-  wing edges                          39.7
-  wing aileron hinge lines             8.4
-  wing glue                           24.5
-  horizontal tail spar                 5.5
-  horizontal tail ribs                 2.0
-  horizontal tail sheeting             9.6
-  horizontal tail covering             8.7
-  horizontal tail edges               10.8
-  horizontal tail diagonals            2.2
-  horizontal tail glue                 2.3
-  vertical tail spar                   2.0
-  vertical tail ribs                   0.5
-  vertical tail sheeting               3.0
-  vertical tail covering               2.7
-  vertical tail edges                  4.0
-  vertical tail diagonals              0.8
-  vertical tail glue                   0.8
-  body shell                          14.9
-  body longerons                      24.5
-  body posts and diagonals            26.9
-  body firewall and bulkhead          88.4
-  body wing and gear mounts           56.9
-  body floor                          13.3
-  body glue                           13.5
+  wing                               432.5
+  tail                                54.9
+  body                               238.5
   boom                                53.3
   landing gear                       226.2
-  equipment                         1541.0
   TOTAL                             2546.4  range 2179.8 to 3218.9
 
 wpi-tina-2012
-  wing spar                           15.0
-  wing spar joints                     3.8
-  wing ribs                            5.7
-  wing sheeting                       25.7
-  wing covering                       23.3
-  wing edges                          33.9
-  wing aileron hinge lines             7.1
-  wing glue                            6.9
-  horizontal tail spar                 3.1
-  horizontal tail ribs                 0.9
-  horizontal tail sheeting             4.8
-  horizontal tail covering             4.4
-  horizontal tail edges                6.3
-  horizontal tail diagonals            1.3
-  horizontal tail glue                 1.2
-  vertical tail spar                   1.5
-  vertical tail ribs                   0.6
-  vertical tail sheeting               2.6
-  vertical tail covering               2.4
-  vertical tail edges                  3.0
-  vertical tail diagonals              0.6
-  vertical tail glue                   0.6
-  body shell                           6.4
-  body longerons                      18.6
-  body posts and diagonals            14.1
-  body firewall and bulkhead          29.5
-  body wing and gear mounts           25.3
-  body floor                           6.7
-  body glue                            6.0
+  wing                               121.5
+  tail                                33.4
+  body                               106.6
   boom                                17.6
-  equipment                          169.2
   TOTAL                              448.2  range 329.5 to 651.8
 
