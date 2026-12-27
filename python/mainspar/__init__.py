@@ -172,8 +172,8 @@ class Contender:
     controlling: list[str]
     """Requirements with no room left."""
     costs: dict[str, float] | None
-    """Kilograms of takeoff mass for one more unit of each requirement. It is ``None``
-    when the mass does not change smoothly."""
+    """Kilograms of takeoff mass for one more unit of each number of the mission and the
+    rules. It is ``None`` when the mass does not change smoothly."""
 
 
 @dataclass(frozen=True)

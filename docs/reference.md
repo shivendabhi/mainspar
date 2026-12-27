@@ -96,7 +96,7 @@ The tail arm is the distance from the quarter chord of the wing to that of the t
 
 ## Result
 
-`Study.solve()` returns a `Result`.
+`Study.solve()` returns a `Result`. The Rust function `study::compare` returns the same comparison, but each of its contenders holds the whole aircraft in `aircraft` and its name in `entry`.
 
 | Field | Meaning |
 |---|---|
@@ -117,9 +117,37 @@ The tail arm is the distance from the quarter chord of the wing to that of the t
 | `airspeed` | m/s | Airspeed in cruise |
 | `masses` | kg | Mass of each part, by name. The masses add up to the takeoff mass |
 | `controlling` | | Names of the requirements with no room left |
-| `costs` | kg | Change of takeoff mass for one more unit of each requirement. It is `None` when the mass does not change smoothly |
+| `costs` | kg | Change of takeoff mass for one more unit of each number of the mission and the rules, by [name](#costs). It is `None` when the mass does not change smoothly |
 
 An `Estimate` has a best estimate `value`, and the ends `low` and `high` of its 90% range. `high` is infinite when the concept may not be able to fly the mission.
+
+### Costs
+
+`costs` holds the change of takeoff mass, in kilograms, for one more unit of each of these numbers. The design adapts to the change. A number that costs nothing is left out. The altitude, the temperature, and the size of the payload are not in the list.
+
+| Name in `costs` | Unit | Input |
+|---|---|---|
+| `payload mass` | kg | `payload_mass` |
+| `distance` | m | `distance` |
+| `time limit` | s | `time_limit` |
+| `headwind` | m/s | `headwind` |
+| `stall speed` | m/s | `stall_speed` |
+| `climb rate` | m/s | `climb_rate` |
+| `climb height` | m | `climb_height` |
+| `battery reserve` |  | `battery_reserve` |
+| `static margin` | chord | `static_margin` |
+| `manoeuvre load` | g | `manoeuvre_factor` |
+| `gust speed` | m/s | `gust_speed` |
+| `safety factor` |  | `safety_factor` |
+| `landing load` | g | `landing_factor` |
+| `speed margin` |  | `speed_margin` |
+| `tail volume` |  | `tail_volume` |
+| `fin volume` |  | `fin_volume` |
+| `boom slope` | rad | `boom_slope` |
+| `greatest tail lift` |  | `tail_max_lift` |
+| `propeller over body width` |  | `propeller_to_body` |
+| `tail cone length` | body widths | `tail_cone` |
+| `propeller tip speed` | m/s | `tip_speed` |
 
 ### Failure
 

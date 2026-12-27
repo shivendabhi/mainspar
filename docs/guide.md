@@ -115,7 +115,7 @@ Plain wing
 
 **The winner** is `None` here, because the three concepts tie. `contender.ties` is `True` for each of them. The result cannot tell you which one is lightest, so choose by cost, ease of building, or what you know already.
 
-**The controlling requirements** have no room left. The [reference](reference.md#requirements) explains each of them. If you relax one of them, the aircraft can get lighter. `contender.costs` holds the change of takeoff mass, in kilograms, for one more unit of each requirement.
+**The controlling requirements** have no room left. The [reference](reference.md#requirements) explains each of them. If you relax one of them, the aircraft can get lighter. `contender.costs` holds the change of takeoff mass, in kilograms, for one more unit of each number of the mission and the rules. The [reference](reference.md#costs) lists them.
 
 ### When a concept does not fly the mission
 
