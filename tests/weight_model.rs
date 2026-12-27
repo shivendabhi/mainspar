@@ -6,8 +6,8 @@ use mainspar::loads::LoadRequirements;
 use mainspar::mass::MassList;
 use mainspar::material::{Layup, Properties, Solid};
 use mainspar::structure::{
-    Allowances, BodyConstruction, BodyStyle, BoomConstruction, Construction, Gauge, Pitch, Ribs,
-    Skin, Spar, Style, SurfaceConstruction, TailStyle, WingStyle, mass_list,
+    Allowances, BodyConstruction, BodyStyle, BoomConstruction, Construction, Ribs, Skin, Spar,
+    Style, SurfaceConstruction, TailStyle, WingStyle, mass_list,
 };
 use nalgebra::SVector;
 use num_dual::gradient;
@@ -80,12 +80,10 @@ fn caps_and_web(properties: &Properties) -> Spar {
     web.strength = properties.get("carbon_laminate.shear_strength_45").unwrap();
     Spar {
         caps: Solid::named("carbon_caps", properties).unwrap(),
-        cap_area: Gauge::Sized { minimum: 2e-6 },
+        minimum_cap_area: 2e-6,
         depth_ratio: 0.85,
-        web_core: Layup::sheet(52.0, 0.005),
         web_laminate: web,
-        web_thickness: Gauge::Sized { minimum: 0.2e-3 },
-        web_reach: 0.83,
+        minimum_web_thickness: 0.2e-3,
     }
 }
 
@@ -93,9 +91,9 @@ fn construction(properties: &Properties, wing_spar: Spar) -> Construction {
     let surface = |spar| SurfaceConstruction {
         spar: Some(spar),
         spar_joints: 0.1,
-        cores: vec![],
+        foam_core: None,
         ribs: Some(Ribs {
-            pitch: Pitch::Every(0.15),
+            spacing: 0.15,
             layup: Layup::sheet(140.0, 0.002),
             solid_fraction: 0.6,
         }),
@@ -122,8 +120,7 @@ fn construction(properties: &Properties, wing_spar: Spar) -> Construction {
         body,
         boom: BoomConstruction {
             laminate: Solid::named("carbon_laminate", properties).unwrap(),
-            wall: Gauge::Sized { minimum: 0.1e-3 },
-            core: Layup::default(),
+            minimum_wall: 0.1e-3,
         },
         allowances: Allowances {
             glue: 0.06,

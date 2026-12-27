@@ -10,62 +10,24 @@ use crate::structure::beam::{HalfSpan, Station};
 /// Section area of a NACA four-digit airfoil, divided by thickness times chord.
 const AIRFOIL_FULLNESS: f64 = 0.685;
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Gauge {
-    /// Set by the loads, but no thinner than can be bought or built.
-    Sized { minimum: f64 },
-    /// Read from a drawing.
-    Fixed(f64),
-}
-
-impl Gauge {
-    pub(super) fn thickness<T: Scalar>(self, required: T) -> T {
-        match self {
-            Self::Sized { minimum } => larger(required, T::from(minimum)),
-            Self::Fixed(thickness) => T::from(thickness),
-        }
-    }
-}
-
 /// Two caps that taper with the load, joined by a web, from the root to the tip.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Spar {
     pub caps: Solid,
-    /// Area of one cap.
-    pub cap_area: Gauge,
+    /// Area of one cap where the loads need less, the smallest that can be bought or built.
+    pub minimum_cap_area: f64,
     /// Distance between cap centres, divided by the airfoil thickness.
     pub depth_ratio: f64,
-    pub web_core: Layup,
     /// Its strength is the shear strength.
     pub web_laminate: Solid,
-    /// Thickness of all web laminate together.
-    pub web_thickness: Gauge,
-    /// The web runs from the root to this fraction of the semispan.
-    pub web_reach: f64,
-}
-
-/// How many ribs or formers there are.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Pitch {
-    /// Read from a drawing. A fin gets half of its ribs.
-    Count(f64),
-    /// One at each of these distances, and one more at the end.
-    Every(f64),
-}
-
-impl Pitch {
-    /// Not rounded, so that the mass has a gradient.
-    pub(super) fn count<T: Scalar>(self, length: T) -> T {
-        match self {
-            Self::Count(count) => T::from(count),
-            Self::Every(distance) => length / distance + 1.0,
-        }
-    }
+    /// Thickness of all web laminate together where the loads need less.
+    pub minimum_web_thickness: f64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Ribs {
-    pub pitch: Pitch,
+    /// Distance from one rib to the next.
+    pub spacing: f64,
     pub layup: Layup,
     /// Share of the airfoil section that is not cut away.
     pub solid_fraction: f64,
@@ -78,15 +40,6 @@ pub struct Skin {
     pub layup: Layup,
     /// Share of the wetted area.
     pub coverage: f64,
-}
-
-/// Material that fills part of the airfoil section, such as foam or solid edges.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Core {
-    pub name: &'static str,
-    pub density: f64,
-    /// Share of the section area.
-    pub fill: f64,
 }
 
 /// A part of constant section that runs from tip to tip.
@@ -103,7 +56,8 @@ pub struct SurfaceConstruction {
     /// Joiners and overlaps, divided by the spar mass.
     pub spar_joints: f64,
     pub ribs: Option<Ribs>,
-    pub cores: Vec<Core>,
+    /// Density of the foam that fills the airfoil section.
+    pub foam_core: Option<f64>,
     pub skins: Vec<Skin>,
     pub strips: Vec<Strip>,
 }
@@ -150,13 +104,13 @@ pub fn surface_items<T: Scalar>(
         }
     }
     if let Some(ribs) = &construction.ribs {
-        let count = ribs.pitch.count(surface.span);
+        let count = count_at_spacing(surface.span, ribs.spacing);
         let mass = section_area(surface) * count * ribs.layup.areal_mass * ribs.solid_fraction;
         items.push(item("ribs", mass, 0.17));
     }
-    for core in &construction.cores {
-        let mass = section_area(surface) * surface.span * core.density * core.fill;
-        items.push(item(core.name, mass, 0.17));
+    if let Some(density) = construction.foam_core {
+        let mass = section_area(surface) * surface.span * density;
+        items.push(item("foam core", mass, 0.17));
     }
     for skin in &construction.skins {
         let mass = wetted_area(surface) * skin.layup.areal_mass * skin.coverage;
@@ -167,6 +121,12 @@ pub fn surface_items<T: Scalar>(
         items.push(item(strip.name, mass, 0.25));
     }
     items
+}
+
+/// Ribs or formers at each `spacing` along `length`, and one more at the end. The count is
+/// not rounded, so that the mass has a gradient.
+pub(super) fn count_at_spacing<T: Scalar>(length: T, spacing: f64) -> T {
+    length / spacing + 1.0
 }
 
 /// Airfoil section area, averaged over the span.
@@ -180,12 +140,10 @@ fn section_area<T: Scalar>(surface: &Surface<T>) -> T {
 fn spar_mass<T: Scalar>(spar: &Spar, surface: &Surface<T>, loads: SurfaceLoads<T>) -> T {
     let Spar {
         caps,
-        cap_area,
+        minimum_cap_area,
         depth_ratio,
-        web_core,
         web_laminate,
-        web_thickness,
-        web_reach,
+        minimum_web_thickness,
     } = *spar;
     let limit = HalfSpan::new(surface, loads.limit);
     let max_deflection = loads
@@ -196,10 +154,10 @@ fn spar_mass<T: Scalar>(spar: &Spar, surface: &Surface<T>, loads: SurfaceLoads<T
     };
     let strong_enough = |station: &Station<T>| {
         let force = station.moment * loads.safety_factor / depth(station);
-        cap_area.thickness(force / caps.strength)
+        larger(force / caps.strength, T::from(minimum_cap_area))
     };
     let mut stiffening = T::from(1.0);
-    if let (Some(max), Gauge::Sized { .. }) = (max_deflection, cap_area) {
+    if let Some(max) = max_deflection {
         let deflection = limit.tip_deflection(|station| {
             strong_enough(station) * depth(station).powi(2) * 0.5 * caps.modulus
         });
@@ -208,11 +166,11 @@ fn spar_mass<T: Scalar>(spar: &Spar, surface: &Surface<T>, loads: SurfaceLoads<T
     let cap_mass = |station: &Station<T>| strong_enough(station) * stiffening * caps.density * 2.0;
     let web_mass = |station: &Station<T>| {
         let web_shear = station.shear * loads.safety_factor / depth(station);
-        let web = web_thickness.thickness(web_shear / web_laminate.strength) * web_laminate.density
-            + web_core.areal_mass;
-        web * depth(station)
+        let required = web_shear / web_laminate.strength;
+        let thickness = larger(required, T::from(minimum_web_thickness));
+        thickness * web_laminate.density * depth(station)
     };
-    let half = limit.integrate(1.0, cap_mass) + limit.integrate(web_reach, web_mass);
+    let half = limit.integrate(cap_mass) + limit.integrate(web_mass);
     half * 2.0
 }
 
@@ -240,12 +198,13 @@ mod tests {
     fn caps(minimum: f64) -> Spar {
         Spar {
             caps: CARBON,
-            cap_area: Gauge::Sized { minimum },
+            minimum_cap_area: minimum,
             depth_ratio: 1.0,
-            web_core: Layup::default(),
-            web_laminate: CARBON,
-            web_thickness: Gauge::Fixed(0.0),
-            web_reach: 1.0,
+            web_laminate: Solid {
+                density: 0.0,
+                ..CARBON
+            },
+            minimum_web_thickness: 0.0,
         }
     }
 
@@ -304,31 +263,28 @@ mod tests {
 
     #[test]
     fn web_mass_matches_hand_calculation() {
-        let mass = |web_reach, web_thickness| {
+        let mass = |minimum_web_thickness| {
             let spar = Spar {
                 caps: Solid {
                     density: 0.0,
                     ..CARBON
                 },
-                cap_area: Gauge::Fixed(1e-6),
+                minimum_cap_area: 1e-6,
                 depth_ratio: 1.0,
-                web_core: Layup { areal_mass: 0.5 },
                 web_laminate: Solid {
                     strength: 50e6,
                     ..CARBON
                 },
-                web_thickness,
-                web_reach,
+                minimum_web_thickness,
             };
             spar_mass(&spar, &WING, LOADS)
         };
-        // Fixed at 1 mm: (1.6 + 0.5) kg/m2 over 0.02 m by 2 m, then half of that span.
-        assert!((mass(1.0, Gauge::Fixed(1e-3)) - 0.084).abs() < 1e-9);
-        assert!((mass(0.5, Gauge::Fixed(1e-3)) - 0.042).abs() < 1e-9);
+        // At the thinnest 1 mm: 1.6 kg/m2 over 0.02 m by 2 m.
+        assert!((mass(1e-3) - 0.064).abs() < 1e-9);
         // Sized: t h = 1.5 V / strength, and the integral of V is the root moment.
-        // Laminate 2 * 1600 * 1.5 * 46.22 / 50e6 = 4.437 g, and core 20 g.
-        let sized = mass(1.0, Gauge::Sized { minimum: 0.0 });
-        assert!((sized - 0.024437).abs() < 1e-5, "{sized}");
+        // Laminate 2 * 1600 * 1.5 * 46.22 / 50e6 = 4.437 g.
+        let sized = mass(0.0);
+        assert!((sized - 0.004437).abs() < 1e-5, "{sized}");
     }
 
     #[test]
@@ -348,15 +304,11 @@ mod tests {
             spar: None,
             spar_joints: 0.0,
             ribs: Some(Ribs {
-                pitch: Pitch::Every(0.2),
+                spacing: 0.2,
                 layup: Layup::sheet(160.0, 0.002),
                 solid_fraction: 0.5,
             }),
-            cores: vec![Core {
-                name: "foam",
-                density: 30.0,
-                fill: 0.5,
-            }],
+            foam_core: Some(15.0),
             skins: vec![Skin {
                 name: "covering",
                 layup: Layup { areal_mass: 0.06 },
@@ -367,7 +319,7 @@ mod tests {
         let items = surface_items("wing", &WING, &construction, LOADS, [0.0; 3]);
         // Rib: 0.685 * 0.02 * 0.2 = 2.74e-3 m2, times 0.32 kg/m2, times 11, times half.
         assert!((items[0].mass - 4.822e-3).abs() < 1e-6);
-        // Foam: half of 2.74e-3 m2 over 2 m at 30 kg/m3.
+        // Foam: 2.74e-3 m2 over 2 m at 15 kg/m3.
         assert!((items[1].mass - 82.2e-3).abs() < 1e-6);
         // Covering: 0.4 m2 * 2.029 * 0.06 kg/m2.
         assert!((items[2].mass - 48.70e-3).abs() < 1e-5);

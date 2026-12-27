@@ -14,8 +14,7 @@ pub(crate) use range::Spread;
 pub use range::mass_range;
 pub use style::{BodyStyle, Style, TailStyle, WingStyle};
 pub use surface::{
-    Core, Gauge, Pitch, Ribs, Skin, Spar, Strip, SurfaceConstruction, SurfaceLoads, surface_items,
-    wetted_area,
+    Ribs, Skin, Spar, Strip, SurfaceConstruction, SurfaceLoads, surface_items, wetted_area,
 };
 
 use crate::Scalar;
@@ -202,7 +201,7 @@ mod tests {
             spar: None,
             spar_joints: 0.0,
             ribs: None,
-            cores: vec![],
+            foam_core: None,
             skins: vec![Skin {
                 name: "skin",
                 layup: Layup { areal_mass: 0.5 },
@@ -257,7 +256,6 @@ mod tests {
                 cross_section: CrossSection::Box,
                 shell: Layup { areal_mass: 1.0 },
                 shell_joints: 0.0,
-                fullness: 1.0,
                 truss: None,
                 formers: None,
                 plates: vec![],
@@ -268,8 +266,7 @@ mod tests {
                     modulus: 50e9,
                     strength: 100e6,
                 },
-                wall: Gauge::Sized { minimum: 0.0 },
-                core: Layup::default(),
+                minimum_wall: 0.0,
             },
             allowances: Allowances {
                 glue: 0.05,
@@ -321,8 +318,9 @@ mod tests {
         assert_mass(&list, "wing glue", 0.49425 * 0.05 * 1.1);
         assert_mass(&list, "horizontal tail skin", 0.09885 * 1.1);
         assert_mass(&list, "vertical tail skin", 0.049425 * 1.1);
-        assert_mass(&list, "body shell", 0.4 * 1.1);
-        assert_mass(&list, "body glue", 0.4 * 0.05 * 1.1);
+        // The shell is 0.4 m2, at 0.8 of the largest perimeter.
+        assert_mass(&list, "body shell", 0.32 * 1.1);
+        assert_mass(&list, "body glue", 0.32 * 0.05 * 1.1);
         // The wing makes 150 N at 200 Pa, where the tail makes 150 Pa on 0.1 m2.
         // Ultimate is 22.5 N at 1 m, so t = 22.5 / (pi * 0.02^2 * 100e6) = 0.179 mm
         // and the boom weighs pi * 0.04 * t * 1600 = 36.0 g.
