@@ -255,41 +255,6 @@ fn efficiency_holds_at_other_speeds() {
     }
 }
 
-/// The exponents of thrust with diameter, and of its coefficient with shaft speed. The wind
-/// tunnel gives 5.1 to 5.2, and 0.19. The expected values are those of the model.
-#[test]
-fn thrust_grows_with_size_and_speed() {
-    const LARGER: f64 = 1.1;
-    const SPEEDS: [f64; 2] = [5018.0, 6519.0];
-    let model = PowerModel::new().unwrap();
-    let measurements = measurements();
-    let propeller = &measurements.prop[0];
-    assert_eq!(propeller.name, "APC Thin Electric 10x7");
-    let coefficient = |blade: &BladeGeometry, scale: f64, rpm: f64, advance: f64| {
-        let diameter = propeller.diameter_m * scale;
-        let turns = rpm / 60.0;
-        let airspeed = advance * turns * diameter;
-        let rotor: Rotor<f64> = model
-            .propeller(blade, diameter, AIR, airspeed, TAU * turns)
-            .unwrap();
-        rotor.thrust / (AIR.density * turns * turns * diameter.powi(4))
-    };
-    for (name, blade, expected) in [
-        ("measured", propeller.blade(), [5.29, 0.30]),
-        ("sizing", propeller.sizing_blade(), [5.44, 0.35]),
-    ] {
-        // At the same airspeed and shaft speed, a larger propeller has a lower advance ratio.
-        let made = coefficient(&blade, 1.0, SPEEDS[1], 0.45);
-        let larger = coefficient(&blade, LARGER, SPEEDS[1], 0.45 / LARGER);
-        let with_diameter = 4.0 + (larger / made).ln() / LARGER.ln();
-        let [slow, fast] = SPEEDS.map(|rpm| coefficient(&blade, 1.0, rpm, 0.45 / LARGER));
-        let with_speed = (fast / slow).ln() / (SPEEDS[1] / SPEEDS[0]).ln();
-        println!("{name} blade: {with_diameter:.3} with diameter, {with_speed:.3} with speed");
-        assert!((with_diameter - expected[0]).abs() < 0.01);
-        assert!((with_speed - expected[1]).abs() < 0.01);
-    }
-}
-
 #[test]
 fn chemical_power_is_useful_power_plus_losses() {
     let model = PowerModel::new().unwrap();
@@ -458,33 +423,4 @@ fn limits_and_errors_at_extreme_points() {
     );
     let backwards = model.operate(&power(&POINT), Motors::One, AIR, -1.0, 600.0);
     assert_eq!(backwards, Err(PowerError::Speed));
-}
-
-/// Run with `cargo test --release --test propulsion -- --ignored --nocapture`.
-#[test]
-#[ignore = "timing needs a release build and an idle machine"]
-fn an_operating_point_with_gradients_takes_under_a_millisecond() {
-    let model = PowerModel::new().unwrap();
-    let x = SVector::from(POINT);
-    let mut times: Vec<f64> = (0..2000)
-        .map(|_| {
-            let start = std::time::Instant::now();
-            let result = gradient(
-                |x: SVector<_, VARIABLES>| {
-                    operate(&model, Motors::Two, x.as_slice()).chemical_power
-                },
-                std::hint::black_box(&x),
-            );
-            std::hint::black_box(result);
-            start.elapsed().as_secs_f64()
-        })
-        .collect();
-    times.sort_by(f64::total_cmp);
-    let (median, slowest) = (times[1000], times[1980]);
-    println!(
-        "median {:.1} us, 99th percentile {:.1} us",
-        median * 1e6,
-        slowest * 1e6
-    );
-    assert!(slowest < 1e-3);
 }

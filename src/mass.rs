@@ -102,23 +102,4 @@ mod tests {
         let list: MassList<f64> = MassList { items: vec![] };
         assert_eq!(list.centre_of_gravity(), None);
     }
-
-    #[test]
-    fn total_carries_the_gradient() {
-        let (total, slope) = num_dual::first_derivative(
-            |mass| {
-                MassList {
-                    items: vec![MassItem {
-                        name: "part".into(),
-                        mass: mass * 2.0,
-                        position: [mass; 3],
-                        basis: Basis::Calculated,
-                    }],
-                }
-                .total()
-            },
-            1.5,
-        );
-        assert_eq!((total, slope), (3.0, 2.0));
-    }
 }

@@ -68,7 +68,7 @@ pub mod loads;
 pub mod mass;
 pub mod material;
 pub mod mission;
-pub mod optimize;
+mod optimize;
 pub mod power;
 pub mod sizing;
 pub mod structure;
