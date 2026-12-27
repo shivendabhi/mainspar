@@ -3,11 +3,8 @@
 mod beam;
 mod body;
 mod range;
-mod section;
 mod style;
 mod surface;
-
-use thiserror::Error;
 
 pub use beam::{HalfSpan, Station};
 pub use body::{
@@ -15,7 +12,6 @@ pub use body::{
 };
 pub(crate) use range::Spread;
 pub use range::mass_range;
-pub use section::{Tube, TubeShape};
 pub use style::{BodyStyle, Style, TailStyle, WingStyle};
 pub use surface::{
     Core, Gauge, Pitch, Ribs, Skin, Spar, Strip, SurfaceConstruction, SurfaceLoads, surface_items,
@@ -27,21 +23,13 @@ use crate::design::{Design, Surface, Tail};
 use crate::loads::{GRAVITY, LoadRequirements, larger};
 use crate::mass::{Basis, MassItem, MassList};
 
-#[derive(Debug, Clone, PartialEq, Error)]
-pub enum StructureError {
-    #[error("the {component} spar cannot carry its load at any wall thickness")]
-    SparTooSmall { component: String },
-    #[error("the design has a boom, but the construction does not describe it")]
-    BoomNotDescribed,
-}
-
 #[derive(Debug, Clone, PartialEq)]
 pub struct Construction {
     pub wing: SurfaceConstruction,
     pub tail: SurfaceConstruction,
     pub body: BodyConstruction,
-    /// Required when the design has a boom.
-    pub boom: Option<BoomConstruction>,
+    /// Not read when the design has no boom.
+    pub boom: BoomConstruction,
     pub allowances: Allowances,
 }
 
@@ -68,7 +56,7 @@ pub fn mass_list<T: Scalar>(
     requirements: &LoadRequirements<T>,
     takeoff_mass: T,
     equipment: &[MassItem<T>],
-) -> Result<MassList<T>, StructureError> {
+) -> MassList<T> {
     let zero = T::from(0.0);
     let limit = requirements.limit_loads(&design.wing.surface, takeoff_mass);
     let Allowances {
@@ -86,7 +74,7 @@ pub fn mass_list<T: Scalar>(
             max_tip_deflection: requirements.max_tip_deflection,
         },
         [design.wing.x, zero, zero],
-    )?;
+    );
     finish("wing", &mut items, glue, as_built);
 
     let tail_x = design.wing.x + design.tail.arm;
@@ -97,9 +85,9 @@ pub fn mass_list<T: Scalar>(
             max_tip_deflection: None,
         };
         let position = [tail_x, zero, height];
-        let mut items = surface_items(name, surface, &construction.tail, loads, position)?;
+        let mut items = surface_items(name, surface, &construction.tail, loads, position);
         finish(name, &mut items, glue, as_built);
-        Ok(items)
+        items
     };
     let Tail { surface, fin, .. } = &design.tail;
     let name = if fin.is_some() {
@@ -107,10 +95,10 @@ pub fn mass_list<T: Scalar>(
     } else {
         "tail"
     };
-    let mut tail = tail_items(name, surface, zero)?;
+    let mut tail = tail_items(name, surface, zero);
     let mut tail_area = surface.area();
     if let Some(fin) = fin {
-        tail.extend(fin_items(fin, &tail_items)?);
+        tail.extend(fin_items(fin, &tail_items));
         tail_area = larger(tail_area, fin.area());
     }
     let tail_mass: T = tail.iter().map(|item| item.mass).sum();
@@ -121,15 +109,11 @@ pub fn mass_list<T: Scalar>(
     items.extend(body);
 
     if let Some(boom) = &design.body.boom {
-        let boom_construction = construction
-            .boom
-            .as_ref()
-            .ok_or(StructureError::BoomNotDescribed)?;
         let flight = limit.tail_pressure * tail_area;
         let landing = tail_mass * requirements.landing_factor * GRAVITY;
         let load = larger(flight, landing) * requirements.safety_factor;
         let front = tail_x - boom.length;
-        items.push(body::boom_item(boom, boom_construction, load, front));
+        items.push(body::boom_item(boom, &construction.boom, load, front));
     }
     if landing_gear > 0.0 {
         items.push(MassItem {
@@ -140,7 +124,7 @@ pub fn mass_list<T: Scalar>(
         });
     }
     items.extend_from_slice(equipment);
-    Ok(MassList { items })
+    MassList { items }
 }
 
 /// Angle in radians that a boom bends through at the tail, under the limit load on the
@@ -150,21 +134,17 @@ pub fn boom_slope<T: Scalar>(
     construction: &Construction,
     requirements: &LoadRequirements<T>,
     takeoff_mass: T,
-) -> Result<T, StructureError> {
+) -> T {
     let Some(boom) = &design.body.boom else {
-        return Ok(T::from(0.0));
+        return T::from(0.0);
     };
-    let boom_construction = construction
-        .boom
-        .as_ref()
-        .ok_or(StructureError::BoomNotDescribed)?;
     let limit = requirements.limit_loads(&design.wing.surface, takeoff_mass);
-    Ok(body::boom_slope(
+    body::boom_slope(
         boom,
-        boom_construction,
+        &construction.boom,
         limit.tail_pressure * design.tail.lifting_area(),
         requirements.safety_factor,
-    ))
+    )
 }
 
 /// Adds the glue of a component, and scales its lines to the finished mass.
@@ -191,17 +171,17 @@ fn finish<T: Scalar>(component: &str, items: &mut Vec<MassItem<T>>, glue: f64, a
 /// A fin is half of a surface that has twice its span.
 fn fin_items<T: Scalar>(
     fin: &Surface<T>,
-    tail_items: &impl Fn(&str, &Surface<T>, T) -> Result<Vec<MassItem<T>>, StructureError>,
-) -> Result<Vec<MassItem<T>>, StructureError> {
+    tail_items: &impl Fn(&str, &Surface<T>, T) -> Vec<MassItem<T>>,
+) -> Vec<MassItem<T>> {
     let mirrored = Surface {
         span: fin.span * 2.0,
         ..*fin
     };
-    let mut items = tail_items("vertical tail", &mirrored, fin.span * 0.5)?;
+    let mut items = tail_items("vertical tail", &mirrored, fin.span * 0.5);
     for item in &mut items {
         item.mass *= 0.5;
     }
-    Ok(items)
+    items
 }
 
 #[cfg(test)]
@@ -282,7 +262,7 @@ mod tests {
                 formers: None,
                 plates: vec![],
             },
-            boom: Some(BoomConstruction {
+            boom: BoomConstruction {
                 laminate: Solid {
                     density: 1600.0,
                     modulus: 50e9,
@@ -290,7 +270,7 @@ mod tests {
                 },
                 wall: Gauge::Sized { minimum: 0.0 },
                 core: Layup::default(),
-            }),
+            },
             allowances: Allowances {
                 glue: 0.05,
                 landing_gear: 0.04,
@@ -309,7 +289,6 @@ mod tests {
             50.0 / GRAVITY,
             &[],
         )
-        .unwrap()
     }
 
     fn requirements(landing_factor: f64) -> LoadRequirements {
@@ -357,13 +336,5 @@ mod tests {
         // 50.3840 N at ultimate.
         // The boom weighs 36.0 g * 50.3840 / 22.5 = 80.614 g.
         assert_mass(&list(20.0), "boom", 0.080614);
-    }
-
-    #[test]
-    fn a_boom_must_be_described() {
-        let (design, mut construction) = aircraft();
-        construction.boom = None;
-        let list = mass_list(&design, &construction, &requirements(0.0), 5.0, &[]);
-        assert_eq!(list, Err(StructureError::BoomNotDescribed));
     }
 }

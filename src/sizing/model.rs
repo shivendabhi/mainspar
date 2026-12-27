@@ -439,7 +439,7 @@ impl<'a> Aircraft<'a> {
         let tail = &design.tail;
         let wing = &design.wing.surface;
         let volume = tail.level_area() * tail.arm / (wing.area() * wing.mean_chord());
-        let slope = boom_slope(design, &self.construction, loads, takeoff_mass)?;
+        let slope = boom_slope(design, &self.construction, loads, takeoff_mass);
         let pressure = 0.5 * mission.air().density * mission.stall_speed.powi(2);
         let greatest_lift = tail.lifting_area() * (pressure * rules.tail_max_lift);
         Ok([
@@ -657,8 +657,7 @@ impl<'a> Aircraft<'a> {
             let basis = Basis::Assumed { low, high };
             equipment.push(item("flap servos", value, wing, basis));
         }
-        let mut calculated =
-            mass_list(design, &self.construction, loads, takeoff_mass, &equipment)?;
+        let mut calculated = mass_list(design, &self.construction, loads, takeoff_mass, &equipment);
         let mut masses = self.brief.updates.apply(calculated.clone());
 
         let position = masses.balance_with(BATTERY, balance);

@@ -91,8 +91,7 @@ fn settle<T: Scalar>(span: T, properties: &Properties, updates: &MassUpdates) ->
             &requirements,
             takeoff_mass,
             std::slice::from_ref(&payload),
-        )
-        .unwrap();
+        );
         let list = updates.apply(list);
         let settled = (list.total() - takeoff_mass).re().abs() < 1e-13;
         takeoff_mass = list.total();

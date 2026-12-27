@@ -275,7 +275,7 @@ fn shell_surface(properties: &Properties) -> Result<SurfaceConstruction, Propert
 }
 
 fn wood_spar(properties: &Properties) -> Result<Spar, PropertyError> {
-    Ok(Spar::CapsAndWeb {
+    Ok(Spar {
         caps: Solid::named("spruce", properties)?,
         cap_area: Gauge::Sized {
             minimum: properties.get("practice.wood_cap_area")?,
@@ -294,7 +294,7 @@ fn wood_spar(properties: &Properties) -> Result<Spar, PropertyError> {
 }
 
 fn carbon_spar(properties: &Properties) -> Result<Spar, PropertyError> {
-    Ok(Spar::CapsAndWeb {
+    Ok(Spar {
         caps: Solid::named("carbon_caps", properties)?,
         cap_area: Gauge::Sized {
             minimum: properties.get("practice.cap_area")?,
@@ -318,13 +318,13 @@ impl Style {
             wing: self.wing.construction(properties)?,
             tail: self.tail.construction(properties)?,
             body: self.body.construction(properties)?,
-            boom: Some(BoomConstruction {
+            boom: BoomConstruction {
                 laminate: Solid::named("wrapped_carbon", properties)?,
                 wall: Gauge::Sized {
                     minimum: properties.get("practice.wrapped_tube_wall")?,
                 },
                 core: Layup::default(),
-            }),
+            },
             allowances: Allowances {
                 glue: properties.get("allowance.glue")?,
                 landing_gear: if self.landing_gear {

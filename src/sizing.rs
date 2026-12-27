@@ -21,7 +21,6 @@ use crate::material::PropertyError;
 use crate::mission::MissionError;
 use crate::optimize::{Minimum, TOLERANCE, Values, meet_constraints, minimize};
 use crate::power::{PowerError, PowerModel};
-use crate::structure::StructureError;
 use model::{Aircraft, CAMBER, COUNT, DEMANDS, Variable, variables};
 
 type Dual = DualSVec64<COUNT>;
@@ -35,8 +34,6 @@ pub enum SizingError {
     Aero(#[from] AeroError),
     #[error(transparent)]
     Power(#[from] PowerError),
-    #[error(transparent)]
-    Structure(#[from] StructureError),
     #[error(transparent)]
     Property(#[from] PropertyError),
     #[error(transparent)]

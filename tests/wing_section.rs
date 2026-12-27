@@ -91,8 +91,7 @@ fn wing_section(properties: &Properties) -> Result<MassList<f64>, PropertyError>
         safety_factor: 1.0,
         max_tip_deflection: None,
     };
-    let mut items = surface_items("section", &surface, &construction, unloaded, [0.0; 3])
-        .expect("a section without a sized spar cannot fail");
+    let mut items = surface_items("section", &surface, &construction, unloaded, [0.0; 3]);
     let parts: f64 = items.iter().map(|item| item.mass).sum();
     items.push(mainspar::mass::MassItem {
         name: "glue".into(),

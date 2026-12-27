@@ -32,7 +32,6 @@ pub fn weigh(airframe: &Airframe, properties: &Properties) -> Result<MassList<f6
             takeoff_mass,
             &equipment,
         )
-        .unwrap()
     };
     if let Some(takeoff_mass) = airframe.mass.takeoff {
         return Ok(at(takeoff_mass));

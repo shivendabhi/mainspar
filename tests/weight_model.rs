@@ -7,7 +7,7 @@ use mainspar::mass::MassList;
 use mainspar::material::{Layup, Properties, Solid};
 use mainspar::structure::{
     Allowances, BodyConstruction, BodyStyle, BoomConstruction, Construction, Gauge, Pitch, Ribs,
-    Skin, Spar, Style, SurfaceConstruction, TailStyle, TubeShape, WingStyle, mass_list,
+    Skin, Spar, Style, SurfaceConstruction, TailStyle, WingStyle, mass_list,
 };
 use nalgebra::SVector;
 use num_dual::gradient;
@@ -78,7 +78,7 @@ fn design<T: Scalar>(x: &[T]) -> Design<T> {
 fn caps_and_web(properties: &Properties) -> Spar {
     let mut web = Solid::named("carbon_laminate", properties).unwrap();
     web.strength = properties.get("carbon_laminate.shear_strength_45").unwrap();
-    Spar::CapsAndWeb {
+    Spar {
         caps: Solid::named("carbon_caps", properties).unwrap(),
         cap_area: Gauge::Sized { minimum: 2e-6 },
         depth_ratio: 0.85,
@@ -86,17 +86,6 @@ fn caps_and_web(properties: &Properties) -> Spar {
         web_laminate: web,
         web_thickness: Gauge::Sized { minimum: 0.2e-3 },
         web_reach: 0.83,
-    }
-}
-
-fn tube(properties: &Properties) -> Spar {
-    Spar::Tubes {
-        count: 1.0,
-        shape: TubeShape::Round,
-        outer: 0.030,
-        wall: Gauge::Sized { minimum: 0.3e-3 },
-        reach: 0.8,
-        material: Solid::named("wrapped_carbon", properties).unwrap(),
     }
 }
 
@@ -131,11 +120,11 @@ fn construction(properties: &Properties, wing_spar: Spar) -> Construction {
         wing: surface(wing_spar),
         tail: surface(caps_and_web(properties)),
         body,
-        boom: Some(BoomConstruction {
+        boom: BoomConstruction {
             laminate: Solid::named("carbon_laminate", properties).unwrap(),
             wall: Gauge::Sized { minimum: 0.1e-3 },
             core: Layup::default(),
-        }),
+        },
         allowances: Allowances {
             glue: 0.06,
             landing_gear: 0.05,
@@ -168,7 +157,7 @@ fn evaluate<T: Scalar>(
     requirements: &LoadRequirements,
 ) -> MassList<T> {
     let requirements = requirements.at_airspeed(T::from(requirements.airspeed));
-    mass_list(&design(x), construction, &requirements, x[11], &[]).unwrap()
+    mass_list(&design(x), construction, &requirements, x[11], &[])
 }
 
 fn assert_gradient_matches(construction: &Construction, requirements: &LoadRequirements) {
@@ -202,16 +191,14 @@ fn assert_gradient_matches(construction: &Construction, requirements: &LoadRequi
 #[test]
 fn gradients_match_numerical_differences() {
     let properties = Properties::standard();
-    for spar in [caps_and_web(&properties), tube(&properties)] {
-        let construction = construction(&properties, spar);
-        for requirements in [
-            requirements(25.0, 0.0, None),
-            requirements(25.0, 0.0, Some(0.02)),
-            requirements(25.0, 6.0, None),
-            requirements(14.0, 15.0, None),
-        ] {
-            assert_gradient_matches(&construction, &requirements);
-        }
+    let construction = construction(&properties, caps_and_web(&properties));
+    for requirements in [
+        requirements(25.0, 0.0, None),
+        requirements(25.0, 0.0, Some(0.02)),
+        requirements(25.0, 6.0, None),
+        requirements(14.0, 15.0, None),
+    ] {
+        assert_gradient_matches(&construction, &requirements);
     }
 }
 

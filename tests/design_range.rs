@@ -205,7 +205,6 @@ fn weigh<T: Scalar>(
         x[0],
         &[],
     )
-    .unwrap()
 }
 
 fn for_each_design(check: impl Fn(&Sample, &Construction, MassList<f64>)) {
