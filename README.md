@@ -17,7 +17,7 @@ There is no winner, because the ranges are wider than the differences between th
 For each concept you get:
 
 - the dimensions of the lightest aircraft, and the mass of every part
-- the requirements that control the design, and what each one costs in takeoff mass
+- the requirements that control the design, and what each number of the mission costs in takeoff mass
 
 This is an early release for concept studies. Check a design with your own analysis and tests before you build or fly it.
 
