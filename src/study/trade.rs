@@ -1,8 +1,10 @@
 //! How takeoff mass changes with one number of the mission.
 
-use super::{Contender, MISSION_NUMBERS, Number, Study};
+use super::cost::{MISSION, Number};
+use super::{Contender, Study};
 use crate::optimize::Minimum;
-use crate::sizing::{Brief, Models, Problem, SizingError, in_parallel};
+use crate::parallel::try_in_parallel;
+use crate::sizing::{Brief, Models, Problem, SizingError};
 
 /// Takeoff mass against one number of the mission, for each of the lightest concepts.
 #[derive(Debug, Clone, PartialEq)]
@@ -26,53 +28,42 @@ pub struct Curve {
 }
 
 /// Shares of the number in the brief, on each side of it and from the nearest outwards.
-const SHARES: [[f64; 2]; 2] = [[0.9, 0.8], [1.1, 1.2]];
-/// More curves than this cannot be told apart.
+const BELOW: [f64; 2] = [0.9, 0.8];
+const ABOVE: [f64; 2] = [1.1, 1.2];
 const CONCEPTS: usize = 4;
 const TRADES: usize = 3;
 
-/// Changes the numbers of the mission that cost the lightest concept the most, one at a
+/// Changes the numbers of the mission that cost the lightest concepts the most, one at a
 /// time, and lets every design adapt.
 pub fn trades(brief: &Brief, study: &Study, models: &Models) -> Result<Vec<Trade>, SizingError> {
     let contenders = &study.ranked[..study.ranked.len().min(CONCEPTS)];
     let numbers = most_expensive(brief, contenders);
-    let mut tasks = Vec::new();
-    for number in &numbers {
-        for contender in contenders {
-            tasks.extend(SHARES.iter().map(|shares| (*number, contender, shares)));
-        }
-    }
-    let sides = in_parallel(&tasks, |(number, contender, shares)| {
-        masses_along(number, contender, **shares, brief, models)
-    })
-    .into_iter()
-    .collect::<Result<Vec<_>, SizingError>>()?;
+    let pairs: Vec<_> = numbers
+        .iter()
+        .flat_map(|number| contenders.iter().map(move |contender| (*number, contender)))
+        .collect();
+    let mut curves = try_in_parallel(&pairs, |(number, contender)| {
+        let [below, far_below] = masses_along(number, contender, BELOW, brief, models)?;
+        let [above, far_above] = masses_along(number, contender, ABOVE, brief, models)?;
+        let here = Some(contender.mass.value);
+        Ok::<_, SizingError>(Curve {
+            concept: contender.entry.name.clone(),
+            masses: vec![far_below, below, here, above, far_above],
+        })
+    })?
+    .into_iter();
 
-    let mut sides = sides.into_iter();
+    let shares = [BELOW[1], BELOW[0], 1.0, ABOVE[0], ABOVE[1]];
     Ok(numbers
         .into_iter()
         .map(|number| {
             let value = number.read(brief);
-            let [below, above] = SHARES;
-            let ordered = [below[1], below[0], 1.0, above[0], above[1]];
-            let curves = contenders
-                .iter()
-                .map(|contender| {
-                    let mut side = || sides.next().expect("each concept has two sides");
-                    let (below, above) = (side(), side());
-                    let here = Some(contender.mass.value);
-                    Curve {
-                        concept: contender.entry.name.clone(),
-                        masses: vec![below[1], below[0], here, above[0], above[1]],
-                    }
-                })
-                .collect();
             Trade {
                 name: number.name,
                 unit: number.unit,
                 value,
-                values: ordered.map(|share| share * value).to_vec(),
-                curves,
+                values: shares.map(|share| share * value).to_vec(),
+                curves: curves.by_ref().take(contenders.len()).collect(),
             }
         })
         .collect())
@@ -88,7 +79,7 @@ fn most_expensive(brief: &Brief, contenders: &[Contender]) -> Vec<&'static Numbe
             .find(|cost| cost.name == number.name)
             .map_or(0.0, |cost| cost.per_percent().abs())
     };
-    let mut numbers: Vec<&Number> = MISSION_NUMBERS
+    let mut numbers: Vec<&Number> = MISSION
         .iter()
         .filter(|number| number.read(brief) != 0.0)
         .collect();
@@ -107,8 +98,7 @@ fn masses_along(
     models: &Models,
 ) -> Result<[Option<f64>; 2], SizingError> {
     let follow = |share: f64, start: &[f64]| -> Result<Option<Minimum>, SizingError> {
-        let mut brief = brief.clone();
-        *(number.place)(&mut brief) *= share;
+        let brief = number.set(brief, number.read(brief) * share);
         match Problem::new(&brief, contender.entry.concept, models) {
             Ok(problem) => Ok(problem.follow(start)),
             // The number went past what a mission allows.

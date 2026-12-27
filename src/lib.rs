@@ -64,11 +64,14 @@
 
 pub mod aero;
 pub mod design;
+#[cfg(test)]
+mod fixtures;
 pub mod loads;
 pub mod mass;
 pub mod material;
 pub mod mission;
 mod optimize;
+mod parallel;
 pub mod power;
 pub mod sizing;
 pub mod structure;

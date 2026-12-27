@@ -8,7 +8,7 @@ use mainspar::design::{Concept, Lift, Motors, TailShape};
 use mainspar::material::{Estimate, Properties};
 use mainspar::mission::{Mission, Rules};
 use mainspar::power::PowerModel;
-use mainspar::sizing::{Avionics, Brief, Models, Requirement, SizingError};
+use mainspar::sizing::{Avionics, Brief, Kind, Models, Requirement, SizingError};
 use mainspar::structure::Style;
 use mainspar::study::{Contender, Entry, Study, compare};
 use mainspar::updates::MassUpdates;
@@ -94,7 +94,7 @@ fn summarize(study: &Study, contender: &Contender) -> Value {
         "airspeed": aircraft.cruise.airspeed,
         "masses": masses.map(|item| (item.name.0.to_string(), item.mass)).collect::<Vec<_>>(),
         "controlling": aircraft.requirements.iter()
-            .filter(|requirement| requirement.is_tight() && !requirement.is_balance())
+            .filter(|requirement| requirement.is_tight() && requirement.kind != Kind::Balance)
             .map(|requirement| requirement.name)
             .collect::<Vec<_>>(),
         "costs": contender.costs.as_ref().map(|costs| {

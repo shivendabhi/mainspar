@@ -87,7 +87,7 @@ impl Mission {
                 "a climb height of zero or more",
             ),
             (
-                self.climb_height / self.climb_rate < self.time_limit,
+                self.climb_time() < self.time_limit,
                 "a time limit longer than the climb",
             ),
             (
@@ -117,8 +117,34 @@ impl Mission {
         self.distance / self.time_limit + self.headwind
     }
 
-    pub fn cruise_time<T: Scalar>(&self, airspeed: T) -> T {
+    pub fn climb_time(&self) -> f64 {
+        self.climb_height / self.climb_rate
+    }
+
+    /// Time for the whole distance, with the climb.
+    pub fn flight_time<T: Scalar>(&self, airspeed: T) -> T {
         (airspeed - self.headwind).recip() * self.distance
+    }
+
+    /// Energy that the flight takes out of the battery. The powers are those that leave the
+    /// store of the battery in cruise and in the climb, and the avionics draw theirs all the
+    /// time.
+    ///
+    /// This is the range equation of an electric aircraft. In a cruise without wind, the
+    /// power is `weight * airspeed / (lift_to_drag * efficiency)` and the time is
+    /// `distance / airspeed`, so that
+    /// `distance = energy * efficiency * lift_to_drag / weight`, as Breguet has it.
+    pub fn energy_used<T: Scalar>(
+        &self,
+        airspeed: T,
+        cruise_power: T,
+        climb_power: T,
+        avionics_power: f64,
+    ) -> T {
+        let time = self.flight_time(airspeed);
+        cruise_power * time
+            + (climb_power - cruise_power) * self.climb_time()
+            + time * avionics_power
     }
 }
 
@@ -256,24 +282,12 @@ impl Rules {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fixtures::brief;
+    use crate::loads::GRAVITY;
 
     #[test]
     fn the_structure_is_built_for_more_than_the_cruise_airspeed() {
-        let mission = Mission {
-            payload: Payload {
-                mass: 1.0,
-                size: [0.1; 3],
-            },
-            distance: 10e3,
-            time_limit: 3600.0,
-            headwind: 0.0,
-            stall_speed: 10.0,
-            climb_rate: 1.0,
-            climb_height: 100.0,
-            altitude: 0.0,
-            temperature: 288.15,
-            battery_reserve: 0.2,
-        };
+        let mission = brief().mission;
         assert_eq!(Rules::default().loads(&mission, 20.0).airspeed, 25.0);
     }
 
@@ -284,5 +298,29 @@ mod tests {
         assert!((sea_level.viscosity - 1.7894e-5).abs() < 1e-9);
         let high = standard_air(2000.0, 275.15);
         assert!((high.density - 1.0066).abs() < 2e-4, "{}", high.density);
+    }
+
+    /// 5 kg at a lift to drag ratio of 12 and an efficiency of 60%, for 100 km.
+    #[test]
+    fn a_cruise_alone_flies_the_distance_of_the_breguet_equation() {
+        let mission = Mission {
+            headwind: 0.0,
+            climb_height: 0.0,
+            ..brief().mission
+        };
+        let (weight, lift_to_drag, efficiency) = (5.0 * GRAVITY, 12.0, 0.6);
+        for airspeed in [15.0, 30.0] {
+            let power = weight * airspeed / (lift_to_drag * efficiency);
+            let energy = mission.energy_used(airspeed, power, 3.0 * power, 0.0);
+            let distance = energy * efficiency * lift_to_drag / weight;
+            assert!((distance / mission.distance - 1.0).abs() < 1e-12);
+        }
+    }
+
+    /// 100 km at 25 m/s against 5 m/s takes 5000 s, and 120 m at 2 m/s takes 60 s of it.
+    #[test]
+    fn wind_climb_and_avionics_add_energy() {
+        let mission = brief().mission;
+        assert_eq!(mission.energy_used(25.0, 100.0, 300.0, 10.0), 562e3);
     }
 }

@@ -8,14 +8,18 @@
 //! Some of it is not shared. Two airfoils differ from the model by different amounts, and
 //! so do two propellers. Such an input moves alone in the concepts that have the same part.
 
+mod cost;
 mod trade;
+mod uncertainty;
 
-use crate::design::{Concept, Lift, Motors, Sized, TailShape};
+use crate::design::{Aircraft, Concept};
 use crate::material::{Bound, Estimate};
-use crate::optimize::multipliers;
-use crate::sizing::{Brief, Found, Models, Problem, Requirement, SizingError, in_parallel};
+use crate::parallel::try_in_parallel;
+use crate::sizing::{Brief, Found, Models, Problem, Requirement, SizingError};
 use crate::structure::Spread;
+use uncertainty::Input;
 
+pub use cost::Cost;
 pub use trade::{Curve, Trade, trades};
 
 /// One concept to compare, with the name that the results use.
@@ -56,7 +60,7 @@ const SMALLEST_LEAD: f64 = 0.01;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Contender {
     pub entry: Entry,
-    pub aircraft: Sized,
+    pub aircraft: Aircraft,
     /// Takeoff mass with its 90% range. The high end is infinite when the concept may not
     /// be able to fly the mission.
     pub mass: Estimate,
@@ -101,8 +105,7 @@ impl Failure {
 /// The change of [`Contender::behind`] with one uncertain input at each end of its range.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Driver {
-    /// The property that moved, such as `propeller.torque`, and the concepts that it moved
-    /// in if not in all.
+    /// The property, and the concepts that it moved in if not in all.
     pub input: String,
     /// In kilograms, as is `at_high`.
     pub at_low: f64,
@@ -112,25 +115,6 @@ pub struct Driver {
 impl Driver {
     fn size(&self) -> f64 {
         self.at_low.abs().max(self.at_high.abs())
-    }
-}
-
-/// How much takeoff mass one number of the mission or the rules costs.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Cost {
-    pub name: &'static str,
-    /// Empty for a ratio.
-    pub unit: &'static str,
-    /// The number as the brief gives it.
-    pub value: f64,
-    /// Kilograms of takeoff mass for one more unit, if the design adapts.
-    pub per_unit: f64,
-}
-
-impl Cost {
-    /// Kilograms for a number that is 1% larger.
-    pub fn per_percent(&self) -> f64 {
-        self.per_unit * self.value * 0.01
     }
 }
 
@@ -148,7 +132,7 @@ pub fn compare(
         let problem = Problem::new(brief, entry.concept, models)?;
         match problem.search(starts)? {
             Found::Lightest(x) => {
-                let aircraft = problem.sized(&x)?;
+                let aircraft = problem.aircraft(&x)?;
                 solved.push(Solved {
                     entry: entry.clone(),
                     mass: aircraft.masses.total(),
@@ -167,58 +151,32 @@ pub fn compare(
         }
     }
     solved.sort_by(|a, b| a.mass.total_cmp(&b.mass));
+    Ok(Study {
+        ranked: rank(&solved, brief, models)?,
+        failed,
+    })
+}
 
+/// Works out the ranges and the costs of `solved`, which starts with the lightest.
+fn rank(solved: &[Solved], brief: &Brief, models: &Models) -> Result<Vec<Contender>, SizingError> {
+    if solved.is_empty() {
+        return Ok(vec![]);
+    }
     let concepts: Vec<Concept> = solved.iter().map(|solved| solved.entry.concept).collect();
-    let shifts = shifts(brief, models, &concepts);
-    let tasks: Vec<_> = shifts
+    let inputs = Input::all(brief, models, &concepts);
+    let pairs: Vec<_> = solved
         .iter()
-        .flat_map(|shift| solved.iter().map(move |solved| (shift, solved)))
+        .flat_map(|solved| inputs.iter().map(move |input| (solved, input)))
         .collect();
-    let changes = in_parallel(&tasks, |(shift, solved)| {
-        solved.change_with(shift, brief, models)
-    })
-    .into_iter()
-    .collect::<Result<Vec<f64>, SizingError>>()?;
-    let costs = in_parallel(&solved, |solved| solved.costs(brief, models))
-        .into_iter()
-        .collect::<Result<Vec<_>, SizingError>>()?;
-
-    let count = solved.len();
-    let places: Vec<usize> = (0..count).collect();
-    let lows = in_parallel(&places, |&index| {
-        let own: Vec<f64> = changes.chunks(count).map(|row| row[index]).collect();
-        solved[index].low_mass(&shifts, &own, brief, models)
-    })
-    .into_iter()
-    .collect::<Result<Vec<f64>, SizingError>>()?;
-
-    let lightest = solved.first().map_or(0.0, |solved| solved.mass);
-    let ranked = solved
-        .into_iter()
-        .zip(costs)
-        .enumerate()
-        .map(|(index, (solved, costs))| {
-            // One row for each shift, with one change for each concept.
-            let rows = changes.chunks(count);
-            let own = rows.clone().map(|row| ratio(row[index], solved.mass).ln());
-            let to_lightest = rows
-                .clone()
-                .map(|row| relative(ratio(row[index], solved.mass), ratio(row[0], lightest)));
-            let differences = rows.map(|row| difference(row[index], row[0]));
-            let mut mass = spread(own, solved.mass);
-            mass.low = lows[index];
-            Contender {
-                mass,
-                behind: above(lightest, spread(to_lightest, solved.mass)),
-                drivers: drivers(&shifts, differences),
-                costs,
-                entry: solved.entry,
-                aircraft: solved.aircraft,
-                unknowns: solved.x,
-            }
-        })
+    let changes = try_in_parallel(&pairs, |(solved, input)| {
+        solved.changes(input, brief, models)
+    })?;
+    let moved: Vec<Moved> = solved
+        .iter()
+        .zip(changes.chunks(inputs.len()))
+        .map(|(solved, changes)| Moved { solved, changes })
         .collect();
-    Ok(Study { ranked, failed })
+    try_in_parallel(&moved, |own| own.against(&moved[0], &inputs, brief, models))
 }
 
 /// The inputs that let a concept fly when each moves alone. `closest` holds the unknowns of
@@ -229,33 +187,153 @@ fn flies_with(
     brief: &Brief,
     models: &Models,
 ) -> Result<Vec<String>, SizingError> {
-    let shifts = shifts(brief, models, &[concept]);
-    let flies = in_parallel(&shifts, |shift| {
-        match shift.moved(concept, closest, brief, models)? {
+    let inputs = Input::all(brief, models, &[concept]);
+    let ends: Vec<_> = inputs
+        .iter()
+        .flat_map(|input| BOUNDS.map(|bound| (input, bound)))
+        .collect();
+    let flies = try_in_parallel(&ends, |(input, bound)| {
+        match input.at(*bound, concept, closest, brief, models)? {
             Some((brief, models)) => Problem::new(&brief, concept, &models)?.flies_near(closest),
             None => Ok(false),
         }
-    });
-    let mut names = Vec::new();
-    for (shift, flies) in shifts.iter().zip(flies) {
-        if flies? {
-            let end = match shift.bound {
-                Bound::Low => "low",
-                Bound::High => "high",
-            };
-            names.push(format!("{} at its {end} end", shift.name));
-        }
-    }
-    Ok(names)
+    })?;
+    Ok(ends
+        .into_iter()
+        .zip(flies)
+        .filter(|(_, flies)| *flies)
+        .map(|((input, bound), _)| input.label_at(bound))
+        .collect())
 }
 
-/// `mass - lightest`, where a concept that cannot fly the mission has an infinite mass.
-/// When neither can, the shift says nothing about their order.
-fn difference(mass: f64, lightest: f64) -> f64 {
-    if mass == lightest {
-        0.0
-    } else {
-        mass - lightest
+const BOUNDS: [Bound; 2] = [Bound::Low, Bound::High];
+/// One value for an input at each of [`BOUNDS`].
+type Ends = [f64; 2];
+
+/// The lightest aircraft of one concept, with every input at its best estimate.
+struct Solved {
+    entry: Entry,
+    aircraft: Aircraft,
+    mass: f64,
+    /// The scaled unknowns.
+    x: Vec<f64>,
+}
+
+impl Solved {
+    fn changes(&self, input: &Input, brief: &Brief, models: &Models) -> Result<Ends, SizingError> {
+        let [at_low, at_high] = BOUNDS.map(|bound| self.change(input, bound, brief, models));
+        Ok([at_low?, at_high?])
+    }
+
+    /// Change of the takeoff mass when the design adapts to an input at one end of its
+    /// range. It is infinite when no aircraft of the concept flies the mission any more.
+    fn change(
+        &self,
+        input: &Input,
+        bound: Bound,
+        brief: &Brief,
+        models: &Models,
+    ) -> Result<f64, SizingError> {
+        match input.at(bound, self.entry.concept, &self.x, brief, models)? {
+            Some((brief, models)) => Ok(self.mass_with(&brief, &models)? - self.mass),
+            None => Ok(0.0),
+        }
+    }
+
+    /// Takeoff mass when the design adapts to another brief and other models.
+    fn mass_with(&self, brief: &Brief, models: &Models) -> Result<f64, SizingError> {
+        /// For the few cases where the search from the known answer fails.
+        const STARTS: usize = 4;
+        let problem = Problem::new(brief, self.entry.concept, models)?;
+        let x = match problem.search_near(&self.x) {
+            Some(best) => best.x,
+            None => match problem.search(STARTS)? {
+                Found::Lightest(x) => x,
+                Found::Nothing { .. } => return Ok(f64::INFINITY),
+            },
+        };
+        Ok(problem.aircraft(&x)?.masses.total())
+    }
+}
+
+/// A concept, and how much its mass changes with each input.
+struct Moved<'a> {
+    solved: &'a Solved,
+    changes: &'a [Ends],
+}
+
+impl Moved<'_> {
+    fn against(
+        &self,
+        lightest: &Moved,
+        inputs: &[Input],
+        brief: &Brief,
+        models: &Models,
+    ) -> Result<Contender, SizingError> {
+        let Solved {
+            entry,
+            aircraft,
+            mass,
+            x,
+        } = self.solved;
+        let growths = self.growths().map(|ends| ends.map(f64::ln));
+        let relative_growths = self
+            .growths()
+            .zip(lightest.growths())
+            .map(|(own, other)| [relative(own[0], other[0]), relative(own[1], other[1])]);
+        Ok(Contender {
+            entry: entry.clone(),
+            aircraft: aircraft.clone(),
+            mass: Estimate {
+                low: self.low_mass(inputs, brief, models)?,
+                ..spread(growths, *mass)
+            },
+            behind: above(lightest.solved.mass, spread(relative_growths, *mass)),
+            drivers: drivers(inputs, self.changes, lightest.changes),
+            costs: self.solved.costs(brief, models)?,
+            unknowns: x.clone(),
+        })
+    }
+
+    /// The masses at the ends of each input, divided by the mass at its best estimate.
+    fn growths(&self) -> impl Iterator<Item = Ends> {
+        let ratios = |ends: &Ends| ends.map(|change| ratio(change, self.solved.mass));
+        self.changes.iter().map(ratios)
+    }
+
+    /// The low end of the takeoff mass. All inputs move together towards the end that makes
+    /// the aircraft lighter, each by its share of the whole change.
+    ///
+    /// This is the same as [`spread`] while the changes are small. Near the edge of what the
+    /// concept can fly, one input can change the mass severalfold. Such changes do not
+    /// combine, so this sizes the aircraft again.
+    fn low_mass(
+        &self,
+        inputs: &[Input],
+        brief: &Brief,
+        models: &Models,
+    ) -> Result<f64, SizingError> {
+        let mut lighter = Vec::new();
+        for (input, &[at_low, at_high]) in inputs.iter().zip(self.changes) {
+            let (bound, change) = if at_low < at_high {
+                (Bound::Low, at_low)
+            } else {
+                (Bound::High, at_high)
+            };
+            if change < 0.0 {
+                lighter.push((input, bound, -ratio(change, self.solved.mass).ln()));
+            }
+        }
+        let squares: f64 = lighter.iter().map(|(_, _, size)| size * size).sum();
+        let whole = squares.sqrt();
+        let (mut brief, mut models) = (brief.clone(), models.clone());
+        for (input, bound, size) in lighter {
+            input.shift(bound, size / whole, &mut brief, &mut models)?;
+        }
+        Ok(self
+            .solved
+            .mass_with(&brief, &models)?
+            .min(self.solved.mass))
     }
 }
 
@@ -264,8 +342,8 @@ fn ratio(change: f64, mass: f64) -> f64 {
     1.0 + change / mass
 }
 
-/// Logarithm of how much more one mass grows than another. As in [`difference`], a shift
-/// that grounds both says nothing.
+/// Logarithm of how much more one mass grows than another. An input that grounds both
+/// concepts says nothing about their order.
 fn relative(growth: f64, of_lightest: f64) -> f64 {
     if growth == of_lightest {
         0.0
@@ -277,14 +355,13 @@ fn relative(growth: f64, of_lightest: f64) -> f64 {
 /// The range of `value`, from the logarithms of the ratios that each input changes it by.
 ///
 /// Inputs make an aircraft heavier or lighter by a share of its mass, so the shares
-/// combine, and no mass falls below zero. `changes` holds the low and the high end of each
-/// input in turn. When both ends move the value the same way, only the larger counts.
-fn spread(changes: impl Iterator<Item = f64>, value: f64) -> Estimate {
-    let changes: Vec<f64> = changes.collect();
+/// combine, and no mass falls below zero. When both ends of an input move the value the same
+/// way, only the larger counts.
+fn spread(changes: impl Iterator<Item = Ends>, value: f64) -> Estimate {
     let mut spread = Spread::default();
-    for ends in changes.chunks(2) {
-        spread.add(ends.iter().copied().fold(0.0, f64::min));
-        spread.add(ends.iter().copied().fold(0.0, f64::max));
+    for [at_low, at_high] in changes {
+        spread.add(at_low.min(at_high).min(0.0));
+        spread.add(at_low.max(at_high).max(0.0));
     }
     let Estimate { low, high, .. } = spread.around(0.0);
     Estimate {
@@ -308,16 +385,17 @@ fn above(lightest: f64, mass: Estimate) -> Estimate {
     }
 }
 
-/// `changes` holds the low and the high end of each input in turn, as `shifts` does.
-fn drivers(shifts: &[Shift], changes: impl Iterator<Item = f64>) -> Vec<Driver> {
-    let changes: Vec<f64> = changes.collect();
-    let mut drivers: Vec<Driver> = shifts
-        .chunks(2)
-        .zip(changes.chunks(2))
-        .map(|(ends, changes)| Driver {
-            input: ends[0].describe(),
-            at_low: changes[0],
-            at_high: changes[1],
+/// What moves a concept against the lightest one, from the changes of both.
+fn drivers(inputs: &[Input], own: &[Ends], of_lightest: &[Ends]) -> Vec<Driver> {
+    // Two infinite masses have no difference.
+    let difference = |own: f64, other: f64| if own == other { 0.0 } else { own - other };
+    let mut drivers: Vec<Driver> = inputs
+        .iter()
+        .zip(own.iter().zip(of_lightest))
+        .map(|(input, (own, other))| Driver {
+            input: input.label(),
+            at_low: difference(own[0], other[0]),
+            at_high: difference(own[1], other[1]),
         })
         .filter(|driver| driver.size() > 0.0)
         .collect();
@@ -325,398 +403,5 @@ fn drivers(shifts: &[Shift], changes: impl Iterator<Item = f64>) -> Vec<Driver> 
     drivers
 }
 
-/// One uncertain input at one end of its range.
-struct Shift {
-    name: String,
-    bound: Bound,
-    model: Model,
-    affects: Affects,
-}
-
-/// Inputs whose error is that of one airfoil. Concepts with the same kind of wing have
-/// nearly the same airfoil.
-const OF_AIRFOIL: [&str; 2] = ["surface.section_drag", "max_lift.section"];
-/// Inputs whose error is that of one motor, controller, or propeller. Concepts with the
-/// same number of motors have nearly the same parts.
-const OF_DRIVE: [&str; 6] = [
-    "motor_constant.coefficient",
-    "no_load_torque.coefficient",
-    "greatest_torque.coefficient",
-    "propeller.torque",
-    "propeller_mass.coefficient",
-    "controller_mass.coefficient",
-];
-
-/// Inputs whose error is that of the rule for the area of a V tail.
-const OF_VEE_TAIL: [&str; 1] = ["vee_tail.area"];
-
-/// The concepts that an error is common to.
-#[derive(Debug, Clone, Copy, PartialEq)]
-enum Affects {
-    All,
-    Wings(Lift),
-    Drives(Motors),
-    Tails(TailShape),
-}
-
-impl Affects {
-    fn includes(self, concept: Concept) -> bool {
-        match self {
-            Self::All => true,
-            Self::Wings(lift) => concept.lift == lift,
-            Self::Drives(motors) => concept.motors == motors,
-            Self::Tails(tail) => concept.tail == tail,
-        }
-    }
-
-    /// The separate errors of one input, for the concepts that are compared.
-    fn of(name: &str, concepts: &[Concept]) -> Vec<Self> {
-        let candidates = if OF_AIRFOIL.contains(&name) {
-            vec![Self::Wings(Lift::Plain), Self::Wings(Lift::Flapped)]
-        } else if OF_DRIVE.contains(&name) {
-            vec![Self::Drives(Motors::One), Self::Drives(Motors::Two)]
-        } else if OF_VEE_TAIL.contains(&name) {
-            vec![Self::Tails(TailShape::Vee)]
-        } else {
-            vec![Self::All]
-        };
-        let present = |affects: &Self| concepts.iter().any(|concept| affects.includes(*concept));
-        candidates.into_iter().filter(present).collect()
-    }
-}
-
-#[derive(Clone, Copy)]
-enum Model {
-    Structure,
-    Aerodynamics,
-    Power,
-}
-
-/// The low and the high end of every uncertain input, in turn.
-fn shifts(brief: &Brief, models: &Models, concepts: &[Concept]) -> Vec<Shift> {
-    let inputs = [
-        (Model::Structure, &brief.properties),
-        (Model::Aerodynamics, models.aerodynamics.constants()),
-        (Model::Power, models.power.constants()),
-    ];
-    let mut shifts = Vec::new();
-    for (model, constants) in inputs {
-        for name in constants.uncertain() {
-            for affects in Affects::of(name, concepts) {
-                for bound in [Bound::Low, Bound::High] {
-                    shifts.push(Shift {
-                        name: name.to_owned(),
-                        bound,
-                        model,
-                        affects,
-                    });
-                }
-            }
-        }
-    }
-    shifts
-}
-
-impl Shift {
-    fn describe(&self) -> String {
-        let owner = match self.affects {
-            Affects::All => return self.name.clone(),
-            Affects::Wings(Lift::Plain) => "plain wings",
-            Affects::Wings(Lift::Flapped) => "wings with flaps",
-            Affects::Drives(Motors::One) => "one motor",
-            Affects::Drives(Motors::Two) => "two motors",
-            // The name of the input says which tail it is.
-            Affects::Tails(_) => return self.name.clone(),
-        };
-        format!("{} of {owner}", self.name)
-    }
-
-    /// Moves the input by a `share` of the way to the end of its range.
-    fn apply(&self, share: f64, brief: &mut Brief, models: &mut Models) -> Result<(), SizingError> {
-        let (name, bound) = (&self.name, self.bound);
-        match self.model {
-            Model::Structure => brief.properties = brief.properties.shifted(name, bound, share)?,
-            Model::Aerodynamics => {
-                models.aerodynamics = models.aerodynamics.shifted(name, bound, share)?;
-            }
-            Model::Power => models.power = models.power.shifted(name, bound, share)?,
-        }
-        Ok(())
-    }
-
-    /// The brief and the models after the shift, or `None` when it changes nothing for the
-    /// aircraft `x`. Most inputs belong to materials that the aircraft does not have.
-    fn moved(
-        &self,
-        concept: Concept,
-        x: &[f64],
-        brief: &Brief,
-        models: &Models,
-    ) -> Result<Option<(Brief, Models)>, SizingError> {
-        if !self.affects.includes(concept) {
-            return Ok(None);
-        }
-        let nominal = Problem::new(brief, concept, models)?.excesses(x)?;
-        let (mut brief, mut models) = (brief.clone(), models.clone());
-        self.apply(1.0, &mut brief, &mut models)?;
-        let same = Problem::new(&brief, concept, &models)?
-            .excesses(x)
-            .is_ok_and(|here| here == nominal);
-        Ok((!same).then_some((brief, models)))
-    }
-}
-
-struct Solved {
-    entry: Entry,
-    aircraft: Sized,
-    mass: f64,
-    /// The scaled unknowns.
-    x: Vec<f64>,
-}
-
-impl Solved {
-    /// Change of the takeoff mass when the design adapts to a shift. It is infinite when
-    /// no aircraft of the concept flies the mission any more.
-    fn change_with(
-        &self,
-        shift: &Shift,
-        brief: &Brief,
-        models: &Models,
-    ) -> Result<f64, SizingError> {
-        match shift.moved(self.entry.concept, &self.x, brief, models)? {
-            Some((brief, models)) => Ok(self.mass_with(&brief, &models)? - self.mass),
-            None => Ok(0.0),
-        }
-    }
-
-    /// The low end of the takeoff mass. All inputs move together towards the end that makes
-    /// the aircraft lighter, each by its share of the whole change.
-    ///
-    /// This is the same as [`spread`] while the changes are small. Near the edge of what the
-    /// concept can fly, one input can change the mass severalfold. Such changes do not
-    /// combine, so this sizes the aircraft again.
-    fn low_mass(
-        &self,
-        shifts: &[Shift],
-        changes: &[f64],
-        brief: &Brief,
-        models: &Models,
-    ) -> Result<f64, SizingError> {
-        let lighter: Vec<(&Shift, f64)> = shifts
-            .chunks(2)
-            .zip(changes.chunks(2))
-            .filter_map(|(ends, changes)| {
-                let best = if changes[0] < changes[1] { 0 } else { 1 };
-                (changes[best] < 0.0).then(|| (&ends[best], -ratio(changes[best], self.mass).ln()))
-            })
-            .collect();
-        let whole = lighter
-            .iter()
-            .map(|(_, size)| size * size)
-            .sum::<f64>()
-            .sqrt();
-        let (mut brief, mut models) = (brief.clone(), models.clone());
-        for (shift, size) in lighter {
-            shift.apply(size / whole, &mut brief, &mut models)?;
-        }
-        Ok(self.mass_with(&brief, &models)?.min(self.mass))
-    }
-
-    /// Takeoff mass when the design adapts to another brief and other models.
-    fn mass_with(&self, brief: &Brief, models: &Models) -> Result<f64, SizingError> {
-        /// For the few cases where the search from the known answer fails.
-        const STARTS: usize = 4;
-        let problem = Problem::new(brief, self.entry.concept, models)?;
-        let x = match problem.search_near(&self.x) {
-            Some(best) => best.x,
-            None => match problem.search(STARTS)? {
-                Found::Lightest(x) => x,
-                Found::Nothing { .. } => return Ok(f64::INFINITY),
-            },
-        };
-        Ok(problem.sized(&x)?.masses.total())
-    }
-
-    /// At the lightest aircraft, a small change of a requirement costs its multiplier times
-    /// how much harder it became. The dimensions adapt, but that has no effect of its own.
-    fn costs(&self, brief: &Brief, models: &Models) -> Result<Option<Vec<Cost>>, SizingError> {
-        let problem = Problem::new(brief, self.entry.concept, models)?;
-        let at = |x: &[f64]| multipliers(&problem.values(x)?, x, problem.bounds());
-        // The search may have stopped a little short of the lightest aircraft.
-        let found = at(&self.x)
-            .map(|found| (self.x.clone(), found))
-            .or_else(|| {
-                let best = problem.search_near(&self.x)?;
-                Some((best.x.clone(), at(&best.x)?))
-            });
-        let Some((x, multipliers)) = found else {
-            return Ok(None);
-        };
-        let nominal = problem.excesses(&x)?;
-        let mut costs = Vec::new();
-        for number in MISSION_NUMBERS.iter().chain(&RULE_NUMBERS) {
-            let mut brief = brief.clone();
-            let value = *(number.place)(&mut brief);
-            let step = 1e-4 * if value == 0.0 { 1.0 } else { value };
-            // The brief may be at the edge of what a mission allows. Then only one side of
-            // the number has a value.
-            let mut excesses_at = |moved: f64| -> Result<(f64, Vec<f64>), SizingError> {
-                *(number.place)(&mut brief) = moved;
-                match Problem::new(&brief, self.entry.concept, models) {
-                    Ok(problem) => Ok((moved, problem.excesses(&x)?)),
-                    Err(SizingError::Mission(_)) => Ok((value, nominal.clone())),
-                    Err(error) => Err(error),
-                }
-            };
-            let (low, easier) = excesses_at(value - step)?;
-            let (high, harder) = excesses_at(value + step)?;
-            if low == high {
-                continue;
-            }
-            let rise: f64 = multipliers
-                .iter()
-                .zip(harder.iter().zip(&easier))
-                .map(|(multiplier, (harder, easier))| multiplier * (harder - easier))
-                .sum();
-            // The multipliers are for the logarithm of the mass.
-            let per_unit = self.mass * rise / (high - low);
-            if per_unit != 0.0 {
-                costs.push(Cost {
-                    name: number.name,
-                    unit: number.unit,
-                    value,
-                    per_unit,
-                });
-            }
-        }
-        costs.sort_by(|a, b| b.per_percent().abs().total_cmp(&a.per_percent().abs()));
-        Ok(Some(costs))
-    }
-}
-
-/// A number of the brief that the user can change.
-struct Number {
-    name: &'static str,
-    unit: &'static str,
-    place: fn(&mut Brief) -> &mut f64,
-}
-
-impl Number {
-    fn read(&self, brief: &Brief) -> f64 {
-        *(self.place)(&mut brief.clone())
-    }
-}
-
-const MISSION_NUMBERS: [Number; 8] = [
-    Number {
-        name: "payload mass",
-        unit: "kg",
-        place: |b| &mut b.mission.payload.mass,
-    },
-    Number {
-        name: "distance",
-        unit: "m",
-        place: |b| &mut b.mission.distance,
-    },
-    Number {
-        name: "time limit",
-        unit: "s",
-        place: |b| &mut b.mission.time_limit,
-    },
-    Number {
-        name: "headwind",
-        unit: "m/s",
-        place: |b| &mut b.mission.headwind,
-    },
-    Number {
-        name: "stall speed",
-        unit: "m/s",
-        place: |b| &mut b.mission.stall_speed,
-    },
-    Number {
-        name: "climb rate",
-        unit: "m/s",
-        place: |b| &mut b.mission.climb_rate,
-    },
-    Number {
-        name: "climb height",
-        unit: "m",
-        place: |b| &mut b.mission.climb_height,
-    },
-    Number {
-        name: "battery reserve",
-        unit: "",
-        place: |b| &mut b.mission.battery_reserve,
-    },
-];
-
-const RULE_NUMBERS: [Number; 13] = [
-    Number {
-        name: "static margin",
-        unit: "chord",
-        place: |b| &mut b.rules.static_margin,
-    },
-    Number {
-        name: "manoeuvre load",
-        unit: "g",
-        place: |b| &mut b.rules.manoeuvre_factor,
-    },
-    Number {
-        name: "gust speed",
-        unit: "m/s",
-        place: |b| &mut b.rules.gust_speed,
-    },
-    Number {
-        name: "safety factor",
-        unit: "",
-        place: |b| &mut b.rules.safety_factor,
-    },
-    Number {
-        name: "landing load",
-        unit: "g",
-        place: |b| &mut b.rules.landing_factor,
-    },
-    Number {
-        name: "speed margin",
-        unit: "",
-        place: |b| &mut b.rules.speed_margin,
-    },
-    Number {
-        name: "tail volume",
-        unit: "",
-        place: |b| &mut b.rules.tail_volume,
-    },
-    Number {
-        name: "fin volume",
-        unit: "",
-        place: |b| &mut b.rules.fin_volume,
-    },
-    Number {
-        name: "boom slope",
-        unit: "rad",
-        place: |b| &mut b.rules.boom_slope,
-    },
-    Number {
-        name: "greatest tail lift",
-        unit: "",
-        place: |b| &mut b.rules.tail_max_lift,
-    },
-    Number {
-        name: "propeller over body width",
-        unit: "",
-        place: |b| &mut b.rules.propeller_to_body,
-    },
-    Number {
-        name: "tail cone length",
-        unit: "body widths",
-        place: |b| &mut b.rules.tail_cone,
-    },
-    Number {
-        name: "propeller tip speed",
-        unit: "m/s",
-        place: |b| &mut b.rules.tip_speed,
-    },
-];
-
 #[cfg(test)]
-pub(crate) mod tests;
+mod tests;

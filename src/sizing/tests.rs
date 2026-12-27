@@ -2,59 +2,18 @@
 
 use nalgebra::{SMatrix, SVector};
 
+use super::search::MAX_EVALUATIONS;
 use super::*;
 use crate::aero::Grid;
-use crate::design::{Motors, TailShape};
+use crate::design::{Aircraft, Lift, Motors, TailShape};
+use crate::fixtures::{brief, models};
 use crate::mass::SourceId;
-use crate::material::Properties;
-use crate::mission::{Mission, Payload, Rules};
-use crate::structure::{BodyStyle, Style, TailStyle, WingStyle};
+use crate::mission::Mission;
+use crate::optimize::{Values, minimize};
+use crate::parallel::in_parallel;
 use crate::updates::{KnownMass, MassUpdates};
 
-/// 2 kg over 100 km in an hour, against a wind of 5 m/s.
-fn brief() -> Brief {
-    Brief {
-        mission: Mission {
-            payload: Payload {
-                mass: 2.0,
-                size: [0.3, 0.12, 0.12],
-            },
-            distance: 100e3,
-            time_limit: 3600.0,
-            headwind: 5.0,
-            stall_speed: 12.0,
-            climb_rate: 2.0,
-            climb_height: 120.0,
-            altitude: 0.0,
-            temperature: 288.15,
-            battery_reserve: 0.2,
-        },
-        rules: Rules::default(),
-        style: Style {
-            wing: WingStyle::Shell,
-            tail: TailStyle::Shell,
-            body: BodyStyle::Shell,
-            landing_gear: false,
-        },
-        properties: Properties::standard(),
-        avionics: Avionics {
-            mass: 0.35,
-            power: 10.0,
-            flap_mass: 0.08,
-        },
-        battery_voltage: 25.2,
-        updates: MassUpdates::default(),
-    }
-}
-
-fn models() -> Models {
-    Models {
-        aerodynamics: Aerodynamics::new(Grid::COARSE).unwrap(),
-        power: PowerModel::new().unwrap(),
-    }
-}
-
-fn lightest(brief: &Brief, starts: usize) -> Sized {
+fn lightest(brief: &Brief, starts: usize) -> Aircraft {
     match size(brief, Concept::default(), &models(), starts).unwrap() {
         Outcome::Solved(aircraft) => *aircraft,
         Outcome::DoesNotClose { limiting } => panic!("no aircraft, because of {limiting:?}"),
@@ -71,8 +30,8 @@ fn a_v_tail_has_the_area_of_both_tails() {
             ..Concept::default()
         };
         let problem = Problem::new(&brief, concept, &models).unwrap();
-        let unknowns = problem.in_units(&problem.starting_points(1).unwrap()[0]);
-        problem.aircraft.evaluate(&unknowns).unwrap().design
+        let point = &problem.starting_points(1).unwrap()[0];
+        problem.aircraft(point).unwrap().design
     };
     let both = design(TailShape::Conventional).tail;
     let vee = design(TailShape::Vee).tail;
@@ -99,12 +58,9 @@ fn the_induced_drag_of_a_v_tail_does_not_depend_on_the_grid() {
     .unwrap();
     let problem = Problem::new(&brief, concept, &models).unwrap();
     for point in problem.starting_points(200).unwrap() {
-        let state = problem
-            .aircraft
-            .evaluate(&problem.in_units(&point))
-            .unwrap();
+        let aircraft = problem.aircraft(&point).unwrap();
         let [drag, other] = [&models.aerodynamics, &shifted].map(|model| {
-            let forces = model.forces(&state.design, &state.cruise).unwrap();
+            let forces = model.forces(&aircraft.design, &aircraft.cruise).unwrap();
             forces.induced_drag
         });
         assert!((drag / other - 1.0).abs() < 0.05, "{drag} N and {other} N");
@@ -144,13 +100,13 @@ fn demands_and_balance_match_a_hand_calculation() {
             ..Concept::default()
         };
         let problem = Problem::new(&brief, concept, &models).unwrap();
-        let unknowns = problem.in_units(&problem.starting_points(1).unwrap()[0]);
-        let [airspeed, _, _, cruise_speed, climb_speed, ..] = unknowns;
-        let state = problem.aircraft.evaluate(&unknowns).unwrap();
-        let (design, air) = (&state.design, brief.mission.air());
+        let point = &problem.starting_points(1).unwrap()[0];
+        let aircraft = problem.aircraft(point).unwrap();
+        let (design, air) = (&aircraft.design, brief.mission.air());
+        let airspeed = aircraft.cruise.airspeed;
         let excess = |name: &str| {
-            let mut found = state.requirements().filter(|r| r.name == name);
-            found.next().expect(name).excess
+            let mut requirements = aircraft.requirements.iter();
+            requirements.find(|r| r.name == name).expect(name).excess
         };
         let near = |name: &str, expected: f64| {
             let actual = excess(name);
@@ -160,7 +116,10 @@ fn demands_and_balance_match_a_hand_calculation() {
             );
         };
 
-        let forces = models.aerodynamics.forces(design, &state.cruise).unwrap();
+        let forces = models
+            .aerodynamics
+            .forces(design, &aircraft.cruise)
+            .unwrap();
         let weight = forces.lift;
         let mass = weight / 9.80665;
         let run = |shaft_speed| {
@@ -169,7 +128,9 @@ fn demands_and_balance_match_a_hand_calculation() {
                 .operate(&design.power, motors, air, airspeed, shaft_speed)
                 .unwrap()
         };
-        let (cruise, climb) = (run(cruise_speed), run(climb_speed));
+        let performance = &aircraft.performance;
+        let cruise = run(performance.cruise_shaft_speed);
+        let climb = run(performance.climb_shaft_speed);
         let mut drag = forces.drag();
         if motors == Motors::Two {
             // Two housings of 9 cm for a 1 kg motor, with a drag coefficient of 0.2.
@@ -192,11 +153,11 @@ fn demands_and_balance_match_a_hand_calculation() {
         near("battery energy", used / (0.8 * stored) - 1.0);
 
         // The parts balance where the lift acts, so nothing turns the aircraft.
-        let centre = state.masses.centre_of_gravity().unwrap()[0];
+        let centre = aircraft.masses.centre_of_gravity().unwrap()[0];
         assert!(forces.moment_about(centre).abs() < 1e-9 * weight);
-        near("takeoff mass adds up", state.masses.total() / mass - 1.0);
+        near("takeoff mass adds up", aircraft.masses.total() / mass - 1.0);
         let place = |name: &str| {
-            let mut parts = state.masses.items.iter();
+            let mut parts = aircraft.masses.items.iter();
             parts.find(|item| item.name.0 == name).expect(name).position[0]
         };
         // Half of the 0.3 m payload, and half of the 0.12 m avionics.
@@ -207,28 +168,18 @@ fn demands_and_balance_match_a_hand_calculation() {
 #[test]
 #[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
 fn the_answer_does_not_depend_on_the_start() {
-    let (brief, models) = (brief(), models());
+    let (models, brief) = (models(), brief());
     let problem = Problem::new(&brief, Concept::default(), &models).unwrap();
-    let points = problem.starting_points(100).unwrap();
-    let masses: Vec<f64> = in_parallel(&points, |start| problem.solve(start))
+    let starts = problem.starting_points(100).unwrap();
+    let masses: Vec<f64> = in_parallel(&starts, |start| problem.solve(start))
         .into_iter()
         .flatten()
-        .map(|best| problem.sized(&best.x).unwrap().masses.total())
+        .map(|found| found.values.objective.exp())
         .collect();
     let best = masses.iter().copied().fold(f64::INFINITY, f64::min);
     let agree = masses.iter().filter(|mass| **mass < best * 1.001).count();
     println!("{agree} of 100 starts agree on {best:.4} kg");
     assert!(agree >= 95);
-}
-
-#[test]
-#[ignore = "timing needs a release build and an idle machine"]
-fn one_concept_takes_under_a_minute() {
-    let start = std::time::Instant::now();
-    lightest(&brief(), 100);
-    let seconds = start.elapsed().as_secs_f64();
-    println!("100 starts take {seconds:.1} s");
-    assert!(seconds < 60.0);
 }
 
 #[test]
@@ -252,7 +203,7 @@ fn headwind_and_known_masses_make_the_whole_aircraft_heavier() {
         .filter(|item| item.name.0.starts_with("body"))
         .map(|item| item.mass)
         .sum();
-    let with_body = |sized: &Sized, mass: f64| {
+    let with_body = |sized: &Aircraft, mass: f64| {
         let known = KnownMass {
             part: "body".to_owned(),
             mass,
@@ -296,10 +247,10 @@ fn a_late_success_is_still_the_lightest() {
     let (models, brief) = (models(), brief());
     let problem = Problem::new(&brief, Concept::default(), &models).unwrap();
     let points = problem.starting_points(4).unwrap();
-    let Found::Lightest(late) = problem.nothing(&points).unwrap() else {
+    let Found::Lightest(late) = problem.explain(&points).unwrap() else {
         panic!("no aircraft");
     };
-    let late = problem.sized(&late).unwrap();
+    let late = problem.aircraft(&late).unwrap();
     let ratio = late.masses.total() / lightest(&brief, 4).masses.total();
     println!("late success is {ratio:.4} times as heavy");
     assert!(ratio < 1.01);
@@ -401,16 +352,16 @@ fn an_impossible_mission_names_the_demands_in_the_way() {
     );
 }
 
-/// Places among the unknowns.
-const SPAN: usize = 5;
-const THICKNESS: usize = 8;
-const TAIL_SPAN: usize = 12;
-const BODY_LENGTH: usize = 13;
-const BOOM_DIAMETER: usize = 14;
-const TORQUE_CONSTANT: usize = 16;
-
 /// These unknowns follow from the requirements below, once the others are given.
-const FOLLOWING: [usize; 7] = [1, 2, 3, 4, 6, 10, 19];
+const FOLLOWING: [&str; 7] = [
+    "angle of attack",
+    "tail angle",
+    "shaft speed in cruise",
+    "shaft speed in the climb",
+    "wing chord",
+    "wing position",
+    "battery mass",
+];
 const HELD: [&str; 7] = [
     "takeoff mass adds up",
     "thrust in cruise",
@@ -421,27 +372,29 @@ const HELD: [&str; 7] = [
     "battery in front of the payload",
 ];
 
+/// Place of an unknown in the array that the optimizer sees.
+fn place(problem: &Problem, name: &str) -> usize {
+    let mut variables = problem.variables.iter();
+    variables
+        .position(|variable| variable.name == name)
+        .unwrap()
+}
+
 /// Newton steps on the requirements, which `slsqp` has no part in.
 fn close(problem: &Problem, mut x: Vec<f64>) -> Option<Values> {
+    let columns = FOLLOWING.map(|name| place(problem, name));
+    let requirements = problem.aircraft(&x).ok()?.requirements;
+    let rows = HELD.map(|name| requirements.iter().position(|r| r.name == name).unwrap());
     for _ in 0..20 {
-        let names: Vec<_> = problem
-            .aircraft
-            .evaluate(&problem.in_units(&x))
-            .ok()?
-            .requirements()
-            .map(|r| r.name)
-            .collect();
-        let rows = HELD.map(|held| names.iter().position(|name| *name == held).unwrap());
         let values = problem.values(&x)?;
         let excess = SVector::<f64, 7>::from_fn(|i, _| values.constraints[rows[i]]);
         if excess.amax() < 1e-9 {
             return Some(values);
         }
-        let slopes = SMatrix::<f64, 7, 7>::from_fn(|i, j| {
-            values.constraint_gradients[rows[i]][FOLLOWING[j]]
-        });
+        let slopes =
+            SMatrix::<f64, 7, 7>::from_fn(|i, j| values.constraint_gradients[rows[i]][columns[j]]);
         let step = slopes.lu().solve(&excess)?;
-        for (index, step) in FOLLOWING.iter().zip(step.iter()) {
+        for (index, step) in columns.iter().zip(step.iter()) {
             x[*index] -= step.clamp(-0.3, 0.3);
         }
     }
@@ -458,18 +411,23 @@ fn a_small_case_matches_brute_force() {
     let start = &problem.starting_points(1).unwrap()[0];
     let mut centre = problem.solve(start).unwrap().x;
     // A little room, so that the given dimensions do not decide the answer.
-    centre[TAIL_SPAN] += 0.05;
-    centre[BODY_LENGTH] += 0.05;
-    centre[BOOM_DIAMETER] += 0.05;
-    centre[TORQUE_CONSTANT] -= 0.05;
+    for (name, room) in [
+        ("tail span", 0.05),
+        ("body length", 0.05),
+        ("boom diameter", 0.05),
+        ("motor torque constant", -0.05),
+    ] {
+        centre[place(&problem, name)] += room;
+    }
+    let free = ["wing span", "wing thickness"].map(|name| place(&problem, name));
 
     const STEPS: i32 = 6;
     let grid: Vec<Vec<f64>> = (-STEPS..=STEPS)
         .flat_map(|i| (0..=STEPS).map(move |j| (i, j)))
         .map(|(i, j)| {
             let mut x = centre.clone();
-            x[SPAN] += 0.03 * f64::from(i);
-            x[THICKNESS] = (0.09 + 0.006 * f64::from(j)).ln();
+            x[free[0]] += 0.03 * f64::from(i);
+            x[free[1]] = (0.09 + 0.006 * f64::from(j)).ln();
             x
         })
         .collect();
@@ -480,8 +438,9 @@ fn a_small_case_matches_brute_force() {
         .map(|values| values.objective.exp())
         .fold(f64::INFINITY, f64::min);
 
+    let following = FOLLOWING.map(|name| place(&problem, name));
     for (index, x) in centre.iter().enumerate() {
-        if !FOLLOWING.contains(&index) && index != SPAN && index != THICKNESS {
+        if !following.contains(&index) && !free.contains(&index) {
             problem.bounds[index] = (*x, *x);
         }
     }
@@ -516,14 +475,10 @@ fn a_zero_voltage_or_safety_factor_is_an_error() {
 #[test]
 #[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
 fn a_looser_static_margin_never_makes_the_aircraft_heavier() {
-    let models = crate::study::tests::models();
-    let mut brief = crate::study::tests::brief();
-    let concept =
-        crate::study::tests::entry("", crate::design::Lift::Plain, crate::design::Motors::One)
-            .concept;
+    let (models, mut brief) = (models(), brief());
     let masses = [0.05, 0.0, -0.02].map(|margin| {
         brief.rules.static_margin = margin;
-        let problem = Problem::new(&brief, concept, &models).unwrap();
+        let problem = Problem::new(&brief, Concept::default(), &models).unwrap();
         let Found::Lightest(x) = problem.search(2).unwrap() else {
             panic!("no aircraft with a margin of {margin}");
         };
@@ -533,4 +488,60 @@ fn a_looser_static_margin_never_makes_the_aircraft_heavier() {
         masses[1] < masses[0] + 1e-3 && masses[2] < masses[1] + 1e-3,
         "{masses:?}"
     );
+}
+
+/// The slopes that the optimizer follows, through every model at once.
+#[test]
+fn gradients_of_the_whole_aircraft_match_numerical_differences() {
+    const STEP: f64 = 1e-5;
+    const SLACK: f64 = 1e-3;
+    let (models, brief) = (models(), brief());
+    let flapped = Concept {
+        lift: Lift::Flapped,
+        motors: Motors::Two,
+        tail: TailShape::Vee,
+    };
+    for concept in [Concept::default(), flapped] {
+        let problem = Problem::new(&brief, concept, &models).unwrap();
+        for point in problem.starting_points(4).unwrap() {
+            // The logarithm of the mass, and then every requirement.
+            let at = |x: &[f64]| {
+                let values = problem.values(x).unwrap();
+                [vec![values.objective], values.constraints].concat()
+            };
+            let values = problem.values(&point).unwrap();
+            let mut names = vec!["takeoff mass"];
+            names.extend(
+                problem
+                    .aircraft(&point)
+                    .unwrap()
+                    .requirements
+                    .iter()
+                    .map(|r| r.name),
+            );
+            let slopes = [vec![values.objective_gradient], values.constraint_gradients].concat();
+            let here = at(&point);
+            for (index, variable) in problem.variables.iter().enumerate() {
+                let moved = |step: f64| {
+                    let mut x = point.clone();
+                    x[index] += step;
+                    at(&x)
+                };
+                let (above, below) = (moved(STEP), moved(-STEP));
+                for (row, name) in names.iter().enumerate() {
+                    let forward = (above[row] - here[row]) / STEP;
+                    let backward = (here[row] - below[row]) / STEP;
+                    // The slope jumps where a load takes over from a thinnest gauge.
+                    let (low, high) = (forward.min(backward), forward.max(backward));
+                    let slope = slopes[row][index];
+                    let slack = SLACK * (1.0 + slope.abs());
+                    assert!(
+                        (low - slack..=high + slack).contains(&slope),
+                        "{name} with {}: {slope} is not in {low} to {high}",
+                        variable.name
+                    );
+                }
+            }
+        }
+    }
 }

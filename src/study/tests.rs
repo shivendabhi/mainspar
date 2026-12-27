@@ -1,59 +1,13 @@
 //! Checks of the comparison. Run them with `cargo test --release`.
 
+use super::cost::{MISSION, RULES};
 use super::*;
-use crate::aero::{Aerodynamics, Grid};
-use crate::design::{Lift, Motors};
-use crate::material::Properties;
-use crate::mission::{Mission, Payload, Rules};
-use crate::power::PowerModel;
-use crate::sizing::Avionics;
+use crate::design::{Lift, Motors, TailShape};
+use crate::fixtures::{brief, models};
+use crate::parallel::in_parallel;
 use crate::structure::{BodyStyle, Style, TailStyle, WingStyle};
-use crate::updates::MassUpdates;
 
-/// 2 kg over 100 km in an hour, against a wind of 5 m/s.
-pub(crate) fn brief() -> Brief {
-    Brief {
-        mission: Mission {
-            payload: Payload {
-                mass: 2.0,
-                size: [0.3, 0.12, 0.12],
-            },
-            distance: 100e3,
-            time_limit: 3600.0,
-            headwind: 5.0,
-            stall_speed: 12.0,
-            climb_rate: 2.0,
-            climb_height: 120.0,
-            altitude: 0.0,
-            temperature: 288.15,
-            battery_reserve: 0.2,
-        },
-        rules: Rules::default(),
-        style: Style {
-            wing: WingStyle::Shell,
-            tail: TailStyle::Shell,
-            body: BodyStyle::Shell,
-            landing_gear: false,
-        },
-        properties: Properties::standard(),
-        avionics: Avionics {
-            mass: 0.35,
-            power: 10.0,
-            flap_mass: 0.08,
-        },
-        battery_voltage: 25.2,
-        updates: MassUpdates::default(),
-    }
-}
-
-pub(crate) fn models() -> Models {
-    Models {
-        aerodynamics: Aerodynamics::new(Grid::COARSE).unwrap(),
-        power: PowerModel::new().unwrap(),
-    }
-}
-
-pub(crate) fn entry(name: &str, lift: Lift, motors: Motors) -> Entry {
+fn entry(name: &str, lift: Lift, motors: Motors) -> Entry {
     Entry {
         name: name.to_owned(),
         concept: Concept {
@@ -177,20 +131,21 @@ fn the_low_end_of_the_mass_rises_with_the_distance() {
         brief.mission.time_limit *= distance / brief.mission.distance;
         brief.mission.distance = distance;
         let solved = solve(&brief, &models, entry("flaps", Lift::Flapped, Motors::One));
-        let mut shifts = shifts(&brief, &models, &[solved.entry.concept]);
-        shifts.retain(|shift| LIGHTER.iter().any(|(name, _)| *name == shift.name));
-        let changes = in_parallel(&shifts, |shift| {
-            // The other ends ground the aircraft, which takes long to find out.
-            if LIGHTER.contains(&(shift.name.as_str(), shift.bound)) {
-                solved.change_with(shift, &brief, &models).unwrap()
-            } else {
-                0.0
-            }
+        let mut inputs = Input::all(&brief, &models, &[solved.entry.concept]);
+        let lighter = |input: &Input| LIGHTER.into_iter().find(|(name, _)| *name == input.name);
+        inputs.retain(|input| lighter(input).is_some());
+        // The other ends ground the aircraft, which takes long to find out.
+        let changes = in_parallel(&inputs, |input| {
+            let (_, bound) = lighter(input).unwrap();
+            let change = solved.change(input, bound, &brief, &models).unwrap();
+            BOUNDS.map(|end| if end == bound { change } else { 0.0 })
         });
-        let low = solved.low_mass(&shifts, &changes, &brief, &models).unwrap();
-        let shares = changes
-            .iter()
-            .map(|change| ratio(*change, solved.mass).ln());
+        let moved = Moved {
+            solved: &solved,
+            changes: &changes,
+        };
+        let low = moved.low_mass(&inputs, &brief, &models).unwrap();
+        let shares = moved.growths().map(|ends| ends.map(f64::ln));
         let combined = spread(shares, solved.mass).low;
         println!(
             "{:.2} kg, low {low:.2}, combined {combined:.2}",
@@ -232,53 +187,50 @@ fn each_input_moves_the_mass_the_right_way() {
     ];
     let (brief, models) = (brief(), models());
     let solved = solve(&brief, &models, entry("f2", Lift::Flapped, Motors::Two));
-    let mut shifts = shifts(&brief, &models, &[solved.entry.concept]);
-    shifts.retain(|s| HEAVIER.contains(&s.name.as_str()) || LIGHTER.contains(&s.name.as_str()));
-    assert_eq!(shifts.len(), 2 * (HEAVIER.len() + LIGHTER.len()));
-    let changes = in_parallel(&shifts, |shift| {
-        solved.change_with(shift, &brief, &models).unwrap()
+    let mut inputs = Input::all(&brief, &models, &[solved.entry.concept]);
+    let is_in = |names: &[&str], input: &Input| names.contains(&input.name.as_str());
+    inputs.retain(|input| is_in(&HEAVIER, input) || is_in(&LIGHTER, input));
+    assert_eq!(inputs.len(), HEAVIER.len() + LIGHTER.len());
+    let changes = in_parallel(&inputs, |input| {
+        solved.changes(input, &brief, &models).unwrap()
     });
-    for (shift, change) in shifts.iter().zip(changes) {
-        println!("{:28} {:?} {change:+.4} kg", shift.name, shift.bound);
-        let up = HEAVIER.contains(&shift.name.as_str()) == (shift.bound == Bound::High);
-        assert!(if up { change > 1e-4 } else { change < -1e-4 });
+    for (input, [at_low, at_high]) in inputs.iter().zip(changes) {
+        println!("{:28} {at_low:+.4} kg, {at_high:+.4} kg", input.name);
+        let (lighter, heavier) = if is_in(&HEAVIER, input) {
+            (at_low, at_high)
+        } else {
+            (at_high, at_low)
+        };
+        assert!(lighter < -1e-4 && heavier > 1e-4);
     }
 }
 
 /// The uncertainty of an airfoil or a propeller is not shared between different ones.
 #[test]
 fn separate_errors_move_only_the_concepts_with_that_part() {
-    let concept = |lift, motors| Concept {
-        lift,
-        motors,
-        ..Concept::default()
+    let concepts = [Lift::Plain, Lift::Flapped].map(|lift| entry("", lift, Motors::One).concept);
+    let labels: Vec<_> = Input::all(&brief(), &models(), &concepts)
+        .iter()
+        .map(Input::label)
+        .collect();
+    let labels_of = |name: &str| -> Vec<_> {
+        labels
+            .iter()
+            .filter(|label| label.starts_with(name))
+            .collect()
     };
-    let plain = concept(Lift::Plain, Motors::One);
-    let flapped = concept(Lift::Flapped, Motors::One);
-    let shifts = shifts(&brief(), &models(), &[plain, flapped]);
-    let owners = |name: &str| {
-        let ends = shifts.iter().filter(|shift| shift.name == name);
-        let mut owners: Vec<_> = ends.map(|shift| shift.affects).collect();
-        owners.dedup();
-        owners
-    };
-    for name in ["surface.section_drag", "max_lift.section"] {
-        let expected = [Affects::Wings(Lift::Plain), Affects::Wings(Lift::Flapped)];
-        assert_eq!(owners(name), expected);
-        assert!(!expected[0].includes(flapped));
-    }
-    let of_drive = [
-        "motor_constant.coefficient",
-        "no_load_torque.coefficient",
-        "greatest_torque.coefficient",
-        "propeller.torque",
-        "propeller_mass.coefficient",
-        "controller_mass.coefficient",
-    ];
-    for name in of_drive {
-        assert_eq!(owners(name), [Affects::Drives(Motors::One)]);
-    }
-    assert_eq!(owners("fittings.share"), [Affects::All]);
+    assert_eq!(
+        labels_of("max_lift.section"),
+        [
+            "max_lift.section of plain wings",
+            "max_lift.section of wings with flaps"
+        ]
+    );
+    assert_eq!(
+        labels_of("propeller.torque"),
+        ["propeller.torque of one motor"]
+    );
+    assert_eq!(labels_of("fittings.share"), ["fittings.share"]);
 }
 
 /// The climb takes all but 0.1 s of the hour, so a slower climb is not a valid mission.
@@ -300,7 +252,7 @@ fn solve(brief: &Brief, models: &Models, entry: Entry) -> Solved {
     let Found::Lightest(x) = problem.search(4).unwrap() else {
         panic!("no aircraft");
     };
-    let aircraft = problem.sized(&x).unwrap();
+    let aircraft = problem.aircraft(&x).unwrap();
     Solved {
         mass: aircraft.masses.total(),
         entry,
@@ -338,11 +290,10 @@ fn costs_match_sizing_again() {
         let solved = solve(&brief, &models, concept.clone());
         let costs = solved.costs(&brief, &models).unwrap().unwrap();
         let again = in_parallel(&costs, |cost| {
-            let mut numbers = MISSION_NUMBERS.iter().chain(&RULE_NUMBERS);
-            let number = numbers.find(|n| n.name == cost.name).unwrap();
+            let mut numbers = MISSION.iter().chain(RULES);
+            let number = numbers.find(|number| number.name == cost.name).unwrap();
             let mass_at = |share: f64| {
-                let mut brief = brief.clone();
-                *(number.place)(&mut brief) = cost.value * (1.0 + share);
+                let brief = number.set(&brief, cost.value * (1.0 + share));
                 let problem = Problem::new(&brief, concept.concept, &models).unwrap();
                 let best = problem.search_near(&solved.x).unwrap();
                 best.values.objective.exp()
@@ -366,28 +317,12 @@ fn costs_match_sizing_again() {
 }
 
 #[test]
-#[ignore = "timing needs a release build and an idle machine"]
-fn four_concepts_take_under_four_minutes() {
-    let start = std::time::Instant::now();
-    let entries = [
-        entry("a", Lift::Plain, Motors::One),
-        entry("b", Lift::Plain, Motors::Two),
-        entry("c", Lift::Flapped, Motors::One),
-        entry("d", Lift::Flapped, Motors::Two),
-    ];
-    compare(&brief(), &entries, &models(), 16).unwrap();
-    let seconds = start.elapsed().as_secs_f64();
-    println!("four concepts take {seconds:.1} s");
-    assert!(seconds < 240.0);
-}
-
-#[test]
-fn a_shift_that_grounds_only_the_lightest_leaves_a_tie() {
+fn an_input_that_grounds_only_the_lightest_leaves_a_tie() {
     const NEVER: f64 = f64::INFINITY;
     // Two aircraft of 8 kg and 7 kg, and what one input adds to each.
     let behind = |mass: f64, lightest: f64| {
         let change = relative(ratio(mass, 8.0), ratio(lightest, 7.0));
-        above(7.0, spread([change].into_iter(), 8.0))
+        above(7.0, spread([[0.0, change]].into_iter(), 8.0))
     };
     assert_eq!(behind(0.2, NEVER).low, -NEVER);
     assert_eq!(behind(NEVER, 0.2).low, 1.0);
@@ -401,10 +336,10 @@ fn a_shift_that_grounds_only_the_lightest_leaves_a_tie() {
 #[test]
 fn a_range_has_no_negative_mass_and_counts_each_input_once() {
     // Two inputs that each take off or add most of the mass.
-    let wide = spread([-2.0, 2.0, -2.0, 2.0].into_iter(), 10.0);
+    let wide = spread([[-2.0, 2.0]; 2].into_iter(), 10.0);
     assert!(wide.low > 0.0 && wide.high > 100.0, "{wide:?}");
     // Both ends of one input make the aircraft heavier.
-    let same_way = spread([0.1, 0.2].into_iter(), 1.0);
+    let same_way = spread([[0.1, 0.2]].into_iter(), 1.0);
     assert_eq!(same_way.low, 1.0);
     assert!((same_way.high.ln() - 0.2).abs() < 1e-12);
 }

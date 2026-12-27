@@ -4,7 +4,7 @@
 
 mod common;
 
-use mainspar::design::{Concept, Outcome, Sized};
+use mainspar::design::{Aircraft, Concept, Outcome};
 use mainspar::mass::SourceId;
 use mainspar::sizing::{Brief, Models, size};
 use mainspar::updates::{KnownMass, MassUpdates};
@@ -39,7 +39,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn lightest(brief: &Brief, models: &Models) -> Result<Box<Sized>, Box<dyn std::error::Error>> {
+fn lightest(brief: &Brief, models: &Models) -> Result<Box<Aircraft>, Box<dyn std::error::Error>> {
     match size(brief, Concept::default(), models, 16)? {
         Outcome::Solved(aircraft) => Ok(aircraft),
         Outcome::DoesNotClose { .. } => Err("no aircraft flies this mission".into()),

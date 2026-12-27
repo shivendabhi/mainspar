@@ -83,12 +83,9 @@ impl<T: Scalar> MassList<T> {
         }))
     }
 
-    /// Moves every line named `name` along x so that the centre of gravity of the list
-    /// lies at `x`, and returns the new x of those lines.
-    ///
-    /// The list needs a line of that name with mass.
-    pub fn balance_with(&mut self, name: &str, x: T) -> T {
-        let total = self.total();
+    /// Where along x the lines named `name` put the centre of gravity of the list at
+    /// `centre`. The list needs a line of that name with mass.
+    pub fn x_that_balances(&self, name: &str, centre: T) -> T {
         let (mut mass, mut moment) = (T::from(0.0), T::from(0.0));
         for item in &self.items {
             if item.name.0 == name {
@@ -97,13 +94,16 @@ impl<T: Scalar> MassList<T> {
                 moment += item.mass * item.position[0];
             }
         }
-        let position = (total * x - moment) / mass;
+        (self.total() * centre - moment) / mass
+    }
+
+    /// Moves the lines named `name` along x.
+    pub fn place(&mut self, name: &str, x: T) {
         for item in &mut self.items {
             if item.name.0 == name {
-                item.position[0] = position;
+                item.position[0] = x;
             }
         }
-        position
     }
 }
 
@@ -135,7 +135,7 @@ mod tests {
     /// 2 kg at x = 1 and 1 kg at x = 4 give 6 kg m. A centre of gravity at x = 2 with
     /// 5 kg needs 10 kg m, so the other 2 kg go to x = 2.
     #[test]
-    fn balance_with_moves_one_part_to_place_the_centre_of_gravity() {
+    fn one_part_balances_the_others() {
         let named = |name: &'static str, mass, x| MassItem {
             name: name.into(),
             ..item(mass, [x, 0.5, 0.0])
@@ -148,7 +148,9 @@ mod tests {
                 named("battery", 0.5, 7.0),
             ],
         };
-        assert_eq!(list.balance_with("battery", 2.0), 2.0);
+        let x = list.x_that_balances("battery", 2.0);
+        assert_eq!(x, 2.0);
+        list.place("battery", x);
         assert_eq!(list.centre_of_gravity().unwrap()[0], 2.0);
         assert_eq!(list.items[1].position, [2.0, 0.5, 0.0]);
         assert_eq!(list.items[3].position, [2.0, 0.5, 0.0]);
