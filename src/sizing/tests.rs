@@ -207,11 +207,13 @@ fn demands_and_balance_match_a_hand_calculation() {
 #[test]
 #[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
 fn the_answer_does_not_depend_on_the_start() {
-    let searches = searches(&brief(), Concept::default(), &models(), 100).unwrap();
-    let masses: Vec<f64> = searches
-        .iter()
-        .filter_map(|search| search.aircraft.as_ref())
-        .map(|aircraft| aircraft.masses.total())
+    let (brief, models) = (brief(), models());
+    let problem = Problem::new(&brief, Concept::default(), &models).unwrap();
+    let points = problem.starting_points(100).unwrap();
+    let masses: Vec<f64> = in_parallel(&points, |start| problem.solve(start))
+        .into_iter()
+        .flatten()
+        .map(|best| problem.sized(&best.x).unwrap().masses.total())
         .collect();
     let best = masses.iter().copied().fold(f64::INFINITY, f64::min);
     let agree = masses.iter().filter(|mass| **mass < best * 1.001).count();
@@ -454,7 +456,7 @@ fn a_small_case_matches_brute_force() {
     let (models, brief) = (models(), brief());
     let mut problem = Problem::new(&brief, Concept::default(), &models).unwrap();
     let start = &problem.starting_points(1).unwrap()[0];
-    let mut centre = problem.solve(start).0.unwrap().x;
+    let mut centre = problem.solve(start).unwrap().x;
     // A little room, so that the given dimensions do not decide the answer.
     centre[TAIL_SPAN] += 0.05;
     centre[BODY_LENGTH] += 0.05;
@@ -483,7 +485,7 @@ fn a_small_case_matches_brute_force() {
             problem.bounds[index] = (*x, *x);
         }
     }
-    let (best, _) = minimize(
+    let best = minimize(
         |x| problem.values(x),
         &centre,
         &problem.bounds,

@@ -55,16 +55,6 @@ pub struct Models {
     pub power: PowerModel,
 }
 
-/// One search from one starting point.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Search {
-    /// The lightest aircraft found, or `None` when no point of the search met every
-    /// requirement.
-    pub aircraft: Option<Sized>,
-    /// Points at which the search called the models.
-    pub evaluations: usize,
-}
-
 /// Solves from `starts` different points, at least one, and keeps the lightest aircraft.
 ///
 /// The outcome is the same every time. When no aircraft works, it tells which demands of
@@ -80,26 +70,6 @@ pub fn size(
         Found::Lightest(x) => Outcome::Solved(Box::new(problem.sized(&x)?)),
         Found::Nothing { limiting, .. } => Outcome::DoesNotClose { limiting },
     })
-}
-
-/// The result from every starting point, to show how far the answer depends on it.
-pub fn searches(
-    brief: &Brief,
-    concept: Concept,
-    models: &Models,
-    starts: usize,
-) -> Result<Vec<Search>, SizingError> {
-    let problem = Problem::new(brief, concept, models)?;
-    let points = problem.starting_points(starts.max(1))?;
-    in_parallel(&points, |start| {
-        let (best, evaluations) = problem.solve(start);
-        Ok(Search {
-            aircraft: best.map(|best| problem.sized(&best.x)).transpose()?,
-            evaluations,
-        })
-    })
-    .into_iter()
-    .collect()
 }
 
 /// What the searches from every starting point found.
@@ -144,7 +114,7 @@ impl<'a> Problem<'a> {
 
     pub(crate) fn search(&self, starts: usize) -> Result<Found, SizingError> {
         let points = self.starting_points(starts.max(1))?;
-        let lightest = in_parallel(&points, |start| self.solve(start).0)
+        let lightest = in_parallel(&points, |start| self.solve(start))
             .into_iter()
             .flatten()
             .min_by(|a, b| a.values.objective.total_cmp(&b.values.objective));
@@ -158,7 +128,7 @@ impl<'a> Problem<'a> {
     pub(crate) fn search_near(&self, x: &[f64]) -> Option<Minimum> {
         self.follow(x)
             .into_iter()
-            .chain(self.solve(x).0)
+            .chain(self.solve(x))
             .min_by(|a, b| a.values.objective.total_cmp(&b.values.objective))
     }
 
@@ -180,11 +150,10 @@ impl<'a> Problem<'a> {
             }
             Some(values)
         };
-        let (found, _) = minimize(watched, x, &self.bounds, EVALUATIONS);
-        found.or_else(|| {
+        minimize(watched, x, &self.bounds, EVALUATIONS).or_else(|| {
             let (_, near) = closest.take()?;
             let inside = meet_constraints(|x| self.values(x), &near, &self.bounds)?;
-            minimize(|x| self.values(x), &inside, &self.bounds, EVALUATIONS).0
+            minimize(|x| self.values(x), &inside, &self.bounds, EVALUATIONS)
         })
     }
 
@@ -225,19 +194,17 @@ impl<'a> Problem<'a> {
     ///
     /// Drag has a valley at each end of the camber range, because laminar flow is
     /// lost suddenly in between. One search does not cross from one to the other.
-    fn solve(&self, start: &[f64]) -> (Option<Minimum>, usize) {
+    fn solve(&self, start: &[f64]) -> Option<Minimum> {
         let camber = &self.variables[CAMBER];
         let searches = [camber.usual.0, camber.usual.1].map(|value| {
             let mut start = start.to_vec();
             start[CAMBER] = camber.scaled(value);
             minimize(|x| self.values(x), &start, &self.bounds, MAX_EVALUATIONS)
         });
-        let evaluations = searches.iter().map(|(_, count)| count).sum();
-        let best = searches
+        searches
             .into_iter()
-            .filter_map(|(best, _)| best)
-            .min_by(|a, b| a.values.objective.total_cmp(&b.values.objective));
-        (best, evaluations)
+            .flatten()
+            .min_by(|a, b| a.values.objective.total_cmp(&b.values.objective))
     }
 
     fn in_units(&self, x: &[f64]) -> [f64; COUNT] {
@@ -323,7 +290,7 @@ impl<'a> Problem<'a> {
         // This search can find an aircraft that the first one missed. It stops at any that
         // works, so look for the lightest from there.
         if limiting.is_empty()
-            && let (Some(best), _) = self.solve(&closest)
+            && let Some(best) = self.solve(&closest)
         {
             return Ok(Found::Lightest(best.x));
         }
@@ -375,7 +342,7 @@ impl<'a> Problem<'a> {
                 .iter()
                 .map(|miss| miss.max(0.0));
             let start: Vec<f64> = start.iter().copied().chain(misses).collect();
-            minimize(relaxed, &start, &bounds, MAX_EVALUATIONS).0
+            minimize(relaxed, &start, &bounds, MAX_EVALUATIONS)
         })
         .into_iter()
         .flatten()
