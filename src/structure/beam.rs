@@ -17,8 +17,7 @@ pub struct Station<T> {
 /// Bending loads on one half of a surface, from root to tip.
 ///
 /// The lift per span is Schrenk's approximation: the mean of an ellipse and the
-/// chord distribution. The surface's own weight is ignored, which overstates
-/// the moment slightly.
+/// chord distribution. The loads leave out the weight of the surface itself.
 #[derive(Debug, Clone, PartialEq)]
 pub struct HalfSpan<T> {
     pub length: T,

@@ -36,8 +36,8 @@ pub fn boom_slope<T: Scalar>(
     )
 }
 
-/// Ultimate load on the rear end of a boom: the larger of the tail's lift in flight and its
-/// weight times the landing factor.
+/// Ultimate load on the rear end of a boom. It is the larger of the tail's lift in flight,
+/// taken on the larger of the tail and the fin, and the tail's weight times the landing factor.
 pub(super) fn tip_load<T: Scalar>(
     tail: &Tail<T>,
     tail_mass: T,
