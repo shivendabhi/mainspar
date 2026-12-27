@@ -1,0 +1,21 @@
+[empty]
+mass = { value = 3.618, unit = "kg", page = 6, note = "Calculated: the 3.818 kg estimate minus the stated 200 g difference, which looks rounded. Allow 50 g." }
+evidence = { value = "The report says that the true weight was 200 g below the estimate.", page = 6 }
+includes = "The whole aircraft with battery and solar cells. It carries no separate payload."
+includes_basis = { value = "Inferred. Table 2 matches the true weight within 25 g and the true centre of gravity within its stated shift.", page = 6 }
+
+# The report does not say whether these parts were weighed one by one.
+[parts]
+wing = { value = 1403.1, unit = "g", page = 6 }
+fuselage = { value = 230.3, unit = "g", page = 6 }
+boom = { value = 80, unit = "g", page = 6 }
+tail = { value = 77.2, unit = "g", page = 6, note = "The table labels this structure row 'Tail Servos'. Read as the tail, because the servos have their own row." }
+
+[estimated]
+total = { value = 3.818, unit = "kg", page = 6 }
+
+[airframe]
+wing = 1.4031
+tail = 0.0772
+body = 0.2303
+boom = 0.0800

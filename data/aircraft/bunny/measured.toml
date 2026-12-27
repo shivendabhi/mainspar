@@ -1,0 +1,13 @@
+name = "The Bunny"
+[empty]
+mass = { value = 6.7, unit = "lb", page = 117, note = "Printed as approximately 6.7 lb" }
+evidence = "Page 117: 'Upon completion of fabrication the technology demonstrator weighed approximately 6.7 lbs'"
+includes = ["complete aircraft"]
+includes_basis = "The source gives no list. Batteries and avionics are probably in, because it compares the value with the 5.3 lb full design weight. It does not say if the 8.8 oz passenger load is in."
+[parts]
+[estimated]
+wing = { value = 14.4, unit = "oz", page = 62 }
+fuselage = { value = 11.68, unit = "oz", page = 62 }
+empennage = { value = 6.3, unit = "oz", page = 62 }
+landing_gear = { value = 6.0, unit = "oz", page = 62 }
+total_with_passengers = { value = 5.3, unit = "lb", page = 117 }

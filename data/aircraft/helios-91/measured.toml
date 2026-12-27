@@ -1,0 +1,45 @@
+name = "Helios '91"
+[empty]
+mass = { value = 3570, unit = "g", page = 77, note = "Also printed as 7.86 lb. Page 170 gives an actual weight of 35 N." }
+evidence = "Page 77: the weight was taken when the plane was almost totally constructed and includes an estimated amount for the construction that remained. The estimated amount is not stated."
+includes = ["complete aircraft with solar cells, batteries, and avionics"]
+includes_basis = "Tables 5.V to 5.VIII plus unlisted glue and small items. Page 74 calls the table values the actual masses. Page 76 says some small items could not be weighed."
+[parts]
+wing_ribs = { value = 99.2, unit = "g", page = 74 }
+wing_leading_edge = { value = 84.2, unit = "g", page = 74 }
+wing_trailing_edge = { value = 104.4, unit = "g", page = 74 }
+wing_spar_webs = { value = 44.8, unit = "g", page = 74 }
+wing_film = { value = 192.9, unit = "g", page = 74 }
+wing_cell_braces = { value = 33.7, unit = "g", page = 74 }
+wing_tips = { value = 36.1, unit = "g", page = 74 }
+wing_carbon_rods = { value = 91.0, unit = "g", page = 74 }
+wing_carbon_balsa_ribs = { value = 201.8, unit = "g", page = 74, note = "Two ribs" }
+wing_carbon_foam_ribs = { value = 51.6, unit = "g", page = 74, note = "Four ribs" }
+wing_carbon_foam_carbon_ribs = { value = 86.6, unit = "g", page = 74, note = "Four ribs" }
+wing_clamps = { value = 31.2, unit = "g", page = 74 }
+wing_bolts = { value = 51.0, unit = "g", page = 74 }
+tail_ribs = { value = 14.2, unit = "g", page = 75 }
+tail_leading_edge = { value = 20.0, unit = "g", page = 75 }
+tail_elevator = { value = 34.0, unit = "g", page = 75 }
+tail_spar_webs = { value = 6.4, unit = "g", page = 75 }
+tail_carbon_rods = { value = 2.6, unit = "g", page = 75 }
+tail_cell_braces = { value = 2.0, unit = "g", page = 75 }
+tail_film = { value = 42.0, unit = "g", page = 75 }
+vertical_tails = { value = 20.2, unit = "g", page = 75 }
+tail_carbon_foam_carbon_ribs = { value = 21.6, unit = "g", page = 75 }
+tail_clamps = { value = 31.2, unit = "g", page = 75 }
+body_frame = { value = 111.6, unit = "g", page = 75 }
+body_film = { value = 12.3, unit = "g", page = 75, note = "Printed as 2.5% of the body, which does not agree with the mass" }
+landing_gear = { value = 23.6, unit = "g", page = 75 }
+carbon_tube_booms = { value = 225.1, unit = "g", page = 76, note = "Two tubes" }
+[printed_totals]
+wing_with_cells_servos_and_wiring = { value = 2063, unit = "g", page = 12 }
+listed_total = { value = 3560, unit = "g", page = 76, note = "Printed as roughly" }
+[estimated]
+total = { value = 4100, unit = "g", page = 74 }
+
+[airframe]
+wing = 1.1085
+tail = 0.1942
+body = 0.1239
+boom = 0.2251

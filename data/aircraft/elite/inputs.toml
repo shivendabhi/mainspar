@@ -1,0 +1,77 @@
+name = "The Elite"
+
+[source]
+title = "The Elite: a high speed, low-cost general aviation aircraft for Aeroworld, University of Notre Dame, 1994"
+url = "https://ntrs.nasa.gov/api/citations/19950006117/downloads/19950006117.pdf"
+
+[wing]
+layout = { value = "low wing, bolted to the body, with ailerons", page = 97, note = "Page 96 states the bolts. Page 16 lists the ailerons." }
+build_style = { value = "balsa main spars, spruce rear spars, balsa ribs, film covering", page = 60, note = "Page 60 is the design part list." }
+airfoil = { value = "DF101", page = 16 }
+span = { value = 7.66, unit = "ft", page = 16, note = "With the body. Page 142 has a handwritten as-built value that is hard to read and looks the same." }
+chord = { value = 10.1875, unit = "in", page = 16, note = "Printed as 10 3/16 in." }
+area = { value = 6.5, unit = "ft2", page = 16, note = "Page 142 has a handwritten as-built value that is hard to read, perhaps 6.71 or 6.41 ft2." }
+taper_ratio = { value = 1, unit = "1", page = 16 }
+dihedral = { value = 5, unit = "deg", page = 16 }
+
+[wing.structure]
+main_spars = { value = "balsa, top 0.0469 in2, bottom 0.0391 in2 with a graphite tape on the bottom spar", page = 88, note = "Configuration 6, chosen on page 89. The column order of the table is partly unclear in the scan." }
+rear_spars = { value = "spruce, 3/16 x 3/16 in, top and bottom", page = 102 }
+spar_web = { value = "balsa sheet 1/16 in thick in the inner bay, then 3/16 in balsa pegs in the next three bays, then none", page = 89, note = "Page 139 describes the test wing. Its sheet did not reach from rib to rib." }
+rib_spacing = { value = 4, unit = "in", page = 89 }
+tips = { value = "soft balsa blocks", page = 60 }
+centre_joint = { value = "spars joined at the centre and wrapped with glass cloth and epoxy, balsa sheet under the wing box", page = 97 }
+as_built_changes = { value = "bays on each side of the body closed off after the wing test, landing gear spars lengthened", page = 142, note = "Handwritten and partly hard to read." }
+covering = { value = "Monokote film", page = 60 }
+not_stated = ["rib count", "rib thickness", "leading and trailing edge sizes"]
+
+[tail]
+layout = { value = "all-moving swept horizontal tail on a rod, one flat vertical tail", page = 99 }
+build_style = { value = "balsa frame, film covering, carbon rod in the horizontal tail", page = 99, note = "Page 100 gives the horizontal tail." }
+horizontal_airfoil = { value = "SD8020", page = 17 }
+horizontal_area = { value = 0.9, unit = "ft2", page = 17 }
+horizontal_span = { value = 1.8, unit = "ft", page = 17 }
+horizontal_chord = { value = 0.5, unit = "ft", page = 17 }
+horizontal_sweep = { value = 15, unit = "deg", page = 17 }
+vertical_area = { value = 0.3, unit = "ft2", page = 17 }
+vertical_aspect_ratio = { value = 1.2, unit = "1", page = 17 }
+vertical_chord = { value = 0.5, unit = "ft", page = 17 }
+horizontal_rod = { value = "carbon fibre, 1/4 in diameter, 12 in long", page = 99 }
+horizontal_edges = { value = "balsa, leading 3/16 x 3/16 in, trailing 3/8 x 3/32 in", page = 100 }
+vertical_members = { value = "balsa, main spar 1/4 x 1/4 in, edges 1/8 x 1/4 in, diagonals 1/16 x 1/4 in", page = 99 }
+rudder = { value = "balsa sheet, 1/4 in thick, with holes", page = 99 }
+
+[body]
+length = { value = 38, unit = "in", page = 16, note = "There is no separate tail boom." }
+max_diameter = { value = 5, unit = "in", page = 16 }
+average_diameter = { value = 4, unit = "in", page = 90 }
+build_style = { value = "round, balsa longerons on cut bulkheads, film covering", page = 90 }
+
+[body.structure]
+main_longerons = { value = "four, balsa 1/4 x 1/8 in, carbon tape 1/4 x 0.007 in on the top and bottom ones", page = 93 }
+secondary_longerons = { value = "four, balsa 1/16 x 1/16 in", page = 93 }
+bulkheads = { value = "twelve, 3-ply balsa, 1/8 in at the firewall, 3/32 in at the wing and tail joints, 1/16 in elsewhere", page = 96, note = "The count is from the part list on pages 60 and 61. That list names spruce for some of them." }
+bulkhead_spacing = { value = "2 3/16 in ahead of the wing, 2 3/4 in behind it", page = 94 }
+
+[landing_gear]
+layout = { value = "tricycle", page = 17 }
+strut_diameter = { value = 0.125, unit = "in", page = 102, note = "Steel, printed as 1/8 in. A drawing on page 103 gives 5/32 in for the main gear." }
+main_gear_length = { value = 5, unit = "in", page = 17, note = "Page 103 gives 6 in in its table." }
+main_wheel_diameter = { value = 2, unit = "in", page = 17 }
+
+[loads]
+limit_load_factor = { value = 3, unit = "1", page = 101 }
+safety_factor = { value = 1.5, unit = "1", page = 86 }
+landing_load_factor = { value = 3, unit = "1", page = 86 }
+max_speed = { value = 80, unit = "ft/s", page = 16 }
+cruise_speed = { value = 60, unit = "ft/s", page = 16 }
+
+[carried]
+batteries = { value = 673.5, unit = "g", page = 142, note = "As built, handwritten. The design value on page 59 is 1.380 lb for the motor batteries alone, so this can include the system batteries." }
+propeller = { value = 0.097, unit = "lb", page = 59, note = "Design value. The handwritten as-built value on page 142 is hard to read." }
+motor_with_mount = { value = 0.640, unit = "lb", page = 59 }
+speed_controller = { value = 0.117, unit = "lb", page = 59 }
+wires = { value = 0.064, unit = "lb", page = 59, note = "Two of 0.032 lb." }
+servos = { value = 0.114, unit = "lb", page = 59, note = "Three of 0.038 lb." }
+receiver = { value = 0.059, unit = "lb", page = 59 }
+servo_batteries = { value = 0.125, unit = "lb", page = 59 }

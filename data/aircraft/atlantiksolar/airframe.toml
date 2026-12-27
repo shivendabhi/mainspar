@@ -1,0 +1,33 @@
+note = "The measured mass is the structure alone."
+
+[style]
+wing = "carbon-spar-ribs"
+tail = "film"
+body = "shell"
+landing_gear = false
+
+[wing]
+span = 5.69
+root_chord = 0.305
+tip_chord = 0.305
+thickness_ratio = 0.116
+
+[tail]
+arm = 1.14
+horizontal = { span = 1.03, chord = 0.22 }
+vertical = { span = 0.401, chord = 0.282 }
+
+[body]
+length = 0.86
+width = 0.078
+height = 0.09
+boom = { count = 1, length = 1.14, diameter = 0.035 }
+
+[loads]
+limit_factor = 4
+safety_factor = 1.8
+
+[mass]
+equipment = 0
+payload = 0
+takeoff = 6.92

@@ -1,0 +1,31 @@
+note = "A canard, entered as a horizontal tail ahead of the wing. Its two fins are entered as one."
+
+[style]
+wing = "wood-ribs"
+tail = "film"
+body = "wood-frame"
+landing_gear = true
+
+[wing]
+span = 3.048
+root_chord = 0.3048
+tip_chord = 0.3048
+thickness_ratio = 0.137
+
+[tail]
+arm = -0.8
+horizontal = { span = 1.6764, chord = 0.16764 }
+vertical = { span = 0.6096, chord = 0.2032 }
+
+[body]
+length = 1.3081
+width = 0.20955
+height = 0.10795
+
+[loads]
+limit_factor = 2.5
+safety_factor = 1.5
+
+[mass]
+equipment = 1.22357
+payload = 0

@@ -1,0 +1,57 @@
+name = "Beihang reference solar UAV"
+
+[source]
+title = "Bakar et al., Aerospace 2021, 8(8), 228"
+url = "https://www.mdpi.com/2226-4310/8/8/228"
+
+[wing]
+airfoil = { value = "NACA 6409", page = 5 }
+span = { value = 5.7, unit = "m", page = 6 }
+chord = { value = 0.3, unit = "m", page = 6 }
+
+[wing.structure]
+front_spar_radius = { value = 0.010, unit = "m", page = 6 }
+middle_spar_radius = { value = 0.010, unit = "m", page = 6 }
+middle_spar_length = { value = 0.9, unit = "m", page = 6 }
+rear_spar_radius = { value = 0.006, unit = "m", page = 6 }
+spar_wall = { value = 0.001, unit = "m", page = 6 }
+rib_count = { value = 51, unit = "1", page = 6 }
+rib_thickness = { value = 0.002, unit = "m", page = 5 }
+rib_material = { value = "balsa, with holes", page = 5 }
+stringers = { value = "three plywood, one balsa at the trailing edge", page = 5 }
+skin = { value = "1 mm balsa over all of the upper and 30% of the lower surface, then film", page = 6 }
+
+[horizontal_tail]
+airfoil = { value = "NACA 0009", page = 5 }
+span = { value = 1.0, unit = "m", page = 6 }
+chord = { value = 0.22, unit = "m", page = 6 }
+
+[vertical_tail]
+airfoil = { value = "NACA 0009", page = 5 }
+height = { value = 0.4, unit = "m", page = 6 }
+chord = { value = 0.25, unit = "m", page = 6 }
+
+[tail_structure]
+spar_radius = { value = 0.006, unit = "m", page = 6 }
+spar_wall = { value = 0.001, unit = "m", page = 6 }
+balsa_cover = { value = 50, unit = "%", page = 6 }
+
+[body]
+length = { value = 1.2, unit = "m", page = 6 }
+diameter = { value = 0.065, unit = "m", page = 6 }
+wall = { value = 0.001, unit = "m", page = 6 }
+material = { value = "carbon sheet", page = 5 }
+
+[boom]
+length = { value = 0.73, unit = "m", page = 6 }
+radius = { value = 0.010, unit = "m", page = 6 }
+wall = { value = 0.001, unit = "m", page = 6 }
+
+[materials]
+carbon_density = { value = 1600, unit = "kg/m3", page = 5 }
+balsa_density = { value = 90, unit = "kg/m3", page = 5 }
+plywood_density = { value = 260, unit = "kg/m3", page = 5 }
+
+[loads]
+total_mass = { value = 7.5, unit = "kg", page = 5 }
+cruise_speed = { value = 15, unit = "m/s", page = 5, note = "Stated as an upper value." }

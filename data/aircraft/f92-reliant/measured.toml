@@ -1,0 +1,30 @@
+name = "F-92 Reliant"
+[empty]
+mass = { value = 96.00, unit = "oz", page = 111, note = "Both wings, no ballast, no payload. The rows add to 96.00 oz exactly." }
+evidence = "Page 110: 'When completed, however, the aircraft was 0.5 pounds overweight', and batteries 'which weighed 0.2 pounds more than expected'. Table 13.2 gives the component weights of the technology demonstrator."
+includes = ["both wings and mounts", "fuselage and motor mount", "tails", "landing gear", "pushrods", "engine", "propeller", "batteries", "cable", "speed control", "receiver", "servos", "radio battery"]
+includes_basis = "The rows of table 13.2"
+[parts]
+fuselage_and_motor_mount = { value = 17.50, unit = "oz", page = 111 }
+main_wing = { value = 13.00, unit = "oz", page = 111 }
+main_wing_mount = { value = 4.25, unit = "oz", page = 111 }
+secondary_wing = { value = 6.70, unit = "oz", page = 111 }
+secondary_wing_mount = { value = 2.00, unit = "oz", page = 111 }
+vertical_tail_and_rudder = { value = 1.40, unit = "oz", page = 111 }
+horizontal_tail_and_elevator = { value = 4.05, unit = "oz", page = 111 }
+main_gear = { value = 6.30, unit = "oz", page = 111 }
+tail_gear_and_steering = { value = 2.80, unit = "oz", page = 111 }
+pushrods = { value = 1.50, unit = "oz", page = 111, note = "Two of 0.75 oz" }
+[estimated]
+total_empty = { value = 5.58, unit = "lb", page = 13 }
+main_wing = { value = 14, unit = "oz", page = 13 }
+secondary_wing = { value = 7.3, unit = "oz", page = 13 }
+fuselage_and_empennage = { value = 18, unit = "oz", page = 13, note = "Page 89 gives 17.91 oz for the fuselage" }
+landing_gear = { value = 8, unit = "oz", page = 13, note = "Page 91 gives 7.0 oz" }
+
+[airframe]
+note = "Main wing with its mount. The body includes the pushrods."
+wing = 0.4890
+tail = 0.1545
+body = 0.5386
+landing_gear = 0.2580

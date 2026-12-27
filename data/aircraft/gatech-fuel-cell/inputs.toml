@@ -1,0 +1,69 @@
+name = "Georgia Tech fuel cell demonstrator"
+
+[source]
+title = "T. H. Bradley, doctoral dissertation on fuel cell aircraft, Georgia Institute of Technology"
+url = "https://repository.gatech.edu/server/api/core/bitstreams/90d65784-ac48-4d58-bb4d-187cf190a7cf/content"
+
+[wing]
+layout = { value = "twin boom pusher, flat centre section, polyhedral and taper outboard, flaps", page = 172, note = "Drawing on page 171." }
+build_style = { value = "polystyrene foam with balsa sheeting and adhesive film, roll-wrapped carbon tube spar", page = 171 }
+airfoil = { value = "SD-7032", page = 170 }
+span = { value = 6.58, unit = "m", page = 170 }
+area = { value = "188 dm2", page = 170, note = "Printed in dm2, which is 1.88 m2." }
+aspect_ratio = { value = 23, unit = "1", page = 170 }
+centre_chord = { value = 0.385, unit = "m", page = 171, note = "Scaled from the drawing. The drawing gives about 2.4 m2, which disagrees with the table. The table fits the span and aspect ratio, so prefer the table." }
+tip_chord = { value = 0.27, unit = "m", page = 171, note = "Scaled from the drawing. See the note on the centre chord." }
+outer_panel_span = { value = 1.15, unit = "m", page = 171, note = "Each of two, tapered. Scaled from the drawing." }
+
+[wing.structure]
+spar = { value = "roll-wrapped carbon fibre tube", page = 171 }
+skin = { value = "balsa sheet over polystyrene foam, covered with Monokote", page = 171 }
+not_stated = ["spar diameter and wall", "balsa thickness", "foam density"]
+
+[tail]
+layout = { value = "inverted V between two booms", page = 172 }
+build_style = { value = "polystyrene foam with balsa sheeting and adhesive film", page = 171 }
+area = { value = "45.5 dm2", page = 170, note = "Printed in dm2, which is 0.455 m2. The source does not say if it is projected." }
+projected_span = { value = 1.24, unit = "m", page = 171, note = "Scaled from the drawing, between boom centres." }
+height = { value = 0.46, unit = "m", page = 171, note = "Scaled from the drawing." }
+chord = { value = 0.31, unit = "m", page = 171, note = "Scaled from the drawing, with the control surface." }
+
+[body]
+overall_length = { value = 2.38, unit = "m", page = 170, note = "The drawing scales to about 2.5 m." }
+pod_length = { value = 1.49, unit = "m", page = 171, note = "Scaled from the drawing, with the spinner." }
+pod_width = { value = 0.31, unit = "m", page = 171, note = "Scaled from the drawing." }
+pod_height = { value = 0.23, unit = "m", page = 171, note = "Scaled from the drawing." }
+tail_boom_count = { value = 2, unit = "1", page = 171 }
+tail_boom_length = { value = 0.98, unit = "m", page = 171, note = "Scaled from the drawing, wing trailing edge to tail leading edge." }
+not_stated = ["tail boom diameter"]
+
+[body.structure]
+build_style = { value = "tubular 6061-T6 aluminium space frame inside a non-structural fairing", page = 171 }
+fairing = { value = "fibreglass and Nomex honeycomb", page = 171 }
+tail_booms = { value = "roll-wrapped carbon tube, bonded to the spar with aluminium lugs", page = 171 }
+
+[landing_gear]
+layout = { value = "tricycle", page = 171, note = "Seen on the drawing." }
+main_gear = { value = "machined 6061-T4 aluminium", page = 171 }
+nose_gear = { value = "tubular fibreglass with a 6061-T6 fork", page = 171 }
+not_stated = ["wheel sizes"]
+
+[loads]
+cruise_speed = { value = 14.5, unit = "m/s", page = 170 }
+mission = { value = "proof of concept without a set payload or endurance, level flight with slow manoeuvres", page = 169, note = "Page 172 gives the slow manoeuvres. Bank angle, climb and stall limits were applied but not given as numbers." }
+not_stated = ["load factor", "bank angle"]
+
+[carried]
+fuel_cell = { value = 4957, unit = "g", page = 174 }
+radiator = { value = 578, unit = "g", page = 174 }
+compressors_and_filter = { value = 1144, unit = "g", page = 174 }
+coolant_pump = { value = 243, unit = "g", page = 174 }
+microcontroller = { value = 365, unit = "g", page = 174 }
+serial_cable = { value = 39, unit = "g", page = 174 }
+hydrogen_tank_and_regulators = { value = 1187, unit = "g", page = 174 }
+purge_valve = { value = 85, unit = "g", page = 174 }
+motor = { value = 560, unit = "g", page = 174 }
+speed_controller = { value = 70, unit = "g", page = 174 }
+propeller = { value = 194, unit = "g", page = 174 }
+miscellaneous = { value = 255, unit = "g", page = 174, note = "The source does not say what it holds." }
+not_stated = ["servos, which have no line of their own"]

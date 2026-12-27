@@ -1,0 +1,32 @@
+[empty]
+mass = { value = 3.92, unit = "lb", page = 27 }
+evidence = "The abstract of the finished aircraft (page 2) and the conclusion (page 125) give the unloaded weight. The word weighed is used only for the wing (page 68). The rest is implied as built."
+includes = ["battery", "motor", "ESC", "propeller", "servos", "flight controller", "payload release", "airframe"]
+includes_basis = "Stated by the table"
+sum_check = "The lines add to 3.92. It agrees when the servo and horizontal tail lines are read as line totals."
+conflict = "The drawing (page 26) prints 2.090 kg, which equals the 4.61 lb design specification on page 24, not the build."
+
+[parts]
+wing_carbon = { value = 0.79, unit = "lb", page = 27, note = "Split of the weighed wing. The team subtracted a calculated foam mass." }
+wing_foam = { value = 0.39, unit = "lb", page = 27, note = "Volume times vendor density." }
+wing_total = { value = 1.18, unit = "lb", page = 27, note = "Sum of the two lines. Page 68 says that this total was weighed. The aileron and flap servos are separate." }
+fuselage = { value = 0.70, unit = "lb", page = 27 }
+nose = { value = 0.12, unit = "lb", page = 27, note = "3D printed." }
+horizontal_tail = { value = 0.18, unit = "lb", page = 27, note = "Both halves." }
+horizontal_control_surface = { value = 0.08, unit = "lb", page = 27, note = "3D printed elevator." }
+vertical_tail = { value = 0.12, unit = "lb", page = 27 }
+tail_connector = { value = 0.12, unit = "lb", page = 27, note = "3D printed." }
+tail_rod = { value = 0.10, unit = "lb", page = 27 }
+
+[estimated]
+target_empty = { value = 4.61, unit = "lb", page = 24 }
+gross = { value = 6.61, unit = "lb", page = 24 }
+carbon_density = "31.04 lb/ft3, back-calculated from the weighed wing with an assumed 1 mm skin, page 68"
+wing_loading_cruise = "1.6680 lb/ft2, page 25"
+
+[airframe]
+note = "The body includes the nose. The tail includes its connector."
+wing = 0.5352
+tail = 0.2268
+body = 0.3719
+boom = 0.0454

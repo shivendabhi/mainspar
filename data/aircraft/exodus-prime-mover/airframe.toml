@@ -1,0 +1,31 @@
+note = "Equipment includes the cargo that was on the scale. The control rods are left with the body, as in the report, and the balance weight was not on the scale."
+
+[style]
+wing = "wood-ribs"
+tail = "film"
+body = "wood-frame"
+landing_gear = true
+
+[wing]
+span = 2.93218
+root_chord = 0.3048
+tip_chord = 0.3048
+thickness_ratio = 0.12
+
+[tail]
+arm = 0.8
+horizontal = { span = 0.6604, chord = 0.2032 }
+vertical = { span = 0.2794, chord = 0.1778 }
+
+[body]
+length = 1.524
+width = 0.117475
+height = 0.111125
+
+[loads]
+limit_factor = 2.5
+safety_factor = 1.5
+
+[mass]
+equipment = 1.895
+payload = 0

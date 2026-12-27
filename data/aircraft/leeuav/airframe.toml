@@ -1,0 +1,32 @@
+note = "All equipment is entered as payload. The tip chord is set so that a straight taper has the published area."
+
+[style]
+wing = "carbon-spar-ribs"
+tail = "film"
+body = "shell"
+landing_gear = false
+
+[wing]
+span = 4.525
+root_chord = 0.35
+tip_chord = 0.308564
+thickness_ratio = 0.12
+
+[tail]
+arm = 1.2
+horizontal = { span = 0.7, chord = 0.175 }
+vertical = { span = 0.28, chord = 0.215 }
+
+[body]
+length = 1.2
+width = 0.121
+height = 0.124
+boom = { count = 1, length = 1.005, diameter = 0.025 }
+
+[loads]
+limit_factor = 3
+safety_factor = 1.5
+
+[mass]
+equipment = 0
+payload = 2.895

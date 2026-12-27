@@ -1,0 +1,24 @@
+[package]
+name = "mainspar-python"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.93"
+description = "Python interface of mainspar"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+name = "_native"
+crate-type = ["cdylib"]
+test = false
+doctest = false
+
+[dependencies]
+mainspar = { path = ".." }
+pyo3 = { version = "0.30.1", features = ["abi3-py311"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+# `pyo3` writes unsafe code into the module, so this crate does not forbid it.
+[lints.clippy]
+all = "deny"

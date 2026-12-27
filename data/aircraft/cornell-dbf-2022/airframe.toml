@@ -1,0 +1,32 @@
+note = "The printed chords give 7% less wing area than the printed area. The chords are used, because the drawing agrees better with them."
+
+[style]
+wing = "carbon-spar-ribs"
+tail = "film"
+body = "wood-frame"
+landing_gear = true
+
+[wing]
+span = 2.438
+root_chord = 0.3722
+tip_chord = 0.2792
+thickness_ratio = 0.117
+
+[tail]
+arm = 1.2
+horizontal = { span = 0.716, chord = 0.236 }
+vertical = { span = 0.3192, chord = 0.1705 }
+
+[body]
+length = 0.979
+width = 0.153
+height = 0.186
+boom = { count = 1, length = 1.075, diameter = 0.0291 }
+
+[loads]
+limit_factor = 3
+safety_factor = 1.5
+
+[mass]
+equipment = 1.3217
+payload = 0.749

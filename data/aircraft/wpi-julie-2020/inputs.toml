@@ -1,0 +1,77 @@
+name = "Julie, WPI fixed wing team 2"
+notes = ["The drawing is dated just before the first flight. The report shows a photo of the aircraft as built.", "The report derives a carbon density from the weighed wing. That number is in `measured.toml`."]
+
+[source]
+title = "Fixed-Wing Micro Air Vehicle for the 2020 WPI UAV Competition, Worcester Polytechnic Institute, JJ-2001"
+url = "https://digital.wpi.edu/downloads/c247dv560?locale=en"
+
+[wing]
+layout = { value = "high wing, made in three sections and joined with wet layup into one piece", page = 99 }
+build_style = { value = "solid foam core with a vacuum-bagged carbon twill skin, no separate spar described", page = 95 }
+airfoil = { value = "NACA 8412", page = 25 }
+span = { value = 6.02, unit = "ft", page = 25, note = "The drawing gives 1.835 m." }
+area = { value = 4.14, unit = "ft2", page = 25 }
+root_chord = { value = 0.9487, unit = "ft", page = 25 }
+tip_chord = { value = 0.4269, unit = "ft", page = 25 }
+mean_aerodynamic_chord = { value = 0.72, unit = "ft", page = 25 }
+aspect_ratio = { value = 8.76, unit = "1", page = 25 }
+incidence = { value = 2.65, unit = "deg", page = 25 }
+
+[wing.structure]
+core = { value = "Owens Corning Foamular 250 foam, hot wire cut", page = 95 }
+skin = { value = "carbon twill in epoxy, vacuum bagged", page = 95, note = "One sheet is described. The team assumed a skin thickness of 1 mm (page 68)." }
+joints = { value = "several extra carbon layers where the three sections meet, near the flaps", page = 101 }
+controls = { value = "ailerons and flaps cut from the wing, on plastic hinges glued in slots", page = 103 }
+not_stated = ["fabric weight", "exact ply count", "foam density"]
+
+[tail]
+layout = { value = "conventional", page = 25 }
+build_style = { value = "flat plates of polystyrene foam between two layers of carbon, 3D printed elevator", page = 100, note = "The elevator is on page 101." }
+horizontal_area = { value = 0.4978, unit = "ft2", page = 25 }
+horizontal_span = { value = 1.41, unit = "ft", page = 25, note = "The drawing on page 26 gives 0.48 m, which is longer." }
+horizontal_root_chord = { value = 0.4704, unit = "ft", page = 25 }
+horizontal_tip_chord = { value = 0.2352, unit = "ft", page = 25 }
+elevator_span = { value = 0.49, unit = "m", page = 26 }
+vertical_area = { value = 0.3329, unit = "ft2", page = 25 }
+vertical_height = { value = 0.7066, unit = "ft", page = 25, note = "The drawing gives 0.23 m." }
+vertical_root_chord = { value = 0.6281, unit = "ft", page = 25 }
+vertical_tip_chord = { value = 0.3140, unit = "ft", page = 25 }
+tail_connector = { value = "3D printed, with slots for the three surfaces", page = 101 }
+
+[body]
+build_style = { value = "box of glued carbon and foam sandwich plates with plate bulkheads, 3D printed nose", page = 103, note = "The printed motor mount is on page 94." }
+overall_length = { value = 1.20, unit = "m", page = 26, note = "Page 24 gives 3.8 ft, which is 1.16 m." }
+pod_length = { value = 0.59, unit = "m", page = 26, note = "From the propeller hub to the end of the pod." }
+max_height = { value = 0.08, unit = "m", page = 26 }
+max_width = { value = 0.08, unit = "m", page = 141, note = "Not printed. Scaled from the top view against the span." }
+tail_boom_exposed_length = { value = "0.34 m, from 0.59 m to 0.93 m", page = 26, note = "A difference between two printed dimensions. The rod also runs into the pod." }
+not_stated = ["tail boom diameter", "tail boom total length"]
+
+[body.structure]
+plates = { value = "polystyrene foam between two layers of carbon", page = 100, note = "Page 103 says the body uses the same plates as the tail." }
+tail_boom = { value = "carbon rod", page = 125 }
+glue = { value = "polyurethane glue and a silicone based glue", page = 104 }
+not_stated = ["plate thickness"]
+
+[landing_gear]
+layout = { value = "none on the weighed build", page = 125, note = "A landing ski was added to the design after the flight test." }
+
+[materials]
+not_stated = ["foam and fabric weights"]
+
+[loads]
+turn_load_factor = { value = 3.265, unit = "1", page = 63, note = "Limited by thrust." }
+assumed_wing_load_factor = { value = 4.58, unit = "1", page = 69, note = "The turn value times a safety factor of 1.4." }
+cruise_speed = { value = 42, unit = "ft/s", page = 24 }
+minimum_turn_radius = { value = 17.62, unit = "ft", page = 64 }
+
+[carried]
+battery = { value = 0.38, unit = "lb", page = 27, note = "2200 mAh, 3S." }
+speed_controller = { value = 0.18, unit = "lb", page = 27 }
+motor = { value = 0.44, unit = "lb", page = 27 }
+propeller = { value = 0.01, unit = "lb", page = 27 }
+servos = { value = 0.11, unit = "lb", page = 27, note = "Two HS-40 at 0.02 lb, three HS-45HB at 0.05 lb and two HS-53 at 0.04 lb, each a line total." }
+flight_controller = { value = 0.08, unit = "lb", page = 27 }
+power_board = { value = 0.02, unit = "lb", page = 27 }
+payload_release = { value = 0.1, unit = "lb", page = 27 }
+payload = { value = 2, unit = "lb", page = 24 }

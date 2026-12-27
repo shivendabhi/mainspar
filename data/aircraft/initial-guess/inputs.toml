@@ -1,0 +1,71 @@
+name = "The Initial Guess"
+
+[source]
+title = "Kappa Group: The Initial Guess, commercial air transportation study, University of Notre Dame, 1991"
+url = "https://ntrs.nasa.gov/api/citations/19920010132/downloads/19920010132.pdf"
+
+[wing]
+layout = { value = "high wing, removable, no ailerons, dihedral", page = 13 }
+build_style = { value = "one main spar with spruce caps, balsa ribs, film covering", page = 54, note = "Page 5 states spruce for stressed parts and balsa for the rest. Page 52 states the film." }
+airfoil = { value = "NACA 4415", page = 10 }
+span = { value = 84, unit = "in", page = 10 }
+chord = { value = 12, unit = "in", page = 10 }
+area = { value = 1008, unit = "in2", page = 10 }
+taper_ratio = { value = 1, unit = "1", page = 10 }
+dihedral = { value = 9, unit = "deg", page = 10 }
+sweep = { value = 0, unit = "deg", page = 10 }
+thickness = { value = 1.8, unit = "in", page = 58 }
+
+[wing.structure]
+spar_caps = { value = "spruce, 0.125 in high x 0.25 in wide", page = 58, note = "Page 54 states spruce." }
+spar_position = { value = "one main spar at the maximum thickness", page = 54 }
+covering = { value = "Monokote film", page = 52 }
+as_built_note = { value = "the builders found the frame wood larger than needed, but followed the design sizes", page = 70 }
+not_stated = ["spar web", "rib count", "rib spacing", "rib thickness", "leading and trailing edge sizes"]
+
+[tail]
+layout = { value = "conventional, flat plates", page = 10 }
+build_style = { value = "balsa truss with film covering", page = 59 }
+horizontal_area = { value = 187, unit = "in2", page = 10 }
+horizontal_span = { value = 25, unit = "in", page = 10 }
+horizontal_chord = { value = 7.5, unit = "in", page = 10 }
+vertical_area = { value = 86.25, unit = "in2", page = 10 }
+vertical_chord = { value = 7.5, unit = "in", page = 10 }
+not_stated = ["vertical tail height", "member sizes"]
+
+[body]
+length = { value = 51, unit = "in", page = 10, note = "Whole fuselage. There is no separate tail boom." }
+height = { value = 5, unit = "in", page = 10 }
+width = { value = 5, unit = "in", page = 10 }
+build_style = { value = "wood truss, mostly balsa, with birch plywood planking and film covering", page = 59 }
+
+[body.structure]
+not_stated = ["truss member sizes", "plywood thickness", "bay length"]
+
+[landing_gear]
+layout = { value = "tail dragger, tail wheel on the rudder", page = 59 }
+wheel_diameter = { value = 2, unit = "in", page = 60 }
+not_stated = ["strut material", "strut diameter", "strut length"]
+
+[materials]
+balsa_density = { value = 0.0058, unit = "lb/in3", page = 52 }
+spruce_density = { value = 0.0160, unit = "lb/in3", page = 52 }
+birch_plywood_density = { value = 0.0230, unit = "lb/in3", page = 52 }
+
+[loads]
+limit_load_factor = { value = 1.5, unit = "1", page = 51, note = "Set by a banked turn of 60 ft radius." }
+ultimate_load_factor = { value = 2.25, unit = "1", page = 51 }
+cruise_speed = { value = 28, unit = "ft/s", page = 51 }
+max_speed = { value = 35, unit = "ft/s", page = 51 }
+
+# As-built column of the table on page 71.
+[carried]
+propeller = { value = 1.00, unit = "oz", page = 71 }
+engine = { value = 6.50, unit = "oz", page = 71 }
+engine_mount = { value = 1.14, unit = "oz", page = 71 }
+engine_batteries = { value = 14.00, unit = "oz", page = 71, note = "The design value is 6.24 oz." }
+system_batteries = { value = 2.00, unit = "oz", page = 71 }
+receiver = { value = 0.95, unit = "oz", page = 71 }
+servos = { value = 1.20, unit = "oz", page = 71 }
+speed_controller = { value = 3.23, unit = "oz", page = 71 }
+payload = { value = 4.94, unit = "oz", page = 71 }

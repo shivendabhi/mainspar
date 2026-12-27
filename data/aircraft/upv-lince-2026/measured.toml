@@ -1,0 +1,13 @@
+[empty]
+mass = { value = 3.2, unit = "kg", page = 30, note = "Given to two figures only." }
+evidence = { value = "Given as the operational empty mass of the first unit built. The report does not say that it was weighed.", page = 30 }
+includes = "Airframe, landing gear, motors, batteries, electronics, and telemetry box. No payload."
+includes_basis = { value = "Inferred from the empty-weight items in Table 6.1.", page = 19 }
+
+[estimated]
+total = { value = 2.917, unit = "kg", page = 19 }
+wing = { value = 1.024, unit = "kg", page = 19 }
+tail = { value = 0.090, unit = "kg", page = 19 }
+fuselage = { value = 0.700, unit = "kg", page = 19 }
+landing_gear = { value = 0.160, unit = "kg", page = 19, note = "Sum of 0.070 and 0.090." }
+cargo_bay = { value = 0.113, unit = "kg", page = 19 }

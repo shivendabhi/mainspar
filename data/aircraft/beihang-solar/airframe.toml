@@ -1,0 +1,33 @@
+note = "No load factor is stated, so 3 is assumed."
+
+[style]
+wing = "carbon-spar-ribs"
+tail = "film"
+body = "shell"
+landing_gear = false
+
+[wing]
+span = 5.7
+root_chord = 0.3
+tip_chord = 0.3
+thickness_ratio = 0.09
+
+[tail]
+arm = 1.2
+horizontal = { span = 1, chord = 0.22 }
+vertical = { span = 0.4, chord = 0.25 }
+
+[body]
+length = 1.2
+width = 0.065
+height = 0.065
+boom = { count = 1, length = 0.73, diameter = 0.02 }
+
+[loads]
+limit_factor = 3
+safety_factor = 1.5
+
+[mass]
+equipment = 0
+payload = 0
+takeoff = 7.5

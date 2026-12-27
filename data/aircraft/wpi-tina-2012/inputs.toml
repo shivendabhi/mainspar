@@ -1,0 +1,71 @@
+name = "Tina, WPI Goat Works"
+notes = ["The load case is a factor of 2 on level flight at an assumed design takeoff weight. The report states the case in terms of that weight, so the weight is in `measured.toml`.", "The final competition build has thicker joint ribs, a second spar and shear webs, added after a wing failure (page 21)."]
+
+[source]
+title = "Design of a Micro Class Aircraft for the 2012 SAE Aero Design East Competition, Worcester Polytechnic Institute, DJO 1201"
+url = "https://digital.wpi.edu/downloads/h415pc14n?locale=en"
+
+[wing]
+layout = { value = "two removable panels with polyhedral, hand launched, no ailerons", page = 27 }
+build_style = { value = "laser cut balsa ribs and spars with shear webs, carbon tubes at the root, heat-shrink film", page = 29 }
+span = { value = 50.20, unit = "in", page = 28 }
+area = { value = 292.38, unit = "in2", page = 28 }
+aspect_ratio = { value = 8.98, unit = "1", page = 28 }
+root_chord = { value = 8, unit = "in", page = 29 }
+tip_chord = { value = 4, unit = "in", page = 29 }
+panel_span = { value = 23.6, unit = "in", page = 29, note = "Each of two." }
+dihedral = { value = 10, unit = "deg", page = 29, note = "Starts 8.5 in from the root of each panel. The drawing puts the breaks 20.00 in apart." }
+
+[wing.structure]
+ribs = { value = "18 balsa ribs in each panel, full and half ribs of different thickness, with lightening holes", page = 29 }
+spar = { value = "balsa top and bottom spars from the root to the dihedral break", page = 21 }
+shear_web = { value = "balsa, 1/16 in thick, between the ribs", page = 21 }
+joiners = { value = "two carbon spars through the body into both panels", page = 37 }
+joint_rib = { value = "1/2 in rib sanded to the dihedral angle", page = 40 }
+covering = { value = "UltraCote Lite film", page = 39 }
+glue = { value = "cyanoacrylate and super glue", page = 39 }
+not_stated = ["spar section", "rib thickness", "carbon tube size"]
+
+[tail]
+layout = { value = "conventional, flat plates on a carbon boom that slides into the body", page = 32 }
+build_style = { value = "flat balsa plates with cut-outs, covered with film", page = 32 }
+horizontal_span = { value = 11.00, unit = "in", page = 51 }
+horizontal_chord = { value = 5.00, unit = "in", page = 51, note = "Largest chord. The front corners are cut." }
+vertical_height = { value = 5.25, unit = "in", page = 51 }
+vertical_chord = { value = 5.75, unit = "in", page = 51, note = "Largest chord." }
+not_stated = ["plate thickness", "tail areas"]
+
+[body]
+build_style = { value = "open frame of balsa formers and longerons with film, and a removable balsa payload bay", page = 31 }
+overall_length = { value = 29.74, unit = "in", page = 51 }
+pod_length = { value = 15.544, unit = "in", page = 51, note = "Includes the motor." }
+max_width = { value = 3.0, unit = "in", page = 51, note = "Not printed. Scaled from the front view, about 10 % uncertain." }
+max_height = { value = 3.5, unit = "in", page = 51, note = "Not printed. Scaled from the side view with the payload bay, about 10 % uncertain." }
+tail_boom_exposed_length = { value = "14.2 in, from the end of the pod to the end of the tail", page = 51, note = "A difference between two printed lengths. The boom ends under the tail." }
+not_stated = ["tail boom diameter"]
+
+[body.structure]
+formers_and_longerons = { value = "balsa", page = 31 }
+payload_bay = { value = "balsa basket held by the wing spars. It is also the landing skid", page = 34 }
+tail_boom = { value = "carbon tube", page = 39 }
+
+[landing_gear]
+layout = { value = "none, belly landing", page = 27 }
+
+[materials]
+balsa_density = { value = "contest grade, 4 to 7 lb/ft3", page = 17 }
+carbon_density = { value = "93.6 lb/ft3", page = 39 }
+
+[loads]
+safety_factor_on_level_flight = { value = 2, unit = "1", page = 20, note = "Covers manoeuvres and gusts." }
+static_wing_strength = { value = 14.8, unit = "lb", page = 21, note = "Load carried by the final wing in a static test. This is a strength and not a weight." }
+cruise_speed = { value = "28 miles per hour", page = 28 }
+
+[carried]
+servos = { value = 0.050, unit = "lb", page = 17, note = "Two." }
+battery = { value = 0.141, unit = "lb", page = 17, note = "900 mAh, 11.1 V." }
+receiver = { value = 0.012, unit = "lb", page = 17 }
+speed_controller = { value = 0.049, unit = "lb", page = 17 }
+motor = { value = 0.109, unit = "lb", page = 17, note = "Includes the shunt plug." }
+propeller = { value = 0.012, unit = "lb", page = 17 }
+payload = { value = 2.17, unit = "lb", page = 45 }

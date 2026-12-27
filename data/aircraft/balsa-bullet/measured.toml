@@ -1,0 +1,33 @@
+name = "The Balsa Bullet"
+[empty]
+mass = { value = 2208.5, unit = "g", page = 163, note = "Printed also as 4.87 lb. 'Total Aircraft Weight (post-construction)', Actual Value column. The payload is not listed." }
+evidence = "Handwritten form 'Comparison Between Design and Actual Aircraft Data'. Entries that were not measured are marked (est); the total is not."
+includes = ["complete aircraft with batteries"]
+includes_basis = "Inferred. Listed parts, batteries and propeller add to 1711.5 g. Engine, gearbox, mount and avionics from page 61 add 473.5 g (1.044 lb), so 2185 g of 2208.5 g is explained."
+[parts]
+wing = { value = 370, unit = "g", page = 163, note = "With film. Page 161 gives 0.81 lb for the separate test wing with flaps and fuselage centre body." }
+vertical_tail = { value = 38, unit = "g", page = 163, note = "With film" }
+horizontal_tail = { value = 77.5, unit = "g", page = 163, note = "With film" }
+main_landing_gear = { value = 160, unit = "g", page = 163 }
+nose_landing_gear = { value = 65, unit = "g", page = 163 }
+[parts_without_film]
+vertical_tail = { value = 24, unit = "g", page = 163 }
+horizontal_tail = { value = 48.5, unit = "g", page = 163 }
+[estimated_as_built]
+fuselage = { value = 400, unit = "g", page = 163, note = "Marked (est). With film. The pound value reads 0.83 or 0.88." }
+fuselage_without_film = { value = 310, unit = "g", page = 163, note = "Marked (est)" }
+wing_without_film = { value = 250, unit = "g", page = 163, note = "Marked (est)" }
+[estimated]
+wing = { value = 352, unit = "g", page = 163 }
+fuselage = { value = 222, unit = "g", page = 163 }
+vertical_tail = { value = 21, unit = "g", page = 163 }
+horizontal_tail = { value = 80.5, unit = "g", page = 163 }
+main_landing_gear = { value = 151, unit = "g", page = 163 }
+nose_landing_gear = { value = 32, unit = "g", page = 163 }
+total = { value = 2087, unit = "g", page = 163 }
+
+[airframe]
+note = "The body is left out, because its weight is marked as an estimate."
+wing = 0.3700
+tail = 0.1155
+landing_gear = 0.2250

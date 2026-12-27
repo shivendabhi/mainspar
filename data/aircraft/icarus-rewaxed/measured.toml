@@ -1,0 +1,27 @@
+name = "Icarus Rewaxed"
+[empty]
+mass = { value = 5.59, unit = "lb", page = 166, note = "'Total Aircraft Weight (post-construction)', Actual Value column" }
+evidence = "Handwritten form 'Comparison Between Design and Actual Aircraft Data'. Cells that were not measured have a question mark or a dash."
+includes = ["complete aircraft with batteries"]
+includes_basis = "Inferred. 5.59 lb is 89.44 oz. Wing with gear, tails, batteries and propeller add to 55.51 oz, and the page 57 engine and avionics to 17.27 oz. This leaves 16.66 oz for the fuselage and glue, near the design 14.9 to 16.7 oz."
+[parts]
+wing_with_main_landing_gear = { value = 26.45, unit = "oz", page = 166, note = "With film" }
+wing_without_film = { value = 14.3, unit = "oz", page = 166, note = "Page 165 gives 17.5 oz for the separate test wing, which has no ailerons or gear" }
+vertical_tail = { value = 1.41, unit = "oz", page = 166, note = "With film" }
+horizontal_tail = { value = 2.43, unit = "oz", page = 166, note = "With film" }
+[test_wing]
+mass = { value = 17.5, unit = "oz", page = 165, note = "Complete, without ailerons. Page 164 says the weight as tested was not provided, then page 165 gives this value." }
+[estimated]
+wing = { value = 17.1, unit = "oz", page = 166 }
+wing_without_film = { value = 13.0, unit = "oz", page = 166 }
+fuselage = { value = 14.90, unit = "oz", page = 166, note = "Page 101 gives 16.7 oz" }
+vertical_tail = { value = 1.31, unit = "oz", page = 166 }
+horizontal_tail = { value = 2.76, unit = "oz", page = 166 }
+landing_gear = { value = 4.93, unit = "oz", page = 166 }
+total = { value = 5.26, unit = "lb", page = 166 }
+[test_items]
+steel_spar_shaft = { value = 4.27, unit = "oz", page = 93, note = "Bought part, 47 in long. Page 93 says its properties came from testing." }
+
+[airframe]
+note = "The wing was weighed with the main landing gear, so both are left out."
+tail = 0.1089

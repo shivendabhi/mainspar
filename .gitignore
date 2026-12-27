@@ -1,0 +1,10 @@
+/target/
+
+# Source reports belong to their authors. Commit numbers from them, never the files.
+*.pdf
+*.doc
+*.docx
+*.ppt
+*.pptx
+
+__pycache__/

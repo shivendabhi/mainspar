@@ -1,0 +1,31 @@
+note = "Weighed without its batteries, which are the payload here. The tail arm is a guess, and it does not change the mass. The body is round, but it is entered as a box."
+
+[style]
+wing = "wood-ribs"
+tail = "film"
+body = "wood-frame"
+landing_gear = true
+
+[wing]
+span = 2.33477
+root_chord = 0.258763
+tip_chord = 0.258763
+thickness_ratio = 0.11
+
+[tail]
+arm = 0.6096
+horizontal = { span = 0.54864, chord = 0.1524 }
+vertical = { span = 0.18288, chord = 0.1524 }
+
+[body]
+length = 0.9652
+width = 0.127
+height = 0.127
+
+[loads]
+limit_factor = 3
+safety_factor = 1.5
+
+[mass]
+equipment = 0.551568
+payload = 0.6735

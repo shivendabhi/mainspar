@@ -1,0 +1,30 @@
+note = "The metal space frame body has no matching style, so only the wing and tail are compared. The load factor is assumed. The tip chord is set so that a straight taper has the published area."
+
+[style]
+wing = "shell"
+tail = "shell"
+landing_gear = false
+
+[wing]
+span = 6.58
+root_chord = 0.385
+tip_chord = 0.186429
+thickness_ratio = 0.1
+
+[tail]
+arm = 1.5
+vee = { span = 1.468, chord = 0.31 }
+
+[body]
+length = 1.49
+width = 0.31
+height = 0.23
+boom = { count = 2, length = 0.98, diameter = 0.04 }
+
+[loads]
+limit_factor = 3
+safety_factor = 1.5
+
+[mass]
+equipment = 9.677
+payload = 0

@@ -1,0 +1,30 @@
+note = "Lifting the loaded aircraft by its wingtips bends the root as a load factor of 2.3 does. Servos and propellers are not listed, so 0.10 kg is added for them. The tapered boom counts as body at half its length. The body width is scaled from a drawing. The safety factor of 1.5 is assumed."
+
+[style]
+wing = "shell"
+tail = "shell"
+body = "shell"
+landing_gear = true
+
+[wing]
+span = 2.6
+root_chord = 0.345
+tip_chord = 0.1788
+thickness_ratio = 0.1
+
+[tail]
+arm = 1.19
+vee = { span = 0.942, chord = 0.1486 }
+
+[body]
+length = 1.524
+width = 0.121
+height = 0.098
+
+[loads]
+limit_factor = 2.3
+safety_factor = 1.5
+
+[mass]
+equipment = 1.07
+payload = 2.45

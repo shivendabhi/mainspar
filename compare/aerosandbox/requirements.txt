@@ -1,0 +1,7 @@
+# The newest version that works with the airfoil network below.
+aerosandbox==4.2.12
+casadi==3.8.2
+# The version that Bora, the airfoil model of mainspar, reproduces.
+neuralfoil==0.3.3
+numpy==2.5.5
+scipy==1.18.1

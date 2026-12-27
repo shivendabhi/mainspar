@@ -1,0 +1,129 @@
+# Three theses describe this one airframe.
+# Each note names its thesis: W = wing thesis, S = structure thesis, A = assembly thesis.
+name = "LEEUAV"
+
+[source]
+title = "Three MSc theses on the LEEUAV long endurance solar aircraft, Universidade da Beira Interior: W (wing design and build), S (fuselage and tail structure), A (assembly and flight tests)"
+url = "https://ubibliorum.ubi.pt/entities/publication/e3c78972-13a3-4e45-8f9b-188449c82c32"
+url_w = "https://ubibliorum.ubi.pt/entities/publication/2370fb7b-72ef-4ff9-89d5-73dd69df6c43"
+url_s = "https://ubibliorum.ubi.pt/server/api/core/bitstreams/2aa9857e-58d5-4569-9806-219377ca0622/content"
+related = "The wing uses the same C spar and foam torsion box family as the Ramos 2015 wing section that the project already uses as a part check. The aircraft is not independent of that check."
+
+[wing]
+layout = { value = "high wing, three panels, no sweep, no dihedral", page = 59, note = "Thesis A. The centre panel has constant chord. The outer panels are tapered over their outer part." }
+build_style = { value = "C spar with carbon caps, leading edge torsion box of extruded polystyrene foam with a thin carbon skin, balsa ribs and balsa trailing edge behind it, heat shrink film cover", page = 60, note = "Thesis A. Thesis W page 35 describes the same structure." }
+airfoil = { value = "custom UBI section, 12 percent thick", page = 45, note = "Thesis W. A 10 percent version was designed first." }
+span = { value = 4.525, unit = "m", page = 132, note = "Thesis A, final geometry with endplates. The design value is 4.500 m (thesis S page 35, thesis A page 59)." }
+area = { value = 1.490, unit = "m2", page = 132, note = "Thesis A, final geometry. Other values are 1.485 m2 (thesis S page 35) and 1.518 m2 (thesis A page 59)." }
+mean_chord = { value = 0.330, unit = "m", page = 132, note = "Thesis A." }
+root_chord = { value = 0.350, unit = "m", page = 35, note = "Thesis S." }
+tip_chord = { value = 0.250, unit = "m", page = 35, note = "Thesis S." }
+aspect_ratio = { value = 13.71, unit = "1", page = 132, note = "Thesis A. The design value is 13.63." }
+centre_panel_span = { value = 1.6, unit = "m", page = 39, note = "Thesis S, figure 2.8." }
+outer_panel_span = { value = 1.45, unit = "m", page = 39, note = "Thesis S, figure 2.8. Each of two." }
+tip_twist = { value = -4.5, unit = "deg", page = 132, note = "Thesis A. Added when the outer boxes were rebuilt." }
+incidence = { value = 3, unit = "deg", page = 132, note = "Thesis A." }
+tip_device = { value = "endplates", page = 132, note = "Thesis A." }
+solar_panel_area = { value = 0.792, unit = "m2", page = 132, note = "Thesis A. The cells lie on the wing." }
+
+[wing.structure]
+spar_cap_width = { value = 6, unit = "mm", page = 70, note = "Thesis W. Carbon strips on the top and bottom surface." }
+spar_cap_thickness = { value = 0.6, unit = "mm", page = 70, note = "Thesis W, one strip. Page 71 finds that one strip on each surface is enough." }
+spar_height = { value = 37.44, unit = "mm", page = 70, note = "Thesis W." }
+box_section_area = { value = 3670, unit = "1", page = 70, note = "Thesis W. The printed unit is mm2." }
+box_perimeter = { value = 266.385, unit = "mm", page = 70, note = "Thesis W." }
+skin_layer_thickness = { value = 0.1, unit = "mm", page = 71, note = "Thesis W. Approximate thickness of one carbon layer." }
+outer_box_skin = { value = 0.3, unit = "mm", page = 69, note = "Thesis A. Carbon fabric on the rebuilt twisted outer boxes." }
+balsa_rib_count = { value = 36, unit = "1", page = 60, note = "Thesis A. The whole wing." }
+plywood_rib_count = { value = 10, unit = "1", page = 60, note = "Thesis A. Reinforcement ribs." }
+trailing_edge = { value = "balsa section, machined on a CNC mill", page = 75, note = "Thesis W." }
+centre_reinforcement = { value = "two plywood ribs with pine between them, and a pine block in the leading edge for two pins", page = 75, note = "Thesis W." }
+panel_joint = { value = "inner carbon tube for bending and a pin for torsion, plywood end rib with two carbon strips", page = 76, note = "Thesis W." }
+wing_mount = { value = "two carbon rods at the leading edge and two screws at the trailing edge", page = 39, note = "Thesis S." }
+covering = { value = "Solarfilm heat shrink film", page = 79, note = "Thesis W." }
+not_stated = ["rib thickness on the built wing. Test ribs were 1.6 to 4 mm balsa (thesis W page 60)", "joint tube size", "glue"]
+
+[tail]
+layout = { value = "conventional, horizontal tail ahead of the vertical tail on a carbon support", page = 59, note = "Thesis A." }
+build_style = { value = "balsa ribs and balsa spar with carbon strips, balsa skin on the fixed surfaces, heat shrink film", page = 42, note = "Thesis S." }
+airfoil = { value = "NACA 0010", page = 42, note = "Thesis S. Both surfaces." }
+horizontal_span = { value = 0.700, unit = "m", page = 132, note = "Thesis A." }
+horizontal_chord = { value = 0.175, unit = "m", page = 132, note = "Thesis A. Thesis S page 42 also prints 180 for the fixed part, which cannot be the fixed part alone." }
+horizontal_area = { value = 0.123, unit = "m2", page = 35, note = "Thesis S." }
+horizontal_incidence = { value = -3, unit = "deg", page = 38, note = "Thesis S." }
+horizontal_rib_count = { value = 16, unit = "1", page = 42, note = "Thesis S. Fixed part, 1.6 mm balsa. Each elevator half has 8 more." }
+horizontal_spar = { value = "6 mm balsa sheet with 0.6 mm carbon strips on each edge", page = 42, note = "Thesis S." }
+horizontal_skin = { value = 1.6, unit = "mm", page = 42, note = "Thesis S. Balsa, on the fixed part." }
+elevator_half_span = { value = 335, unit = "mm", page = 43, note = "Thesis S. Each of two." }
+vertical_span = { value = 0.280, unit = "m", page = 132, note = "Thesis A. The drawing on thesis S page 40 gives 321 mm overall height. The rudder is 320 mm (thesis S page 44)." }
+vertical_mean_chord = { value = 0.215, unit = "m", page = 132, note = "Thesis A." }
+vertical_fixed_root_chord = { value = 140, unit = "mm", page = 44, note = "Thesis S. The rudder root chord is also 140 mm." }
+vertical_fixed_tip_chord = { value = 85, unit = "mm", page = 44, note = "Thesis S. The rudder tip chord is also 85 mm." }
+vertical_design_values = { value = "root chord 0.574 m, tip chord 0.345 m, area 0.129 m2", page = 35, note = "Thesis S, table from the earlier parametric study. These do not match the built fin on pages 40 and 44. Use the built values." }
+vertical_structure = { value = "1.6 mm balsa ribs and skin, 6 mm balsa spar with carbon strips", page = 44, note = "Thesis S." }
+
+[body]
+layout = { value = "moulded pod with a removable tube tail boom", page = 37, note = "Thesis S." }
+build_style = { value = "moulded carbon and epoxy shell with one glass layer, birch plywood frames and stringers inside", page = 45, note = "Thesis S. The lay-up is on page 77." }
+overall_length = { value = 2.557, unit = "m", page = 132, note = "Thesis A, final geometry. The drawing gives 2499 mm (thesis S page 40) and the design table 2.370 m (thesis S page 35)." }
+pod_length = { value = 1.20, unit = "m", page = 45, note = "Thesis S." }
+max_width = { value = 0.121, unit = "m", page = 45, note = "Thesis S." }
+max_height = { value = 0.124, unit = "m", page = 45, note = "Thesis S." }
+tail_boom_length = { value = 1005, unit = "mm", page = 47, note = "Thesis S. Tube length. The drawing on page 40 shows 915.85 mm exposed." }
+tail_boom_outer_diameter = { value = 25, unit = "mm", page = 47, note = "Thesis S." }
+tail_boom_inner_diameter = { value = 23, unit = "mm", page = 47, note = "Thesis S." }
+tail_support_length = { value = 246, unit = "mm", page = 47, note = "Thesis S. Carbon part that joins the tail to the boom." }
+
+[body.structure]
+layup = { value = "one glass layer, one 90 and one 190 carbon fabric layer, three carbon layers on the last 10 cm", page = 77, note = "Thesis S. Fabric weights are printed in g/cm2. The values fit g/m2." }
+shell_thickness = { value = 0.4, unit = "mm", page = 95, note = "Thesis S." }
+aft_shell_thickness = { value = 0.94, unit = "mm", page = 95, note = "Thesis S. At the boom joint, last 10 cm (page 60)." }
+tail_support_layup = { value = "two layers of 90 carbon fabric", page = 77, note = "Thesis S." }
+frames = { value = "six birch plywood frames, two stringers and one screw reinforcement. Motor frame 4 mm, two cover frames 2 mm, tube frame 4 mm, leading edge frame 4 mm", page = 45, note = "Thesis S pages 45 and 46." }
+boom_socket = { value = "carbon tube, 27 mm outside and 25 mm inside diameter", page = 46, note = "Thesis S." }
+belly_layer = { value = "extra glass layer under the fuselage against wear", page = 60, note = "Thesis A." }
+hatches = { value = "two, front and between the wing mounts", page = 45, note = "Thesis S." }
+
+[landing_gear]
+type = { value = "none. A separate trolley stays on the ground at take-off", page = 38, note = "Thesis S." }
+
+[materials]
+carbon_laminate_density = { value = 1600, unit = "kg/m3", page = 41, note = "Thesis S." }
+carbon_laminate_modulus = { value = 35.0, unit = "GPa", page = 41, note = "Thesis S. Printed as 3.50 x 10^10." }
+balsa_density = { value = 130, unit = "kg/m3", page = 42, note = "Thesis S." }
+birch_plywood_density = { value = 700, unit = "kg/m3", page = 42, note = "Thesis S." }
+not_stated = ["foam density", "film areal density"]
+
+[loads]
+limit_load_factor = { value = 3, unit = "1", page = 35, note = "Thesis S. Thesis W page 57 gives the same value." }
+safety_factor = { value = 1.5, unit = "1", page = 70, note = "Thesis W, wing spar." }
+dive_speed = { value = 21.1, unit = "m/s", page = 35, note = "Thesis S. Also the maximum speed." }
+cruise_speed = { value = 7.5, unit = "m/s", page = 35, note = "Thesis S." }
+gust_speed_cruise = { value = 15.24, unit = "m/s", page = 55, note = "Thesis S, CS-VLA method." }
+gust_speed_dive = { value = 7.62, unit = "m/s", page = 55, note = "Thesis S, CS-VLA method." }
+mass_dependent_loads = "The load cases and the wing proof test cannot be stated here without a take-off mass."
+
+[carried]
+# Thesis A page 131 prints weights in newtons. The strings keep the printed unit.
+motor = { value = "1.825 N", page = 131, note = "Thesis A. Hyperion ZS 3025-10. Thesis S page 36 gives 0.1976 kg." }
+esc = { value = "1.112 N", page = 131, note = "Thesis A." }
+propeller_and_spinner = { value = "0.373 N", page = 131, note = "Thesis A." }
+battery = { value = "7.980 N", page = 131, note = "Thesis A. Thesis S page 36 plans a different battery of 0.750 kg." }
+power_module = { value = "0.196 N", page = 131, note = "Thesis A." }
+receiver = { value = "0.196 N", page = 131, note = "Thesis A." }
+receiver_antennas = { value = "0.137 N each, two", page = 131, note = "Thesis A." }
+telemetry = { value = "0.098 N, antenna 0.049 N", page = 131, note = "Thesis A." }
+flight_controller = { value = "0.372 N", page = 131, note = "Thesis A." }
+on_screen_display = { value = "0.118 N", page = 131, note = "Thesis A." }
+camera = { value = "0.116 N", page = 131, note = "Thesis A." }
+video_transmitter = { value = "0.569 N, antenna 0.118 N", page = 131, note = "Thesis A." }
+wing_and_elevator_servos = { value = "0.123 N each, five", page = 131, note = "Thesis A." }
+rudder_servo = { value = "0.235 N", page = 131, note = "Thesis A." }
+ubec = { value = "0.334 N", page = 131, note = "Thesis A." }
+gps = { value = "0.269 N", page = 131, note = "Thesis A." }
+airspeed_sensor = { value = "0.147 N", page = 131, note = "Thesis A. Page 70 gives 12.7 g." }
+wiring = { value = "0.980 N", page = 131, note = "Thesis A." }
+solar_charger = { value = "1.814 N", page = 131, note = "Thesis A. Solar version only." }
+solar_panels = { value = "5.883 N", page = 131, note = "Thesis A. Solar version only." }
+amperage_sensor = { value = "0.158 N", page = 131, note = "Thesis A. Solar version only." }
+nose_ballast = { value = 465, unit = "g", page = 105, note = "Thesis A. Added for balance before the first flight." }

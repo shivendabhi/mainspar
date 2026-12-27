@@ -1,0 +1,28 @@
+name = "drag-n-fly"
+[empty]
+mass = { value = 48.8, unit = "oz", page = 85, note = "Printed also as 3.05 lb." }
+evidence = { value = "Table 4.1-1 Measured Demonstrator weights. Weights of components were taken as fabrication progressed", page = 85 }
+includes = "Fuselage with avionics and motor, wing, tails, landing gear, Monokote, 4.0 oz of lead, brass spinner. The report does not say whether the batteries and the 2 oz payload are in this figure."
+
+# Weighed before the Monokote was applied.
+[parts]
+fuselage_with_avionics_and_motor = { value = 800.0, unit = "g", page = 85 }
+wing = { value = 210.0, unit = "g", page = 85 }
+horizontal_tail = { value = 49.5, unit = "g", page = 85 }
+vertical_tail = { value = 25.2, unit = "g", page = 85 }
+landing_gear = { value = 57.0, unit = "g", page = 85 }
+
+[printed_totals]
+parts_before_film = { value = 40.27, unit = "oz", page = 85 }
+
+# The team's own prediction.
+[estimated]
+wing = { value = 8.4, unit = "oz", page = 77 }
+landing_gear = { value = 3.5, unit = "oz", page = 77 }
+
+[airframe]
+note = "The parts were weighed before they were covered. The film, 88 g, 22 g, and 40 g, is calculated. The body leaves out the motor, receiver, speed controller, servos, and receiver batteries."
+wing = 0.2980
+tail = 0.0967
+body = 0.4465
+landing_gear = 0.0570

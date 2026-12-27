@@ -1,0 +1,31 @@
+note = "The report does not list what the weight includes. The payload is taken to be left out. The tip chord is set so that a straight taper has the published area. The fin area is the one on page 18. The safety factor of 1.5 is assumed."
+
+[style]
+wing = "wood-ribs"
+tail = "film"
+body = "wood-frame"
+landing_gear = true
+
+[wing]
+span = 2.81026
+root_chord = 0.356616
+tip_chord = 0.30456
+thickness_ratio = 0.137
+
+[tail]
+arm = 0.762
+horizontal = { span = 0.83185, chord = 0.332232 }
+vertical = { span = 0.46736, chord = 0.234188 }
+
+[body]
+length = 1.4732
+width = 0.1651
+height = 0.1143
+
+[loads]
+limit_factor = 2.2
+safety_factor = 1.5
+
+[mass]
+equipment = 0.944323
+payload = 0.249476

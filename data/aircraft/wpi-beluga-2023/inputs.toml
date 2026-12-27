@@ -1,0 +1,79 @@
+name = "Beluga, WPI Design Build Fly 2023"
+
+[source]
+title = "Aircraft Design for the 2023 AIAA DBF Competition, Worcester Polytechnic Institute"
+url = "https://digital.wpi.edu/downloads/9s1619481?locale=en"
+
+[wing]
+layout = { value = "mid wing, two removable tapered panels", page = 48 }
+build_style = { value = "laser cut balsa ribs with a balsa D-tube leading edge and carbon rods, film covered", page = 95 }
+airfoil = { value = "modified NACA 4308", page = 77 }
+span = { value = 54.636, unit = "in", page = 86, note = "Page 12 gives 56.3 in and page 2 gives 55 in." }
+area = { value = 464.44, unit = "in2", page = 77, note = "Page 61 gives 439.8084 in2." }
+aspect_ratio = { value = 6.42, unit = "1", page = 77 }
+mean_chord = { value = 8.65, unit = "in", page = 48 }
+root_chord = { value = 10, unit = "in", page = 48 }
+tip_chord = { value = 7.32, unit = "in", page = 48 }
+exposed_half_span = { value = 26, unit = "in", page = 48, note = "Includes an allowance for the shipping box." }
+
+[wing.structure]
+leading_edge = { value = "box tube of 1/64 in balsa sheet around the leading edge of both panels", page = 113 }
+carbon_rods = { value = "1/4 in carbon rods along the wing", page = 45, note = "Size from the airfoil selection text. The number is not stated clearly. Page 81 counts three load bearing rods with the through tube." }
+through_tube = { value = "3/8 in carbon tube through the body and one third of the way into each panel", page = 72 }
+spars = { value = "balsa spars beside the rods, with a plate that ties the ribs into a box beam", page = 72 }
+last_spar = { value = "aluminium", page = 94 }
+covering = { value = "Monokote film", page = 97 }
+rib_spacing = { value = "not printed. The through tube reaches the third rib", page = 113 }
+not_stated = ["rib thickness", "rib count in the text"]
+
+[tail]
+layout = { value = "conventional, flat plates on two tail booms", page = 98 }
+build_style = { value = "flat balsa frames with film", page = 49, note = "Page 12 says the tail uses the same materials as the wing and body." }
+horizontal_area = { value = 94.4, unit = "in2", page = 61 }
+horizontal_span = { value = 16.375, unit = "in", page = 86, note = "Page 77 gives 16.125 in." }
+horizontal_root_chord = { value = 6.5, unit = "in", page = 77, note = "The drawing gives 6.766 in overall." }
+horizontal_tip_chord = { value = 5.0, unit = "in", page = 77 }
+vertical_height = { value = 8.2, unit = "in", page = 77, note = "The drawing shows 7.075 in and one fin." }
+vertical_root_chord = { value = 6.5, unit = "in", page = 77 }
+vertical_tip_chord = { value = 2.8, unit = "in", page = 77 }
+tail_arm = { value = 20.7, unit = "in", page = 61, note = "Between the aerodynamic centres." }
+
+[body]
+build_style = { value = "two balsa side plates shaped like an airfoil, joined by balsa ribs, with a thin plywood belly and film", page = 96 }
+overall_length = { value = 42.949, unit = "in", page = 86 }
+pod_length = { value = 26.426, unit = "in", page = 86, note = "Includes the motor and spinner. Page 77 gives a body length of 24 in." }
+max_width = { value = 4.000, unit = "in", page = 86 }
+max_height = { value = 5.2, unit = "in", page = 86, note = "Not printed. Scaled from the side view against the 11.334 in dimension, about 10 % uncertain." }
+tail_boom_exposed_length = { value = "16.5 in, from the end of the pod to the end of the tail", page = 86, note = "A difference between two printed lengths." }
+tail_booms = { value = "two carbon tubes that run into the body", page = 98 }
+not_stated = ["tail boom diameter"]
+
+[body.structure]
+side_plates = { value = "balsa, 0.25 in thick", page = 65 }
+ribs = { value = "two pieces of 0.125 in balsa glued with crossed grain", page = 91 }
+belly = { value = "thin plywood", page = 96, note = "Page 112 gives 1/8 in plywood for the second prototype." }
+tail_reinforcement = { value = "1/8 in plywood at the rear body and 1/16 in aluminium at the tail mount", page = 113, note = "The aluminium is on page 69." }
+printed_parts = { value = "two PLA wing clamps and the tail mount", page = 96 }
+motor_mount = { value = "1/16 in aluminium", page = 94 }
+
+[landing_gear]
+layout = { value = "fixed tail dragger", page = 86 }
+main = { value = "bought nylon legs, foam and rubber wheels, 5/32 in steel axle", page = 98 }
+reinforcement = { value = "1/20 in aluminium L sections along the body", page = 98 }
+track = { value = 13.875, unit = "in", page = 86 }
+main_wheel_diameter = { value = 2.5, unit = "in", page = 77 }
+
+[materials]
+not_stated = ["balsa density"]
+
+[loads]
+turn_load_factor = { value = 2.5, unit = "1", page = 84 }
+wingtip_test_load_factor = { value = 2.5, unit = "1", page = 26 }
+cruise_speed = { value = 58.6, unit = "ft/s", page = 114, note = "Measured with the payload." }
+
+[carried]
+motor_and_propeller = { value = 7.25, unit = "oz", page = 83 }
+battery = { value = 17.6, unit = "oz", page = 83 }
+electronics = { value = 7, unit = "oz", page = 83 }
+payload = { value = 34.4, unit = "oz", page = 100, note = "Electronics package as made. Table 31 uses 38 oz." }
+antenna = { value = 2.6, unit = "oz", page = 83 }

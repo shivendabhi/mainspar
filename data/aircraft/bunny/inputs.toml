@@ -1,0 +1,71 @@
+name = "The Bunny"
+
+[source]
+title = "The Bunny, commercial transport RPV design, University of Notre Dame, 1993"
+url = "https://ntrs.nasa.gov/api/citations/19940020519/downloads/19940020519.pdf"
+
+[wing]
+layout = { value = "low wing, polyhedral with removable outer panels, inner flaps", page = 38, note = "Page 121 states the removable panels. Page 117 states the flaps." }
+build_style = { value = "three spars, basswood caps with a birch plywood web on the main spar, balsa ribs, film covering", page = 82, note = "Page 84 gives the spars. Page 117 states the film." }
+airfoil = { value = "Wortmann FX63-137", page = 18 }
+span = { value = 9.22, unit = "ft", page = 18 }
+area = { value = 10, unit = "ft2", page = 18 }
+root_chord = { value = 14.04, unit = "in", page = 18 }
+tip_chord = { value = 9.83, unit = "in", page = 18 }
+taper_ratio = { value = 0.7, unit = "1", page = 86, note = "The taper starts at a quarter of the span, page 18." }
+dihedral = { value = 6, unit = "deg", page = 18, note = "Outer panels." }
+
+[wing.structure]
+main_spar_caps = { value = "basswood, 1/4 x 1/4 in, top and bottom", page = 84 }
+main_spar_web = { value = "birch plywood", page = 82, note = "The thickness is not stated." }
+leading_edge = { value = "balsa, about 3/8 in2", page = 84, note = "The source can mean 3/8 in square." }
+trailing_edge = { value = "balsa", page = 84 }
+rib_count = { value = 28, unit = "1", page = 85, note = "Balsa, with birch plywood ribs at the joints." }
+rib_spacing = { value = 4, unit = "in", page = 85 }
+covering = { value = "Monokote film", page = 117 }
+not_stated = ["rib thickness", "spar web thickness", "trailing edge size"]
+
+[tail]
+layout = { value = "conventional, large flat plates", page = 89 }
+build_style = { value = "balsa frame, film covering", page = 82, note = "Page 117 states the film." }
+horizontal_area = { value = 2.98, unit = "ft2", page = 18 }
+horizontal_span = { value = 32.75, unit = "in", page = 89 }
+horizontal_chord = { value = 1.09, unit = "ft", page = 18, note = "Page 89 gives 13.1 in." }
+vertical_area = { value = 1.18, unit = "ft2", page = 18, note = "Page 89 gives 0.972 ft2 with a height of 16.7 in and a chord of 8.37 in. The two pages disagree." }
+vertical_chord = { value = 9.22, unit = "in", page = 18 }
+not_stated = ["frame member sizes"]
+
+[body]
+length = { value = 58, unit = "in", page = 18, note = "Page 116 gives the same length. There is no separate tail boom." }
+height = { value = 4.5, unit = "in", page = 87 }
+cross_section_area = { value = 29.25, unit = "in2", page = 18 }
+build_style = { value = "balsa truss, birch plywood firewalls, spruce at the engine and landing gear, film covering", page = 87, note = "Page 83 gives the spruce. Page 18 gives a trapezoid cross-section." }
+
+[body.structure]
+longerons = { value = "four, balsa, 3/8 in2", page = 87, note = "The source can mean 3/8 in square. Page 86 states that there are four." }
+vertical_spacing = { value = 5, unit = "in", page = 87 }
+as_built_changes = { value = "extra support members in the avionics bay and at the landing gear", page = 117, note = "The sizes are not stated." }
+
+[landing_gear]
+layout = { value = "tail dragger, aluminium struts with a wire between them", page = 89, note = "Page 88 states the tail dragger." }
+main_gear_length = { value = 7, unit = "in", page = 18 }
+tail_gear_length = { value = 6.5, unit = "in", page = 18 }
+main_wheel_diameter = { value = 1.5, unit = "in", page = 18 }
+
+[materials]
+balsa_density = { value = 0.0058, unit = "lb/in3", page = 83 }
+spruce_density = { value = 0.016, unit = "lb/in3", page = 83 }
+
+[loads]
+limit_load_factor = { value = 2.2, unit = "1", page = 90, note = "A 60 ft radius turn at 25 ft/s." }
+design_load_factor = { value = 3.0, unit = "1", page = 90 }
+
+[carried]
+engine = { value = 7.5, unit = "oz", page = 62 }
+engine_mount = { value = 1.12, unit = "oz", page = 62 }
+propeller = { value = 0.69, unit = "oz", page = 62 }
+speed_controller = { value = 3.25, unit = "oz", page = 62 }
+servos = { value = 1.8, unit = "oz", page = 62, note = "Three servos." }
+receiver = { value = 0.95, unit = "oz", page = 62 }
+batteries = { value = 18.0, unit = "oz", page = 62, note = "13 cells. Page 19 lists other cell counts and masses that are hard to read." }
+design_payload = { value = 8.8, unit = "oz", page = 62 }

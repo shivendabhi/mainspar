@@ -1,0 +1,32 @@
+note = "The airfoil is not named, so its thickness ratio is a guess. The boom diameter is a guess. The body width and height are scaled from drawings. The report puts one factor of 2 on level flight to cover everything, so it is taken as ultimate."
+
+[style]
+wing = "wood-ribs"
+tail = "film"
+body = "wood-frame"
+landing_gear = false
+
+[wing]
+span = 1.27508
+root_chord = 0.2032
+tip_chord = 0.09271
+thickness_ratio = 0.1
+
+[tail]
+arm = 0.4572
+horizontal = { span = 0.2794, chord = 0.127 }
+vertical = { span = 0.13335, chord = 0.14605 }
+
+[body]
+length = 0.394818
+width = 0.0762
+height = 0.0889
+boom = { count = 1, length = 0.36068, diameter = 0.01 }
+
+[loads]
+limit_factor = 2
+safety_factor = 1
+
+[mass]
+equipment = 0.16919
+payload = 0.984295

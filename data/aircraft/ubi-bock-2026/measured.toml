@@ -1,0 +1,26 @@
+[empty]
+mass = { value = 3366, unit = "g", page = 27 }
+evidence = { value = "The report calls this the measured value of the second prototype.", page = 27 }
+includes = "Every item in Table 15: structure, landing gear, propulsion, batteries, electronics, screws, and glue. No payload."
+includes_basis = { value = "Stated in Table 15, except that the absence of payload is inferred.", page = 27 }
+
+[parts]
+central_panel = { value = 496, unit = "g", page = 27 }
+wing_tips = { value = 610, unit = "g", page = 27 }
+fuselage = { value = 753, unit = "g", page = 27 }
+tail = { value = 126, unit = "g", page = 27 }
+flap = { value = 164, unit = "g", page = 27 }
+landing_gear = { value = 304, unit = "g", page = 27 }
+screws_and_glue = { value = 66, unit = "g", page = 27 }
+
+# The team's own prediction.
+[estimated]
+total = { value = 3722, unit = "g", page = 27 }
+max_takeoff = { value = 8.908, unit = "kg", page = 14 }
+
+[airframe]
+note = "The wing includes the flap."
+wing = 1.2700
+tail = 0.1260
+body = 0.7530
+landing_gear = 0.3040

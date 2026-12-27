@@ -1,0 +1,79 @@
+name = "Project Phoenix, WPI Design Build Fly 2024"
+
+[source]
+title = "Design Build Fly of a Radio-Controlled Aircraft to Demonstrate Urban Air Mobility, Worcester Polytechnic Institute, 2024"
+url = "https://digital.wpi.edu/downloads/8336h604j?locale=it"
+
+[wing]
+layout = { value = "high wing, one piece, rectangular, turns on the body for parking", page = 35, note = "Rotation is on page 65." }
+build_style = { value = "basswood ribs on one carbon tube spar and two wooden dowels, balsa leading edge D-tube, plywood or balsa braces between ribs, film cover", page = 67, note = "Page 76 says the braces are balsa. Page 67 says plywood." }
+airfoil = { value = "NACA 4412", page = 59 }
+span = { value = 58.75, unit = "in", page = 59, note = "The drawing on page 96 agrees. Page 76 gives 58 in." }
+chord = { value = 12.15, unit = "in", page = 59 }
+area = { value = 713.813, unit = "in2", page = 59 }
+incidence = { value = -2, unit = "deg", page = 59 }
+
+[wing.structure]
+spar_outer_diameter = { value = 0.77, unit = "in", page = 55, note = "The drawing on page 96 shows 0.79 in. Aluminium pieces extend the ends (page 76)." }
+spar_inner_diameter = { value = 0.70, unit = "in", page = 54 }
+dowels = { value = "two wooden dowels, 0.25 in diameter, full span", page = 76 }
+bays = { value = "16 bays of 3.25 in and one centre bay of 4.4 in", page = 67 }
+ribs = { value = "basswood, laser cut", page = 67, note = "Thickness not stated." }
+skin = { value = "balsa, 0.03125 in thick", page = 76, note = "The D-tube runs along the whole leading edge (page 67)." }
+bay_braces = { value = "3 x 3.25 x 0.25 in with lightening holes, in every bay but the centre one", page = 67 }
+ailerons = { value = "0.75 in balsa stock, 13.38 in long, 1.5 in chord, two", page = 61, note = "Pages 61 and 62. Flaps are of the same stock, 10.00 in long on the drawing (page 96)." }
+mount_plate = { value = "plywood, 0.25 in thick", page = 65 }
+covering = { value = "Monokote film", page = 75 }
+not_stated = ["rib thickness", "carbon wall lay-up"]
+
+[tail]
+layout = { value = "conventional, flat plates", page = 34 }
+build_style = { value = "two 0.125 in balsa sheets glued with crossed grain, no lightening holes, film cover", page = 69, note = "Holes are on page 78." }
+horizontal_span = { value = 19.00, unit = "in", page = 59 }
+horizontal_chord = { value = 6.99, unit = "in", page = 59, note = "Root. The drawing on page 96 shows a 4.35 in tip." }
+horizontal_area = { value = 109, unit = "in2", page = 59 }
+vertical_height = { value = 7.08, unit = "in", page = 59 }
+vertical_root_chord = { value = 6.99, unit = "in", page = 59 }
+vertical_tip_chord = { value = 4.35, unit = "in", page = 59 }
+vertical_area = { value = 34.32, unit = "in2", page = 59, note = "Table value. The printed height and chords give about 40 in2." }
+
+[body]
+layout = { value = "box body with a battery box below it and two tail booms", page = 64 }
+build_style = { value = "laser cut lauan plywood sheets with box joints and lightening holes, film cover, birch plywood and aluminium firewall", page = 77, note = "The firewall is on pages 64, 65 and 97." }
+overall_length = { value = 47.99, unit = "in", page = 96, note = "Drawing, with the propeller shaft." }
+fuselage_length = { value = 20.52, unit = "in", page = 96, note = "Drawing. Table 11 on page 59 gives 20.4 in for the main compartment, 4.3 in for the nose and 16 in for the total length. The table does not agree with itself." }
+width = { value = 4.50, unit = "in", page = 96, note = "Drawing. Table 11 gives 4.3 in." }
+height = { value = 4.50, unit = "in", page = 96, note = "Drawing, main box. Table 11 gives 4.4 in." }
+battery_box_height = { value = 2.50, unit = "in", page = 96, note = "Below the main box, over part of the length." }
+tail_boom_length = { value = 17.10, unit = "in", page = 96, note = "Exposed length on the drawing. Page 78 gives 17.5 in. Two booms." }
+tail_boom_section = { value = "square carbon tubes, 0.39 in wide on the drawing", page = 96, note = "Page 78 states square carbon rods." }
+length_behind_fuselage = { value = 23.67, unit = "in", page = 96 }
+
+[body.structure]
+firewall = { value = "0.0165 in aluminium between two 0.25 in lauan sheets", page = 64, note = "Pages 64 and 65. The parts list on page 97 says birch plywood." }
+printed_parts = { value = "PLA boom couplings at both ends and four boom struts", page = 68, note = "Struts are on pages 74 and 97." }
+not_stated = ["wall sheet thickness"]
+
+[landing_gear]
+type = { value = "taildragger, bent aluminium main gear", page = 69 }
+main_gear = { value = "0.125 in aluminium with lightening holes and cross rods", page = 69 }
+main_wheel_diameter = { value = 4, unit = "in", page = 35 }
+tail_wheel = { value = "Hangar 9 Tiger 30cc part", page = 63, note = "The drawing on page 96 shows 1.50 in diameter." }
+mount_plate = { value = "plywood, 0.25 in thick", page = 69 }
+
+[materials]
+not_stated = ["all densities"]
+
+[loads]
+load_factor = { value = 2, unit = "1", page = 71, note = "From the stall limit. The spar calculation on page 55 uses the same value." }
+wing_tip_lift_test = { value = "lifted by the wing tips with 10 pounds in the fuselage", page = 81 }
+mass_dependent_loads = "The spar load on page 55 and the safety factor on page 60 cannot be stated here without a take-off mass."
+
+[carried]
+motor = { value = 288, unit = "g", page = 59, note = "Scorpion SII-4020-540Kv." }
+battery = { value = 815, unit = "g", page = 59, note = "Liperior 5000 mAh 5S." }
+esc = { value = 72.9, unit = "g", page = 59, note = "Phoenix Edge 100." }
+receiver_battery = { value = 42.7, unit = "g", page = 60, note = "Tenergy 2000, 6 V." }
+servos = { value = "six Hitec HS-425BB, mass not stated", page = 97 }
+propeller = { value = "15 x 6 in, mass not stated", page = 97 }
+payload = { value = 2, unit = "lb", page = 2, note = "Second mission." }

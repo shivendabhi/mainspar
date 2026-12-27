@@ -1,0 +1,24 @@
+name = "El Toro"
+[empty]
+mass = { value = 76.95, unit = "oz", page = 98, note = "Sum of the seven printed parts. The printed total is 81.35, which is 4.4 oz more. The first column has the same gap: 75.0 against a printed 80.0. Page 54 lists payload 4.4 oz and propeller 0.5 oz, which are not in this table, so the printed total probably includes the 4.4 oz payload." }
+printed_total = { value = 81.35, unit = "oz", page = 98 }
+evidence = "Section L.3 of the technology demonstrator chapter gives two columns without headings. The first equals the design estimates on page 54. The second is taken as the built aircraft. The text under it compares with 'the actual value'. The word weighed is not used."
+includes = ["fuselage", "wing", "propulsion", "batteries", "landing gear", "avionics", "empennage"]
+includes_basis = "The rows of the table"
+[parts]
+fuselage = { value = 15.0, unit = "oz", page = 98, note = "Main fuselage" }
+wing = { value = 14.0, unit = "oz", page = 98 }
+landing_gear = { value = 7.1, unit = "oz", page = 98 }
+empennage = { value = 3.0, unit = "oz", page = 98 }
+[estimated]
+fuselage = { value = 14.5, unit = "oz", page = 98 }
+wing = { value = 12.0, unit = "oz", page = 98 }
+landing_gear = { value = 3.5, unit = "oz", page = 98 }
+empennage = { value = 2.5, unit = "oz", page = 98 }
+total = { value = 80.0, unit = "oz", page = 98 }
+
+[airframe]
+wing = 0.3969
+tail = 0.0850
+body = 0.4252
+landing_gear = 0.2013

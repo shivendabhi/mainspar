@@ -1,0 +1,74 @@
+name = "Icarus Rewaxed"
+
+[source]
+title = "Icarus Rewaxed: a high speed, low-cost general aviation aircraft for Aeroworld, University of Notre Dame, 1994"
+url = "https://ntrs.nasa.gov/api/citations/19950006196/downloads/19950006196.pdf"
+
+[wing]
+layout = { value = "low wing under the body, one piece, removable, with ailerons", page = 106 }
+build_style = { value = "thin steel tube spar with spruce tip spars, balsa ribs, film covering", page = 156 }
+airfoil = { value = "DF-101", page = 14 }
+span = { value = 88, unit = "in", page = 166, note = "As built, handwritten. The first digit of the as-built cell is worn. The design cell reads 88 in." }
+area = { value = 7.5, unit = "ft2", page = 166, note = "As built, handwritten." }
+chord = { value = 12.25, unit = "in", page = 14 }
+taper_ratio = { value = 1, unit = "1", page = 123 }
+dihedral = { value = 5, unit = "deg", page = 14 }
+sweep = { value = 0, unit = "deg", page = 14 }
+
+[wing.structure]
+main_spar = { value = "steel golf club shaft, 48 in span, 0.4 mm wall", page = 156, note = "Page 93 gives the wall and a length of 47 in. Page 106 states golf clubs." }
+tip_spars = { value = "spruce, 25 in long each, bonded to the flattened shaft ends", page = 156, note = "Page 106 says they carry the last 18 in of each side." }
+ribs = { value = "balsa, 1/8 in thick, 24 of them", page = 156 }
+rib_spacing = { value = 4, unit = "in", page = 156 }
+other_spars = { value = "curved leading edge, two thin upper spars, trailing edge", page = 156, note = "Page 92 says the leading edge is spruce. Page 102 says the trailing edge is balsa." }
+covering = { value = "Monokote film", page = 92 }
+not_stated = ["shaft diameter", "tip spar size", "leading and trailing edge sizes"]
+
+[tail]
+layout = { value = "conventional", page = 14 }
+build_style = { value = "horizontal: spruce main spar with balsa ribs. Vertical: flat balsa truss. Film covering", page = 157, note = "Page 158 gives the vertical tail." }
+horizontal_airfoil = { value = "SD8020", page = 123 }
+horizontal_area = { value = 224, unit = "in2", page = 166, note = "As built, handwritten." }
+horizontal_span = { value = 28, unit = "in", page = 123 }
+horizontal_chord = { value = 8, unit = "in", page = 123 }
+horizontal_ribs = { value = "balsa, 1/8 in thick", page = 157 }
+vertical_area = { value = 178.2, unit = "in2", page = 166, note = "As built, handwritten. Pages 14 and 123 give 71.5 in2, which agrees with the chords and height. The larger value is not explained." }
+vertical_root_chord = { value = 9, unit = "in", page = 123 }
+vertical_tip_chord = { value = 5, unit = "in", page = 123 }
+vertical_height = { value = 11, unit = "in", page = 14 }
+
+[body]
+length = { value = 45, unit = "in", page = 14, note = "Nose to tail. There is no separate tail boom." }
+width = { value = 3.5, unit = "in", page = 98 }
+height = { value = 2.75, unit = "in", page = 98 }
+build_style = { value = "spruce longerons with a balsa truss, balsa sheet walls at the wing, plywood firewalls, film covering", page = 99, note = "Page 157 states the firewalls." }
+
+[body.structure]
+sections = { value = "engine 5 in, front 11 in, middle 11.5 in, back 17.5 in", page = 98, note = "Page 99 gives the last two." }
+longerons = { value = "four, spruce", page = 101, note = "The size is not stated." }
+not_stated = ["longeron size", "truss member sizes", "balsa sheet thickness"]
+
+[landing_gear]
+layout = { value = "tail dragger, main gear on the wing", page = 113, note = "Page 112 gives the tail wheel." }
+strut_diameter = { value = 0.125, unit = "in", page = 110, note = "Steel. The smallest acceptable size. The size used is not stated." }
+main_strut_length = { value = 9.4, unit = "in", page = 111 }
+main_wheel_diameter = { value = 2.5, unit = "in", page = 110, note = "Foam. The summary on page 124 gives 4 in." }
+tail_strut_length = { value = 4, unit = "in", page = 112 }
+tail_wheel_diameter = { value = 1.5, unit = "in", page = 112 }
+track = { value = 24, unit = "in", page = 112 }
+
+[loads]
+limit_load_factor = { value = 2.75, unit = "1", page = 93, note = "The highest manoeuvre load." }
+wing_design_load_factor = { value = 3, unit = "1", page = 102, note = "Set by a 60 ft radius turn at cruise." }
+gust_load_factor = { value = 4.75, unit = "1", page = 93, note = "10 ft/s gust at cruise." }
+safety_factor = { value = 1.4, unit = "1", page = 100 }
+cruise_speed = { value = 60, unit = "ft/s", page = 123 }
+
+[carried]
+batteries = { value = 23.67, unit = "oz", page = 166, note = "As built, handwritten. The design value is 22.1 oz." }
+propeller = { value = 1.552, unit = "oz", page = 166, note = "As built, handwritten." }
+engine_with_mount_and_gearbox = { value = 10.30, unit = "oz", page = 57 }
+avionics_battery = { value = 2.00, unit = "oz", page = 57 }
+speed_controller = { value = 1.80, unit = "oz", page = 57 }
+servos = { value = 2.22, unit = "oz", page = 57, note = "Three of 0.74 oz." }
+receiver = { value = 0.95, unit = "oz", page = 57 }

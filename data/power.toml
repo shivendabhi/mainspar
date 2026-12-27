@@ -1,0 +1,40 @@
+# Constants of the motor, speed controller, battery, and propeller masses, in SI
+# units unless the unit says otherwise.
+#
+# A fit reads `coefficient * x^exponent`. `low` and `high` of a coefficient are
+# the 5th and 95th percentile of the real parts divided by the fit, times the
+# coefficient, so about 90% of parts lie between them. Each fit is a straight line
+# through the logarithms, by least squares.
+
+[motor_constant]
+coefficient = { value = 0.3851, low = 0.3099, high = 0.4299, unit = "N m / A / ohm^0.5 at 1 kg", source = "Fitted to Kt / sqrt(R) of 27 Scorpion and 2 AXI outrunners of 0.035 to 0.91 kg, from the makers' product pages (scorpionsystem.com, modelmotors.cz). Kt is 60 / (2 pi Kv). Typical spread 7% (median)." }
+exponent = { value = 0.9712, low = 0.9712, high = 0.9712, unit = "-", source = "The same fit, against motor mass in kg" }
+
+[no_load_torque]
+coefficient = { value = 0.07647, low = 0.0583, high = 0.1099, unit = "N m at 1 kg", source = "Fitted to Kt times the no-load current of the same 29 motors, 0.035 to 0.91 kg. Scorpion measures the current at 10 V, so at a different speed for each motor, and AXI states no voltage. The model holds the torque constant at every speed. Typical spread 16% (median)." }
+exponent = { value = 0.946, low = 0.946, high = 0.946, unit = "-", source = "The same fit, against motor mass in kg" }
+
+[greatest_torque]
+coefficient = { value = 6.415, low = 4.881, high = 8.748, unit = "N m at 1 kg", source = "Fitted to Kt times the 'max continuous current' of the 27 Scorpion motors, 0.035 to 0.91 kg. The pages state no duration or cooling condition. AXI prints 60 second ratings, so it is left out. Typical spread 14% (median)." }
+exponent = { value = 1.349, low = 1.349, high = 1.349, unit = "-", source = "The same fit, against motor mass in kg" }
+
+[propeller]
+torque = { value = 1, low = 0.91, high = 1.10, unit = "real / calculated", source = "The spread of efficiency between the typical blade of the model and twelve propellers that the University of Illinois measured." }
+
+[propeller_mass]
+coefficient = { value = 0.4212, low = 0.3510, high = 0.4980, unit = "kg at 1 m diameter", source = "Fitted to the 'Product Weight' of 24 APC Thin Electric propellers of 0.20 to 0.56 m diameter, from the product pages at apcprop.com. Typical spread 7% (median)." }
+exponent = { value = 2.247, low = 2.247, high = 2.247, unit = "-", source = "The same fit, against diameter in m" }
+
+[controller_mass]
+coefficient = { value = 0.00096, low = 0.00088, high = 0.00133, unit = "kg/A", source = "Median of mass over current rating of 7 Scorpion Tribunus III controllers of 80 to 220 A (scorpionsystem.com, rated for 60 s with airflow, without wires) and one Castle Phoenix Edge 75 A (motionrc.com). Low and high are about the 5th and 95th percentile. Small controllers can be heavier for each ampere." }
+exponent = { value = 1, low = 1, high = 1, unit = "-", source = "Mass in proportion to the current rating" }
+
+[controller]
+efficiency = { value = 0.93, low = 0.88, high = 0.96, unit = "-", source = "Saemi and Benedict, 'Flight-Validated Electric Powertrain Efficiency Models for Small UASs', Aerospace 11(1) 16, 2024, https://www.mdpi.com/2226-4310/11/1/16, measured 90% or more in almost every case. The value and range are judgements from that statement. The efficiency is lower at part throttle, which this model ignores." }
+
+[battery]
+energy_per_mass = { value = 250, low = 206, high = 264, unit = "Wh/kg", source = "Median of the weighed MaxAmps lithium-ion packs MA-7000-13S2P, MA-18000-8S4P, MA-14000-18S4P, MA-40000-6S8P, and MA-45000-6S9P: 258, 231, 264, 250, and 251 Wh/kg at the nominal voltage (maker's data sheets, cdn.shopify.com/s/files/1/0609/0811/0079/files/). Low: the 18000 sheet also states 16 Ah, which would give 206." }
+resistance_factor = { value = 1.04e-4, low = 3.6e-5, high = 2.4e-4, unit = "ohm kg / V^2", source = "R times pack mass over the square of the nominal voltage. The five MaxAmps packs give a 1 kHz AC median of 6.5e-5, with 2.3e-5 to 1.5e-4. These are multiplied by 1.6, the ratio of the DC to the AC resistance of the Molicel P42A cell (16 and 10 mohm on its data sheet)." }
+open_voltage_share = { value = 0.857, low = 0.857, high = 0.857, unit = "-", source = "Nominal 3.6 V over full 4.2 V for each cell, as on the MaxAmps sheets. The model holds the open voltage at the nominal value for the whole discharge." }
+discharge_rate = { value = 5.0, low = 2.86, high = 8.75, unit = "1/h", source = "Median of the maximum continuous discharge over capacity of the five MaxAmps packs (20/7, 140/16, 40/14, 200/40, 225/45)" }
+density = { value = 1990, low = 1920, high = 2000, unit = "kg/m3", source = "Mass over length times width times height of the five MaxAmps packs: 1998, 1919, 1980, 1996, and 1998 kg/m3. Wires and space around the pack are extra." }

@@ -1,0 +1,163 @@
+"""Loads and masses of an airframe with moulded shells."""
+
+import aerosandbox.numpy as np
+import numpy as onp
+
+import constants as c
+from constants import MATERIALS as M
+from surface import Surface
+
+STATIONS = 40
+DEPTH_RATIO = 0.85
+AIRFOIL_FULLNESS = 0.685
+GLUE = M["allowance.glue"]
+AS_BUILT = M["allowance.as_built"]
+
+
+def _fabric(name):
+    return M[name] * (1 + M["practice.resin_ratio"])
+
+
+def limit_loads(wing, takeoff_mass, airspeed):
+    """Lift of the wing, and load on each square metre of tail."""
+    weight = takeoff_mass * c.GRAVITY
+    fastest = airspeed * c.SPEED_MARGIN
+    loading = weight / wing.area
+    aspect_ratio = wing.span / wing.mean_chord
+    lift_slope = 2 * np.pi * aspect_ratio / (aspect_ratio + 2)
+    mass_ratio = 2 * loading / (wing.mean_chord * lift_slope * c.DENSITY * c.GRAVITY)
+    alleviation = 0.88 * mass_ratio / (mass_ratio + 5.3)
+    gust = 1 + alleviation * lift_slope * fastest * c.GUST_SPEED * c.DENSITY / (2 * loading)
+    greatest = 0.5 * c.DENSITY * fastest**2 * wing.area * c.WING_MAX_LIFT
+    lift = np.minimum(weight * np.maximum(c.MANOEUVRE_FACTOR, gust), greatest)
+    return lift, lift / (wing.area * c.WING_MAX_LIFT) * c.TAIL_MAX_LIFT
+
+
+def _ellipse_area(x):
+    return (x * onp.sqrt(1 - x**2) + onp.arcsin(x)) / 2 / (onp.pi / 4)
+
+
+def _spar_mass(surface, load, max_deflection):
+    """Two carbon caps and a web, on both sides."""
+    length = surface.span / 2
+    x = onp.linspace(0, 1, STATIONS + 1)
+    step = 1 / STATIONS
+    # Lift by Schrenk's method, and its shear and moment from the tip to the root.
+    chord_share = surface.chord_at((x[1:] + x[:-1]) / 2) / surface.mean_chord * step
+    strips = (chord_share + onp.diff(_ellipse_area(x))) * load / 4
+    beyond = onp.triu(onp.ones((STATIONS, STATIONS)))
+    shear = np.concatenate([beyond @ strips, np.zeros(1)])
+    moment = np.concatenate(
+        [beyond @ ((shear[1:] + strips / 2) * length * step), np.zeros(1)]
+    )
+
+    def integrate(values):
+        return np.sum(values[1:] + values[:-1]) / 2 * length * step
+
+    depth = surface.chord_at(x) * surface.thickness_ratio * DEPTH_RATIO
+    caps = np.maximum(
+        moment * c.SAFETY_FACTOR / depth / M["carbon_caps.strength"], M["practice.cap_area"]
+    )
+    stiffening = 1.0
+    if max_deflection is not None:
+        stiffness = caps * depth**2 / 2 * M["carbon_caps.modulus"]
+        deflection = integrate(moment / stiffness * length * (1 - x))
+        stiffening = np.maximum(1.0, deflection / (length * max_deflection))
+    web = np.maximum(
+        shear * c.SAFETY_FACTOR / depth / M["carbon_laminate.shear_strength_45"],
+        M["practice.web_laminate"],
+    )
+    cap_mass = integrate(caps) * stiffening * M["carbon_caps.density"] * 2
+    return 2 * (cap_mass + integrate(web * depth) * M["carbon_laminate.density"])
+
+
+def _surface_parts(name, surface, load, max_deflection=None):
+    """Each part as its mass, and how far it is behind the quarter chord in mean chords."""
+    spar = _spar_mass(surface, load, max_deflection)
+    root, tip = surface.root_chord, surface.tip_chord
+    section_area = (
+        (root**2 + root * tip + tip**2) / 3 * surface.thickness_ratio * AIRFOIL_FULLNESS
+    )
+    wetted_area = surface.area * (1.977 + 0.52 * surface.thickness_ratio)
+    closeouts = 2 * M["practice.edge_stick_area"] * M["spruce.density"]
+    parts = {
+        "spar": (spar, 0.0),
+        "spar joints": (spar * M["practice.spar_joints"], 0.0),
+        "foam core": (section_area * surface.span * M["foam.density"], 0.17),
+        "skin": (wetted_area * _fabric("practice.shell_wing_fabric"), 0.25),
+        "hinge closeouts": (surface.span * closeouts, 0.25),
+    }
+    return {f"{name} {part}": value for part, value in parts.items()}
+
+
+def _finish(name, parts, position):
+    """Adds the glue, and puts every part in its place. Returns mass and position."""
+    total = sum(mass for mass, _ in parts.values())
+    centre = sum(mass * x for mass, x in parts.values()) / total
+    parts = {**parts, f"{name} glue": (total * GLUE, centre)}
+    return {key: (mass * AS_BUILT, position(x)) for key, (mass, x) in parts.items()}
+
+
+def _surface_items(name, surface, load, quarter_chord, max_deflection=None):
+    parts = _surface_parts(name, surface, load, max_deflection)
+    return _finish(name, parts, lambda x: quarter_chord + x * surface.mean_chord)
+
+
+def _body_items(plane):
+    a, b = c.BODY_WIDTH / 2, c.BODY_HEIGHT / 2
+    perimeter = np.pi * (3 * (a + b) - np.sqrt((3 * a + b) * (a + 3 * b))) * c.BODY_FULLNESS
+    shell = perimeter * plane.body_length * _fabric("practice.shell_body_fabric")
+    plate = M["plywood.density"] * M["practice.shell_body_plate"]
+    formers = plane.body_length / M["practice.frame_spacing"] + 1
+    parts = {
+        "body shell": shell,
+        "body shell joints": shell * M["practice.shell_joints"],
+        "body formers": np.pi * a * b * c.BODY_FULLNESS**2 * formers * plate * 0.6,
+        "body wing and gear mounts": 2 * c.BODY_WIDTH**2 * plate,
+    }
+    middle = plane.body_length / 2
+    return _finish("body", {key: (mass, 0.0) for key, mass in parts.items()}, lambda _: middle)
+
+
+def _boom_wall(plane, load):
+    """For the ultimate load at the rear end."""
+    area = np.pi / 4 * plane.boom_front**2
+    needed = load * plane.boom_length / (area * M["wrapped_carbon.strength"])
+    return np.maximum(needed, M["practice.wrapped_tube_wall"])
+
+
+def boom_slope(plane, tail_load):
+    """Angle that the boom bends through at the tail, under the limit load."""
+    wall = _boom_wall(plane, tail_load * c.SAFETY_FACTOR)
+    radius = (plane.boom_front + plane.boom_rear) / 4
+    inertia = np.pi * radius**3 * wall
+    return tail_load * plane.boom_length**2 / (2 * M["wrapped_carbon.modulus"] * inertia)
+
+
+def items(plane, takeoff_mass, airspeed):
+    """Mass and position of every part of the airframe."""
+    lift, tail_pressure = limit_loads(plane.wing, takeoff_mass, airspeed)
+    tail_x = plane.wing_x + plane.tail_arm
+    name = "tail" if plane.fin is None else "horizontal tail"
+    tail = _surface_items(name, plane.tail, tail_pressure * plane.tail.area, tail_x)
+    tail_area = plane.tail.area
+    if plane.fin is not None:
+        # A fin is half of a surface with twice its span.
+        both_fins = Surface(
+            2 * plane.fin.span, plane.fin.root_chord, plane.fin.tip_chord, plane.fin.thickness_ratio
+        )
+        fins = _surface_items("vertical tail", both_fins, tail_pressure * both_fins.area, tail_x)
+        tail.update({key: (mass / 2, x) for key, (mass, x) in fins.items()})
+        tail_area = np.maximum(tail_area, plane.fin.area)
+    tail_mass = sum(mass for mass, _ in tail.values())
+    in_flight = tail_pressure * tail_area
+    landing = tail_mass * c.LANDING_FACTOR * c.GRAVITY
+    wall = _boom_wall(plane, np.maximum(in_flight, landing) * c.SAFETY_FACTOR)
+    perimeter = np.pi * (plane.boom_front + plane.boom_rear) / 2
+    boom = perimeter * plane.boom_length * wall * M["wrapped_carbon.density"]
+    return {
+        **_surface_items("wing", plane.wing, lift, plane.wing_x, c.MAX_TIP_DEFLECTION),
+        **tail,
+        **_body_items(plane),
+        "boom": (boom, tail_x - plane.boom_length / 2),
+    }

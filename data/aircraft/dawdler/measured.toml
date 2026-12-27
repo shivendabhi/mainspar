@@ -1,0 +1,21 @@
+name = "dawdler"
+[empty]
+mass = { value = 2.7, unit = "lb", page = 61 }
+evidence_quote = { value = "The technology demonstrator had a take-off weight of 2.7 lb. This was 17% heavier than the design weight of 2.3 lb. Table 9.2.1 lists target values and actual values.", page = 61 }
+includes_note = "The word weighed is not used. Table 9.2.1 has an actual values column. No payload is named."
+includes = "Everything in Table 9.2.1: airframe, landing gear, propulsion, control system. The parts add to 42.78 oz, and 2.7 lb is 43.2 oz."
+
+[parts]
+# 4 ft midsection 6.07 oz and two 6 in tips 2.11 oz, page 62.
+wing = { value = 8.18, unit = "oz", page = 62 }
+canard = { value = 3.6, unit = "oz", page = 62 }
+fuselage_with_vertical_tail = { value = 11.4, unit = "oz", page = 62 }
+landing_gear = { value = 1.0, unit = "oz", page = 62, note = "Printed as approximate." }
+
+# The team's own prediction.
+[estimated]
+loaded = { value = 2.3, unit = "lb", page = 62 }
+
+[airframe]
+note = "The body and the fin were weighed together, so both are left out."
+wing = 0.2319

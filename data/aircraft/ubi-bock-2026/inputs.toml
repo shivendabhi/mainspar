@@ -1,0 +1,68 @@
+name = "UBI Aeronautics Team Bock"
+
+[source]
+title = "UBI Aeronautics Team, Team 13, Air Cargo Challenge 2026 technical report"
+url = "https://aircargochallenge.de/images/document/26348325/13-WuMIKRcv9tc6bAkWNCo0hw.pdf"
+
+[wing]
+layout = { value = "low wing, three panels, Fowler flap on the central panel", page = 14 }
+airfoil = { value = "Super, a team modification of SD7043", page = 7 }
+span = { value = 2.92, unit = "m", page = 14, note = "The drawing on page 32 gives 2.960 m." }
+mean_chord = { value = 0.272, unit = "m", page = 14 }
+root_chord = { value = 318, unit = "mm", page = 32 }
+area = { value = 0.794, unit = "m2", page = 14 }
+central_panel_span = { value = 986, unit = "mm", page = 32 }
+
+[wing.structure]
+spar = { value = "single main spar with web and caps", page = 17 }
+tip_spar = { value = "10 mm Rohacell core, 90 g/m2 carbon at plus and minus 45 degrees", page = 18 }
+tip_skin = { value = "1 mm balsa core, 11 g/m2 carbon at plus and minus 45 degrees", page = 18 }
+central_spar = { value = "10 mm Rohacell core, two layers of 200 g/m2 carbon at plus and minus 45 degrees", page = 18 }
+central_skin = { value = "1 mm balsa core, 20 g/m2 carbon at plus and minus 45 degrees", page = 18 }
+not_stated = ["spar cap size", "rib count"]
+
+[tail]
+layout = { value = "all-moving elliptical V-tail", page = 15 }
+airfoil = { value = "NACA 0008", page = 15 }
+panel_span = { value = 0.395, unit = "m", page = 15 }
+mean_chord = { value = 0.132, unit = "m", page = 15 }
+area = { value = 0.100, unit = "m2", page = 32 }
+dihedral = { value = 35.2, unit = "deg", page = 15 }
+arm = { value = 1.194, unit = "m", page = 15 }
+
+[tail.structure]
+skin = { value = "balsa core, 11 g/m2 carbon at plus and minus 45 degrees", page = 21 }
+spar = { value = "Rohacell core, 20 g/m2 carbon at plus and minus 45 degrees", page = 21 }
+ribs = { value = "Rohacell core, 90 g/m2 carbon at plus and minus 45 degrees", page = 21 }
+
+[body]
+overall_length = { value = 2110, unit = "mm", page = 32, note = "Includes the motor and propeller hub." }
+nose_length = { value = 300, unit = "mm", page = 32 }
+central_length = { value = 973, unit = "mm", page = 32 }
+aft_length = { value = 787, unit = "mm", page = 32 }
+width = { value = 146, unit = "mm", page = 32, note = "Scaled from the drawing, not stated. Allow 10%." }
+height = { value = 88, unit = "mm", page = 32, note = "Scaled from the drawing, not stated. Allow 10%. It reaches 101 mm at the wing root." }
+
+[body.structure]
+nose_skin = { value = "48 g/m2 glass and 200 g/m2 carbon", page = 19 }
+central_skin = { value = "48 g/m2 glass, two layers of 90 g/m2 carbon, and 200 g/m2 carbon", page = 19 }
+aft_skin = { value = "48 g/m2 glass and 200 g/m2 carbon, with one stiffener and unidirectional carbon strips", page = 21 }
+
+[loads]
+flight_load_factor = { value = 3.0, unit = "1", page = 17 }
+safety_factor = { value = 1.5, unit = "1", page = 17 }
+manufacturing_factor = { value = 1.25, unit = "1", page = 17 }
+landing_load_factor = { value = 4.0, unit = "1", page = 17 }
+cruise_speed = { value = 34.0, unit = "m/s", page = 14 }
+payload_cans = { value = 12, unit = "1", page = 14, note = "Announced load. The report does not state one can's mass on this page." }
+
+[carried]
+motor = { value = 108, unit = "g", page = 27 }
+propeller = { value = 20, unit = "g", page = 27 }
+speed_controller = { value = 109, unit = "g", page = 27 }
+main_battery = { value = 245, unit = "g", page = 27 }
+second_battery = { value = 39, unit = "g", page = 27 }
+receiver = { value = 11, unit = "g", page = 27 }
+servos = { value = 78, unit = "g", page = 27 }
+harness = { value = 87, unit = "g", page = 27 }
+measurement_box = { value = 150, unit = "g", page = 27 }

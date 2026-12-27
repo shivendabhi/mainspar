@@ -1,0 +1,18 @@
+name = "Hermes CX-7"
+[empty]
+mass = { value = 4.45, unit = "lb", page = 95, note = "Printed as 4.45 lbf empty weight in 'Results of Technology Demonstrator Development'. It is 71.2 oz, which is the sum of the four actual rows on pages 46 and 47." }
+evidence = "Table 6.1-1 has a column 'Actual Wt (oz)' next to the estimates. The report does not say how the aircraft was weighed."
+includes = ["wing", "fuselage with tails, landing gear, and pushrods", "avionics", "propulsion with batteries"]
+includes_basis = "14.1 + 26.25 + 6.05 + 24.8 = 71.2 oz. With 19.2 oz cargo this is the printed 90.4 oz."
+[parts]
+wing = { value = 14.1, unit = "oz", page = 46, note = "With film and glue" }
+fuselage_with_tails_and_gear = { value = 26.25, unit = "oz", page = 47, note = "By the estimate rows it holds tails, landing gear, truss, bulkheads, floors, film, pushrods, and wing carry-through" }
+[estimated]
+wing = { value = 12.42, unit = "oz", page = 46 }
+fuselage_with_tails_and_gear = { value = 28.46, unit = "oz", page = 47 }
+tails = { value = 4.0, unit = "oz", page = 47 }
+total_with_cargo = { value = 91.65, unit = "oz", page = 47 }
+
+[airframe]
+note = "The body was weighed with its tails and landing gear, so they are left out."
+wing = 0.3997

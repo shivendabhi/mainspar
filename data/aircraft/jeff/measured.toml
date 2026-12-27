@@ -1,0 +1,24 @@
+[empty]
+mass = { value = 98.40, unit = "oz", page = 85 }
+evidence = { value = "The final weight of the empty technology demonstrator was considerably higher (approximately 35 %) than the original estimated weight. [...] The final weights of the various components are given in Table 13.1", page = 84 }
+includes = "Everything in Table 13.1: airframe, Monokote, landing gear, engine and mount, propeller, batteries, avionics, 7.00 oz ballast. No payload."
+note = "The printed parts add to 96.26 oz. The nose wheel is printed as 1.50 oz, but its printed share of 3.66% means 3.60 oz. With 3.60 oz the parts add to 98.36 oz. The misprint reading is an inference: the landing gear total on page 94 agrees with the printed 1.50."
+
+[parts]
+fuselage = { value = 23.63, unit = "oz", page = 85 }
+wing = { value = 14.18, unit = "oz", page = 85 }
+canard = { value = 6.17, unit = "oz", page = 85 }
+vertical_tail_each = { value = 0.74, unit = "oz", page = 85 }
+nose_wheel = { value = 1.50, unit = "oz", page = 85, note = "Likely a misprint for 3.60 oz." }
+main_gear = { value = 6.14, unit = "oz", page = 85 }
+
+# The team's own prediction.
+[estimated]
+empty = { value = 73.10, unit = "oz", page = 94 }
+
+[airframe]
+note = "The nose wheel is read as 3.60 oz."
+wing = 0.4020
+tail = 0.2169
+body = 0.6699
+landing_gear = 0.2761

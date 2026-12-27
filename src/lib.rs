@@ -1,0 +1,85 @@
+//! Sizes small battery aircraft for a mission, and compares concepts.
+//!
+//! All quantities are in SI units, and angles are in radians.
+//!
+//! Describe the mission in a [`Brief`](sizing::Brief). Then use one of these functions:
+//!
+//! - [`sizing::size`] finds the lightest aircraft of one concept.
+//! - [`study::compare`] sizes several concepts and ranks them, with 90% ranges.
+//! - [`report::html`] writes the comparison as a page.
+//!
+//! ```no_run
+//! use mainspar::aero::{Aerodynamics, Grid};
+//! use mainspar::design::{Concept, Outcome};
+//! use mainspar::material::Properties;
+//! use mainspar::mission::{Mission, Payload, Rules};
+//! use mainspar::power::PowerModel;
+//! use mainspar::sizing::{Avionics, Brief, Models, size};
+//! use mainspar::structure::{BodyStyle, Style, TailStyle, WingStyle};
+//! use mainspar::updates::MassUpdates;
+//!
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! let brief = Brief {
+//!     mission: Mission {
+//!         payload: Payload {
+//!             mass: 2.0,
+//!             size: [0.3, 0.12, 0.12],
+//!         },
+//!         distance: 100e3,
+//!         time_limit: 3600.0,
+//!         headwind: 5.0,
+//!         stall_speed: 12.0,
+//!         climb_rate: 2.0,
+//!         climb_height: 120.0,
+//!         altitude: 0.0,
+//!         temperature: 288.15,
+//!         battery_reserve: 0.2,
+//!     },
+//!     rules: Rules::default(),
+//!     style: Style {
+//!         wing: WingStyle::Shell,
+//!         tail: TailStyle::Shell,
+//!         body: BodyStyle::Shell,
+//!         landing_gear: false,
+//!     },
+//!     properties: Properties::standard(),
+//!     avionics: Avionics {
+//!         mass: 0.35,
+//!         power: 10.0,
+//!         flap_mass: 0.08,
+//!     },
+//!     battery_voltage: 25.2,
+//!     updates: MassUpdates::default(),
+//! };
+//! let models = Models {
+//!     aerodynamics: Aerodynamics::new(Grid::COARSE)?,
+//!     power: PowerModel::new()?,
+//! };
+//! match size(&brief, Concept::default(), &models, 16)? {
+//!     Outcome::Solved(aircraft) => println!("{:.2} kg", aircraft.masses.total()),
+//!     Outcome::DoesNotClose { limiting } => println!("does not fly: {limiting:?}"),
+//! }
+//! # Ok(())
+//! # }
+//! ```
+
+pub mod aero;
+pub mod design;
+pub mod loads;
+pub mod mass;
+pub mod material;
+pub mod mission;
+pub mod optimize;
+pub mod power;
+pub mod report;
+pub mod sizing;
+pub mod structure;
+pub mod study;
+pub mod updates;
+
+use num_dual::DualNum;
+
+/// `f64` for values, or a dual number for values with gradients.
+pub trait Scalar: DualNum<Primitive = f64> + Copy {}
+
+impl<T: DualNum<Primitive = f64> + Copy> Scalar for T {}

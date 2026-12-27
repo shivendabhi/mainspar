@@ -1,0 +1,8 @@
+[empty]
+mass = { value = 4.17, unit = "kg", page = 23 }
+evidence = { value = "Each part was weighed on a digital scale, and the CAD masses were updated.", page = 16 }
+includes = "Not stated. The motors and batteries are probably included."
+includes_basis = { value = "Guess. The report uses 4.17 kg as the flying mass with no payload.", page = 24 }
+
+[loaded]
+mass = { value = 5.57, unit = "kg", page = 12 }

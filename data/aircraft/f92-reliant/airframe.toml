@@ -1,0 +1,31 @@
+note = "A tandem wing, which the model cannot represent. Only the main wing, tail, and body are compared."
+
+[style]
+wing = "wood-ribs"
+tail = "film"
+body = "wood-frame"
+landing_gear = true
+
+[wing]
+span = 3.00533
+root_chord = 0.26035
+tip_chord = 0.26035
+thickness_ratio = 0.18
+
+[tail]
+arm = 0.7112
+horizontal = { span = 0.9144, chord = 0.227076 }
+vertical = { span = 0.2794, chord = 0.20574 }
+
+[body]
+length = 1.27254
+width = 0.217424
+height = 0.217424
+
+[loads]
+limit_factor = 3.2
+safety_factor = 1.4
+
+[mass]
+equipment = 1.03476
+payload = 0.870897

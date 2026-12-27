@@ -1,0 +1,73 @@
+name = "Exodus Prime Mover"
+
+[source]
+title = "Exodus Prime Mover, cargo RPV design by Group Exodus, University of Notre Dame, 1992"
+url = "https://ntrs.nasa.gov/api/citations/19930008614/downloads/19930008614.pdf"
+
+# Page 87 says the geometry of the built aircraft did not change from the design.
+[wing]
+layout = { value = "rectangular, three panels, polyhedral, removable", page = 10, note = "Page 9 says the wing is removable." }
+airfoil = { value = "SPICA", page = 11 }
+span = { value = 9.62, unit = "ft", page = 11, note = "The drawing on page 10 gives 9.68 ft." }
+chord = { value = 12.0, unit = "in", page = 11 }
+area = { value = 9.62, unit = "ft2", page = 11 }
+taper_ratio = { value = 1, unit = "1", page = 11 }
+sweep = { value = 0, unit = "deg", page = 11 }
+polyhedral = { value = 17, unit = "deg", page = 11 }
+centre_panel_span = { value = 46.6, unit = "in", page = 10 }
+
+# Pages 71 and 92 disagree on the leading and trailing edges.
+[wing.structure]
+spar = { value = "C-beam, spruce caps, balsa webs in the middle section", page = 71 }
+centre_spar_stock = { value = "spruce, 1/4 x 1/4 x 48 in, 2 of", page = 92 }
+outer_spar_stock = { value = "spruce, 1/4 x 1/4 x 36 in, 4 of", page = 92 }
+leading_edge = { value = "spruce, 3/16 x 3/16 x 48 in, 3 of", page = 92, note = "Page 71 gives balsa, 0.25 x 0.25 in." }
+trailing_edge = { value = "1/2 x 1/8 in, spruce in the centre and balsa in the outer panels", page = 92, note = "Page 71 gives balsa, 0.5 x 0.125 in." }
+ribs = { value = "balsa, cored out, half ribs every 6 in at the leading edge", page = 71 }
+rib_stock = { value = "balsa sheet, 3 x 36 in: 8 sheets of 1/16 in and 1 sheet of 1/8 in", page = 92, note = "Purchase quantity, not installed quantity." }
+joints = { value = "plywood, 1/4 in", page = 92 }
+joint_webs = { value = "1/4 in thick, replaced 1/16 in webs after a hard landing", page = 89 }
+wing_mount = { value = "plywood bulkhead, 3/16 in, with two birch dowels", page = 87 }
+covering = { value = "Monokote film", page = 92 }
+not_stated = ["rib count", "total rib area"]
+
+[tail]
+layout = { value = "conventional, flat plates", page = 11 }
+horizontal_span = { value = 26, unit = "in", page = 10 }
+horizontal_chord = { value = 9.5, unit = "in", page = 10 }
+horizontal_area = { value = 208, unit = "in2", page = 11, note = "The page 10 span and chord give 247 in2." }
+vertical_height = { value = 11, unit = "in", page = 10 }
+vertical_chord = { value = 8, unit = "in", page = 10, note = "Tapered." }
+vertical_area = { value = 77, unit = "in2", page = 11 }
+structure = { value = "balsa, 1/4 x 1/4 in frame, 1/8 x 1/4 in internal members, 1/8 x 1/2 in triangular trailing edge", page = 92 }
+
+[body]
+overall_length = { value = 59.75, unit = "in", page = 10 }
+length = { value = 5.0, unit = "ft", page = 11 }
+width = { value = 4.625, unit = "in", page = 73 }
+height = { value = 4.375, unit = "in", page = 9, note = "The drawing on page 73 gives 4.275 in. Page 11 gives 9.36 in as the fuselage height, which this record does not explain." }
+main_members = { value = "balsa, 1/4 x 1/4 in, four corners", page = 73, note = "Page 92 gives balsa." }
+structure = { value = "sawtooth truss", page = 73 }
+diagonals = { value = "spruce, 1/8 x 1/8 x 36 in, 9 of", page = 92, note = "Purchase quantity." }
+main_frame_stock = { value = "balsa, 1/4 x 1/4 x 36 in, 6 of", page = 92, note = "Purchase quantity." }
+verticals_stock = { value = "balsa, 1/8 x 1/4 x 36 in, 10 of", page = 92, note = "Purchase quantity." }
+firewall = { value = "balsa, 1/4 in", page = 92 }
+
+[landing_gear]
+track = { value = 14.6, unit = "in", page = 10 }
+attachment = { value = "main gear bolted to the fuselage", page = 87 }
+
+[loads]
+cruise_load_factor = { value = 2.5, unit = "1", page = 73 }
+landing_load_factor = { value = 4.0, unit = "1", page = 73 }
+catapult_load_factor = { value = 2.0, unit = "1", page = 73 }
+max_speed = { value = 51, unit = "ft/s", page = 11 }
+cruise_speed = { value = 30, unit = "ft/s", page = 11 }
+
+[carried]
+engine_gearbox_and_propeller = { value = 10.25, unit = "oz", page = 51 }
+control_package = { value = 6.6, unit = "oz", page = 51, note = "Receiver, servos, system battery, and speed controller." }
+batteries = { value = 18, unit = "oz", page = 51, note = "Two packs of 9 oz." }
+control_rods_and_battery_cable = { value = 2, unit = "oz", page = 51, note = "The source counts these with the fuselage." }
+cargo = { value = 32, unit = "oz", page = 51 }
+balance_weight = { value = 3, unit = "oz", page = 88, note = "Added at the rear. The table on page 51 does not list it." }
