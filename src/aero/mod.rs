@@ -1,8 +1,16 @@
-//! Lift, drag, trim, stability, and stall of a [`Design`].
+//! Lift, drag, trim, stability, and stall of a [`Design`] in one flight condition.
 //!
-//! Zephyr gives the lift and induced drag of the wing and tail, and Bora gives the
-//! drag and greatest lift of their airfoils. The body, stall, and stability methods
-//! are in this module.
+//! [`Aerodynamics::forces`] gives the lift, drag, moment, and neutral point:
+//!
+//! - A vortex lattice from Zephyr gives the lift, induced drag, and moment of the wing
+//!   and tail. `geometry` lays out its nodes and `lattice` solves it.
+//! - Each strip of the lattice then takes the drag of its airfoil at its lift, from Bora
+//!   (`section`).
+//! - The fin, body, and booms add drag, and the body adds a nose-up moment (`body`).
+//!
+//! The aircraft is in trim when [`Forces::moment_about`] its centre of gravity is zero.
+//! It is stable when that centre is ahead of [`Forces::neutral_point`].
+//! [`Aerodynamics::stall`] gives the greatest lift in trim (`stall`).
 
 mod body;
 mod geometry;
@@ -18,43 +26,10 @@ pub use section::{Airfoil, Flap, SectionFlow, Sections};
 pub use stall::{Stall, WingStall};
 
 use crate::Scalar;
-use crate::design::{Design, Motor, Surface, Wing};
+use crate::design::{Body, Design, Motor, Surface, Wing};
 use crate::material::{Bound, Properties, PropertyError};
 use geometry::sheets;
-use lattice::{Lattice, Strip};
-
-#[derive(Debug, Clone, PartialEq, Error)]
-pub enum AeroError {
-    #[error("data/aerodynamics.toml: {0}")]
-    Constants(#[from] PropertyError),
-    #[error("the airfoil model failed: {0}")]
-    Section(String),
-    #[error("the vortex lattice failed: {0}")]
-    Lattice(String),
-    #[error(
-        "the airfoil at {angle:.1} degrees and Reynolds number {reynolds:.0} is outside \
-         the range of Bora, which reports a confidence of {confidence:.2}"
-    )]
-    SectionOutOfRange {
-        confidence: f64,
-        angle: f64,
-        reynolds: f64,
-    },
-    #[error("the airfoil stalls before it reaches a lift coefficient of {lift:.2}")]
-    LiftOutOfReach { lift: f64 },
-    #[error("the airfoil has no stall below 24 degrees")]
-    NoStall,
-}
-
-impl AeroError {
-    fn section(error: impl std::fmt::Display) -> Self {
-        Self::Section(error.to_string())
-    }
-
-    fn lattice(error: impl std::fmt::Display) -> Self {
-        Self::Lattice(error.to_string())
-    }
-}
+use lattice::{Flow, Lattice, drag_direction, lift_direction};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Air {
@@ -85,7 +60,7 @@ impl<T: Scalar> Flight<T> {
     }
 }
 
-/// Forces on the whole aircraft, in newtons.
+/// Forces on the whole aircraft, in newtons, and where its neutral point is.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Forces<T> {
     pub lift: T,
@@ -96,6 +71,9 @@ pub struct Forces<T> {
     pub body_drag: T,
     /// Drag of joints, gaps, hatches, antennas, and other fittings.
     pub fittings_drag: T,
+    /// Distance of the neutral point behind the nose, in metres, with the controls
+    /// held still.
+    pub neutral_point: T,
     /// Nose-up moment about the nose, in newton metres.
     moment: T,
 }
@@ -119,6 +97,183 @@ pub struct Aerodynamics {
     grid: Grid,
     constants: Properties,
     factors: Factors,
+}
+
+impl Aerodynamics {
+    pub fn new(grid: Grid) -> Result<Self, AeroError> {
+        let constants = Properties::parse(include_str!("../../data/aerodynamics.toml"))?;
+        Ok(Self {
+            sections: Sections::new()?,
+            grid,
+            factors: Factors::read(&constants)?,
+            constants,
+        })
+    }
+
+    pub fn forces<T: Scalar>(
+        &self,
+        design: &Design<T>,
+        flight: &Flight<T>,
+    ) -> Result<Forces<T>, AeroError> {
+        let mut lattice = Lattice::new(sheets(design, self.grid, flight.tail_angle))?;
+        let flow = lattice.solve(flight.angle.re())?;
+
+        // The wing and tail. The lattice gives the lift, induced drag, and moment, and
+        // each strip takes the drag of its airfoil at the lift that the lattice gives it.
+        let (strip_drag, drag_weights) = self.strip_drag(design, flight, &flow)?;
+        let up = lift_direction(flight.angle);
+        let along = drag_direction(flight.angle);
+        let (force, moment) = flow.totals();
+        let [lift_change, drag_change, moment_change, surface_change] = flow
+            .changes([
+                flow.force_weights(&up),
+                flow.force_weights(&along),
+                flow.moment_weights(),
+                flow.strip_weights(&drag_weights),
+            ])?
+            .map(|change| change.at(flight.angle));
+        let lift = up.dot(&force) + lift_change;
+        let neutral_point = neutral_point(
+            &mut lattice,
+            &design.body,
+            flight.angle,
+            lift,
+            moment_change + moment.y,
+        )?;
+
+        let pressure = flight.dynamic_pressure();
+        let surface_drag = (strip_drag + surface_change + self.fin_drag(design, flight)?)
+            * pressure
+            * self.factors.surface_drag;
+        let body_drag = body::drag_area(&design.body, flight) * pressure * self.factors.body_drag;
+        let upset = body::upsetting_moment(&design.body) * flight.angle;
+        Ok(Forces {
+            lift: pressure * lift,
+            induced_drag: pressure * (along.dot(&force) + drag_change),
+            surface_drag,
+            body_drag,
+            fittings_drag: (surface_drag + body_drag) * self.factors.fittings_share,
+            neutral_point,
+            moment: pressure * (moment_change + upset + moment.y),
+        })
+    }
+
+    /// Drag that the gaps of raised flaps add.
+    pub fn flap_gap_drag<T: Scalar>(&self, forces: &Forces<T>) -> T {
+        forces.surface_drag * self.factors.flap_gap
+    }
+
+    /// Drag of the housing of one motor on the wing.
+    pub fn pod_drag<T: Scalar>(&self, motor: &Motor<T>, flight: &Flight<T>) -> T {
+        let diameter = motor.mass.powf(1.0 / 3.0) * self.factors.pod_diameter;
+        let frontal_area = diameter * diameter * (std::f64::consts::PI / 4.0);
+        flight.dynamic_pressure() * frontal_area * self.factors.pod_drag
+    }
+
+    /// Area of a V tail, divided by that of the level tail and the fin that it replaces.
+    pub fn vee_tail_area(&self) -> f64 {
+        self.factors.vee_tail_area
+    }
+
+    pub fn sections(&self) -> &Sections {
+        &self.sections
+    }
+
+    pub(crate) fn constants(&self) -> &Properties {
+        &self.constants
+    }
+
+    /// The same model with one constant a `share` of the way to an end of its range.
+    pub(crate) fn shifted(&self, name: &str, bound: Bound, share: f64) -> Result<Self, AeroError> {
+        let constants = self.constants.shifted(name, bound, share)?;
+        Ok(Self {
+            factors: Factors::read(&constants)?,
+            constants,
+            ..self.clone()
+        })
+    }
+
+    /// Airfoil drag of the wing and tail, divided by dynamic pressure, with each strip
+    /// at the lift that `flow` gives it.
+    ///
+    /// The strip forces in `flow` are plain numbers, so the first value lacks how the
+    /// drag varies with them. The second value is the growth of the drag with the force
+    /// on each strip. [`Flow::strip_weights`] takes it to find that variation.
+    fn strip_drag<T: Scalar>(
+        &self,
+        design: &Design<T>,
+        flight: &Flight<T>,
+        flow: &Flow<'_, T>,
+    ) -> Result<(T, Vec<Vec3>), AeroError> {
+        let up = lift_direction(flight.angle);
+        let airfoils = [wing_airfoil(&design.wing), symmetric(&design.tail.surface)];
+        let mut drag = T::from(0.0);
+        let mut weights = Vec::new();
+        for strip in flow.strips() {
+            let section = self.sections.at_lift(
+                &airfoils[strip.sheet],
+                Flap::Up,
+                flight.reynolds(strip.chord),
+                strip.lift(&up) / strip.area,
+            )?;
+            // Both halves.
+            drag += section.drag * strip.area * 2.0;
+            weights.push(strip.across(&up) * section.drag_per_lift);
+        }
+        Ok((drag, weights))
+    }
+
+    /// Airfoil drag of the fin, divided by dynamic pressure. The fin makes no lift in
+    /// straight flight.
+    fn fin_drag<T: Scalar>(&self, design: &Design<T>, flight: &Flight<T>) -> Result<T, AeroError> {
+        let Some(fin) = &design.tail.fin else {
+            return Ok(T::from(0.0));
+        };
+        let reynolds = flight.reynolds(fin.mean_chord());
+        let section = self
+            .sections
+            .at_angle(&symmetric(fin), Flap::Up, reynolds, T::from(0.0))?;
+        Ok(section.drag * fin.area())
+    }
+}
+
+/// Where the moment stays the same as the angle of attack grows, as a distance behind
+/// the nose. `lift` and `moment` are those of the lattice at `angle`, divided by dynamic
+/// pressure. A second solution at a larger angle gives their slopes.
+fn neutral_point<T: Scalar>(
+    lattice: &mut Lattice<T>,
+    body: &Body<T>,
+    angle: T,
+    lift: T,
+    moment: T,
+) -> Result<T, AeroError> {
+    /// Change in angle of attack, in radians.
+    const STEP: f64 = 0.02;
+    let more = angle + STEP;
+    let flow = lattice.solve(more.re())?;
+    let up = lift_direction(more);
+    let (force, nose_moment) = flow.totals();
+    let [lift_change, moment_change] = flow
+        .changes([flow.force_weights(&up), flow.moment_weights()])?
+        .map(|change| change.at(more));
+    let more_lift = up.dot(&force) + lift_change;
+    let more_moment = moment_change + nose_moment.y;
+    let upset = body::upsetting_moment(body) * STEP;
+    Ok(-(more_moment - moment + upset) / (more_lift - lift))
+}
+
+fn wing_airfoil<T: Scalar>(wing: &Wing<T>) -> Airfoil<T> {
+    Airfoil {
+        camber: wing.camber,
+        thickness_ratio: wing.surface.thickness_ratio,
+    }
+}
+
+fn symmetric<T: Scalar>(surface: &Surface<T>) -> Airfoil<T> {
+    Airfoil {
+        camber: T::from(0.0),
+        thickness_ratio: surface.thickness_ratio,
+    }
 }
 
 /// The constants in `data/aerodynamics.toml`.
@@ -151,182 +306,35 @@ impl Factors {
     }
 }
 
-impl Aerodynamics {
-    pub fn new(grid: Grid) -> Result<Self, AeroError> {
-        let constants = Properties::parse(include_str!("../../data/aerodynamics.toml"))?;
-        Ok(Self {
-            sections: Sections::new()?,
-            grid,
-            factors: Factors::read(&constants)?,
-            constants,
-        })
-    }
-
-    pub(crate) fn constants(&self) -> &Properties {
-        &self.constants
-    }
-
-    /// The same model with one constant a `share` of the way to an end of its range.
-    pub(crate) fn shifted(&self, name: &str, bound: Bound, share: f64) -> Result<Self, AeroError> {
-        let constants = self.constants.shifted(name, bound, share)?;
-        Ok(Self {
-            factors: Factors::read(&constants)?,
-            constants,
-            ..self.clone()
-        })
-    }
-
-    /// Drag that the gaps of raised flaps add.
-    pub fn flap_gap_drag<T: Scalar>(&self, forces: &Forces<T>) -> T {
-        forces.surface_drag * self.factors.flap_gap
-    }
-
-    /// Drag of the housing of one motor on the wing.
-    pub fn pod_drag<T: Scalar>(&self, motor: &Motor<T>, flight: &Flight<T>) -> T {
-        let diameter = motor.mass.powf(1.0 / 3.0) * self.factors.pod_diameter;
-        let frontal_area = diameter * diameter * (std::f64::consts::PI / 4.0);
-        flight.dynamic_pressure() * frontal_area * self.factors.pod_drag
-    }
-
-    /// Area of a V tail, divided by that of the level tail and the fin that it replaces.
-    pub fn vee_tail_area(&self) -> f64 {
-        self.factors.vee_tail_area
-    }
-
-    pub fn sections(&self) -> &Sections {
-        &self.sections
-    }
-
-    pub fn forces<T: Scalar>(
-        &self,
-        design: &Design<T>,
-        flight: &Flight<T>,
-    ) -> Result<Forces<T>, AeroError> {
-        let mut lattice = Lattice::new(sheets(design, self.grid, flight.tail_angle))?;
-        let flow = lattice.solve(flight.angle.re())?;
-
-        // The strip forces are plain numbers here. `changes` adds how they vary.
-        let [up, along] = [lift_direction(flight.angle), drag_direction(flight.angle)];
-        let airfoils = [wing_airfoil(&design.wing), symmetric(&design.tail.surface)];
-        let mut surface_drag = T::from(0.0);
-        let mut drag_weights = Vec::new();
-        for strip in flow.strips() {
-            let section = self.sections.at_lift(
-                &airfoils[strip.sheet],
-                Flap::Up,
-                flight.reynolds(strip.chord),
-                strip_lift(&up, &strip) / strip.area,
-            )?;
-            surface_drag += section.drag * strip.area * 2.0;
-            let direction = strip_direction(&up, &strip).map(|x| x.re());
-            drag_weights.push(Vec3::from(direction) * section.drag_per_lift);
-        }
-        let (force, moment) = flow.totals();
-        let zero = Vec3::zeros();
-        let [lift_change, drag_change, moment_change, surface_change] = flow
-            .changes([
-                flow.total_weights(real(&up), zero),
-                flow.total_weights(real(&along), zero),
-                flow.total_weights(zero, Vec3::y()),
-                flow.strip_weights(&drag_weights),
-            ])?
-            .map(|change| change.shape + (flight.angle - flight.angle.re()) * change.per_angle);
-
-        // The fin makes no lift in straight flight.
-        let fin_drag = match &design.tail.fin {
-            Some(fin) => {
-                let reynolds = flight.reynolds(fin.mean_chord());
-                let airfoil = symmetric(fin);
-                let section = self
-                    .sections
-                    .at_angle(&airfoil, Flap::Up, reynolds, T::from(0.0))?;
-                section.drag * fin.area()
-            }
-            None => T::from(0.0),
-        };
-        let pressure = flight.dynamic_pressure();
-        let upset = body::upsetting_moment(&design.body) * flight.angle;
-        let surface_drag =
-            (surface_drag + surface_change + fin_drag) * pressure * self.factors.surface_drag;
-        let body_drag = body::drag_area(&design.body, flight) * pressure * self.factors.body_drag;
-        Ok(Forces {
-            lift: pressure * (dot(&up, &force) + lift_change),
-            induced_drag: pressure * (dot(&along, &force) + drag_change),
-            surface_drag,
-            body_drag,
-            fittings_drag: (surface_drag + body_drag) * self.factors.fittings_share,
-            moment: pressure * (moment_change + upset + moment.y),
-        })
-    }
-
-    /// Distance of the neutral point behind the nose, with the controls held still.
-    pub fn neutral_point<T: Scalar>(
-        &self,
-        design: &Design<T>,
-        flight: &Flight<T>,
-    ) -> Result<T, AeroError> {
-        /// Change in angle of attack, in radians.
-        const STEP: f64 = 0.02;
-        let mut lattice = Lattice::new(sheets(design, self.grid, flight.tail_angle))?;
-        let mut loads_at = |angle: T| {
-            let up = lift_direction(angle);
-            let flow = lattice.solve(angle.re())?;
-            let (force, moment) = flow.totals();
-            let changes = flow.changes([
-                flow.total_weights(real(&up), Vec3::zeros()),
-                flow.total_weights(Vec3::zeros(), Vec3::y()),
-            ])?;
-            let [lift, moment_change] =
-                changes.map(|change| change.shape + (angle - angle.re()) * change.per_angle);
-            Ok::<_, AeroError>((dot(&up, &force) + lift, moment_change + moment.y))
-        };
-        let (lift, moment) = loads_at(flight.angle)?;
-        let (more_lift, more_moment) = loads_at(flight.angle + STEP)?;
-        let upset = body::upsetting_moment(&design.body) * STEP;
-        Ok(-(more_moment - moment + upset) / (more_lift - lift))
-    }
+#[derive(Debug, Clone, PartialEq, Error)]
+pub enum AeroError {
+    #[error("data/aerodynamics.toml: {0}")]
+    Constants(#[from] PropertyError),
+    #[error("the airfoil model failed: {0}")]
+    Section(String),
+    #[error("the vortex lattice failed: {0}")]
+    Lattice(String),
+    #[error(
+        "the airfoil at {angle:.1} degrees and Reynolds number {reynolds:.0} is outside \
+         the range of Bora, which reports a confidence of {confidence:.2}"
+    )]
+    SectionOutOfRange {
+        confidence: f64,
+        angle: f64,
+        reynolds: f64,
+    },
+    #[error("the airfoil stalls before it reaches a lift coefficient of {lift:.2}")]
+    LiftOutOfReach { lift: f64 },
+    #[error("the airfoil has no stall below 24 degrees")]
+    NoStall,
 }
 
-fn wing_airfoil<T: Scalar>(wing: &Wing<T>) -> Airfoil<T> {
-    Airfoil {
-        camber: wing.camber,
-        thickness_ratio: wing.surface.thickness_ratio,
+impl AeroError {
+    fn section(error: impl std::fmt::Display) -> Self {
+        Self::Section(error.to_string())
     }
-}
 
-fn symmetric<T: Scalar>(surface: &Surface<T>) -> Airfoil<T> {
-    Airfoil {
-        camber: T::from(0.0),
-        thickness_ratio: surface.thickness_ratio,
+    fn lattice(error: impl std::fmt::Display) -> Self {
+        Self::Lattice(error.to_string())
     }
-}
-
-/// Directions in the plane of symmetry, as x and z.
-fn lift_direction<T: Scalar>(angle: T) -> [T; 2] {
-    [-angle.sin(), angle.cos()]
-}
-
-fn drag_direction<T: Scalar>(angle: T) -> [T; 2] {
-    [angle.cos(), angle.sin()]
-}
-
-fn dot<T: Scalar>(direction: &[T; 2], force: &Vec3) -> T {
-    direction[0] * force.x + direction[1] * force.z
-}
-
-/// Across the air and the span of a strip on the right half. `up` is the lift direction of
-/// the whole aircraft.
-fn strip_direction<T: Scalar>(up: &[T; 2], strip: &Strip<T>) -> [T; 3] {
-    let [cos, sin] = strip.dihedral;
-    [up[0] * cos, -up[1] * sin, up[1] * cos]
-}
-
-/// Lift of a strip, divided by dynamic pressure.
-fn strip_lift<T: Scalar>(up: &[T; 2], strip: &Strip<T>) -> T {
-    let [x, y, z] = strip_direction(up, strip);
-    x * strip.force.x + y * strip.force.y + z * strip.force.z
-}
-
-fn real<T: Scalar>(direction: &[T; 2]) -> Vec3 {
-    Vec3::new(direction[0].re(), 0.0, direction[1].re())
 }

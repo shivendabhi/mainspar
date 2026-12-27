@@ -10,9 +10,9 @@ use zephyr_vlm::core::Vec3;
 
 use crate::Scalar;
 use crate::aero::geometry::{flap_share, strip_edge, wing_sheet};
-use crate::aero::lattice::{Flow, Lattice};
+use crate::aero::lattice::{Direction, Flow, Lattice, lift_direction};
 use crate::aero::section::{Airfoil, FLAP_HINGE, Flap};
-use crate::aero::{AeroError, Aerodynamics, Air, body, dot, lift_direction, real, wing_airfoil};
+use crate::aero::{AeroError, Aerodynamics, Air, body, wing_airfoil};
 use crate::design::{Design, Lift, Wing};
 
 /// The wing alone at its stall.
@@ -101,8 +101,8 @@ impl Aerodynamics {
             let margin = margin(&flow, &direction, &limits);
             let [margin_change, lift_change, moment_change] = flow.changes([
                 flow.strip_weights(&margin.weights),
-                flow.total_weights(real(&direction), Vec3::zeros()),
-                flow.total_weights(Vec3::zeros(), Vec3::y()),
+                flow.force_weights(&direction),
+                flow.moment_weights(),
             ])?;
             // The lift direction turns with the angle of attack.
             let turning: f64 = flow
@@ -122,7 +122,7 @@ impl Aerodynamics {
             let direction = lift_direction(shift + angle);
             let (force, moment) = flow.totals();
             let pressure = 0.5 * air.density * airspeed * airspeed;
-            let lift = dot(&direction, &force) + lift_change.shape + shift * lift_change.per_angle;
+            let lift = direction.dot(&force) + lift_change.shape + shift * lift_change.per_angle;
             let moment = moment_change.shape + shift * moment_change.per_angle + moment.y;
             return Ok(WingStall {
                 angle: shift + angle,
@@ -216,14 +216,14 @@ impl Aerodynamics {
     }
 }
 
-fn margin<T: Scalar>(flow: &Flow<'_, T>, direction: &[T; 2], limits: &[T]) -> Margin<T> {
+fn margin<T: Scalar>(flow: &Flow<'_, T>, direction: &Direction<T>, limits: &[T]) -> Margin<T> {
     /// Larger values bring the smooth minimum closer to the true one.
     const SHARPNESS: f64 = 60.0;
     let strips = flow.strips();
     let left: Vec<T> = strips
         .iter()
         .zip(limits)
-        .map(|(strip, limit)| *limit - dot(direction, &strip.force) / strip.area)
+        .map(|(strip, limit)| *limit - direction.dot(&strip.force) / strip.area)
         .collect();
     let least = left.iter().map(|x| x.re()).fold(f64::INFINITY, f64::min);
     let shares: Vec<T> = left
@@ -245,7 +245,7 @@ fn margin<T: Scalar>(flow: &Flow<'_, T>, direction: &[T; 2], limits: &[T]) -> Ma
             let share = share.re() / total.re();
             let by_margin = share * (1.0 - SHARPNESS * (x.re() - value.re()));
             // `strip_weights` counts each strip twice, for its mirror image.
-            real(direction) * (-0.5 * by_margin / strip.area.re())
+            direction.plain() * (-0.5 * by_margin / strip.area.re())
         })
         .collect();
     Margin { value, weights }

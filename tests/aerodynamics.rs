@@ -161,6 +161,7 @@ fn force_gradients_match_a_numerical_check() {
     check!("body drag", |f: Forces<_>| f.body_drag);
     check!("fittings drag", |f: Forces<_>| f.fittings_drag);
     check!("moment", moment_about_middle);
+    check!("neutral point", |f: Forces<_>| f.neutral_point);
     check!("V tail lift", vee_aircraft, |f: Forces<_>| f.lift);
     check!("V tail drag", vee_aircraft, |f: Forces<_>| f.surface_drag);
     check!("V tail moment", vee_aircraft, moment_about_middle);
@@ -221,24 +222,6 @@ fn a_leaning_tail_loses_lift_as_the_square_of_the_cosine() {
 }
 
 #[test]
-fn neutral_point_gradients_match_a_numerical_check() {
-    let model = Aerodynamics::new(Grid::COARSE).unwrap();
-    let (value, exact) = gradient(
-        |x: SVector<_, VARIABLES>| {
-            let (design, flight) = aircraft(x.as_slice());
-            model.neutral_point(&design, &flight).unwrap()
-        },
-        &point(),
-    );
-    println!("neutral point {value}");
-    let numerical = |x: &[f64; VARIABLES]| {
-        let (design, flight) = aircraft(x);
-        model.neutral_point(&design, &flight).unwrap()
-    };
-    assert_gradient("neutral point", numerical, &exact);
-}
-
-#[test]
 fn stall_gradients_match_a_numerical_check() {
     let model = Aerodynamics::new(Grid::COARSE).unwrap();
     for lift in [Lift::Plain, Lift::Flapped] {
@@ -290,7 +273,7 @@ fn the_coarse_grid_agrees_with_the_fine_one() {
             forces.lift,
             forces.induced_drag,
             flapped.unwrap().lift(),
-            model.neutral_point(&design, &flight).unwrap(),
+            forces.neutral_point,
         ]
     });
     for (coarse, fine) in coarse.iter().zip(fine) {
@@ -318,7 +301,7 @@ fn neutral_point_and_moment_match_a_hand_calculation() {
     // Twice the volume of the body, which fills 0.8^2 of its box.
     let body = 2.0 * 0.15 * 0.15 * 1.1 * 0.64;
     let expected = (wing * 0.45 + tail * (0.45 + 0.95) - body) / (wing + tail);
-    let actual = model.neutral_point(&design, &flight).unwrap();
+    let actual = model.forces(&design, &flight).unwrap().neutral_point;
     println!("neutral point {actual:.4} m, by hand {expected:.4} m");
     assert!((actual - expected).abs() < 0.10 * 0.25);
 

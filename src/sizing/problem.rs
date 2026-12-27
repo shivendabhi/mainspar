@@ -87,7 +87,6 @@ impl<'a> Problem<'a> {
             return Err(SizingError::NoLift);
         }
         let centre = -forces.moment_about(T::from(0.0)) / forces.lift;
-        let neutral_point = aerodynamics.neutral_point(&design, &cruise)?;
         let stall = aerodynamics.stall(
             &design,
             self.concept.lift,
@@ -112,7 +111,7 @@ impl<'a> Problem<'a> {
         let performance = Performance {
             lift: forces.lift,
             drag: self.drag(&design, &cruise, &forces),
-            static_margin: (neutral_point - centre) / design.wing.surface.mean_chord(),
+            static_margin: (forces.neutral_point - centre) / design.wing.surface.mean_chord(),
             stall,
             cruise_shaft_speed: unknowns.cruise_shaft_speed,
             cruise_power,

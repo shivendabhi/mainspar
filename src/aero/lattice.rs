@@ -52,6 +52,61 @@ pub(super) struct Strip<T> {
     pub force: Vec3,
 }
 
+impl<T: Scalar> Strip<T> {
+    /// Lift of the strip divided by dynamic pressure, for the lift direction `up` of
+    /// the whole aircraft.
+    pub fn lift(&self, up: &Direction<T>) -> T {
+        let [x, y, z] = self.normal(up);
+        x * self.force.x + y * self.force.y + z * self.force.z
+    }
+
+    /// The direction of [`Self::lift`], without gradients.
+    pub fn across(&self, up: &Direction<T>) -> Vec3 {
+        Vec3::from(self.normal(up).map(|x| x.re()))
+    }
+
+    /// Across the air and the span of the strip.
+    fn normal(&self, up: &Direction<T>) -> [T; 3] {
+        let [cos, sin] = self.dihedral;
+        [up.x * cos, -up.z * sin, up.z * cos]
+    }
+}
+
+/// A direction in the plane of symmetry. x points back and z up.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Direction<T> {
+    pub x: T,
+    pub z: T,
+}
+
+impl<T: Scalar> Direction<T> {
+    /// Part of a force in this direction.
+    pub fn dot(&self, force: &Vec3) -> T {
+        self.x * force.x + self.z * force.z
+    }
+
+    /// The direction without gradients.
+    pub fn plain(&self) -> Vec3 {
+        Vec3::new(self.x.re(), 0.0, self.z.re())
+    }
+}
+
+/// Where lift points at an angle of attack in radians.
+pub(super) fn lift_direction<T: Scalar>(angle: T) -> Direction<T> {
+    Direction {
+        x: -angle.sin(),
+        z: angle.cos(),
+    }
+}
+
+/// Where drag points at an angle of attack in radians.
+pub(super) fn drag_direction<T: Scalar>(angle: T) -> Direction<T> {
+    Direction {
+        x: angle.cos(),
+        z: angle.sin(),
+    }
+}
+
 /// The flow at one angle of attack.
 pub(super) struct Flow<'a, T> {
     lattice: &'a Lattice<T>,
@@ -71,6 +126,14 @@ pub(super) struct Change<T> {
     pub shape: T,
     /// With the angle of attack, per radian.
     pub per_angle: f64,
+}
+
+impl<T: Scalar> Change<T> {
+    /// The whole change, where the real part of `angle` is the angle that was solved.
+    /// Its real part is zero.
+    pub fn at(&self, angle: T) -> T {
+        self.shape + (angle - angle.re()) * self.per_angle
+    }
 }
 
 pub(super) struct Lattice<T> {
@@ -171,8 +234,18 @@ impl<T: Scalar> Flow<'_, T> {
         Weights(all)
     }
 
+    /// Weights for the part of the total force in a direction.
+    pub fn force_weights(&self, direction: &Direction<T>) -> Weights {
+        self.total_weights(direction.plain(), Vec3::zeros())
+    }
+
+    /// Weights for the total nose-up moment about the nose.
+    pub fn moment_weights(&self) -> Weights {
+        self.total_weights(Vec3::zeros(), Vec3::y())
+    }
+
     /// The same weights on every strip of both halves.
-    pub fn total_weights(&self, force: Vec3, moment: Vec3) -> Weights {
+    fn total_weights(&self, force: Vec3, moment: Vec3) -> Weights {
         let count = self.loads.0.len();
         Weights(StripLoadCotangent {
             force: vec![force; count],
@@ -185,6 +258,9 @@ impl<T: Scalar> Flow<'_, T> {
         (self.loads.0.iter().sum(), self.loads.1.iter().sum())
     }
 
+    /// How each weighted sum changes with the shape and the angle of attack. Zephyr
+    /// gives the gradient with respect to each mesh node, and this chains it to the
+    /// gradients of the nodes.
     pub fn changes<const N: usize>(
         &self,
         weights: [Weights; N],
