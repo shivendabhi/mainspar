@@ -178,10 +178,11 @@ fn without_thinnest_gauges() -> Properties {
     properties
 }
 
-fn requirements(manoeuvre_factor: f64) -> LoadRequirements {
+fn requirements<T: Scalar>(manoeuvre_factor: f64) -> LoadRequirements<T> {
     LoadRequirements {
         manoeuvre_factor,
-        airspeed: 100.0,
+        // Fast enough that stall never caps the load factor.
+        airspeed: T::from(100.0),
         air_density: 1.225,
         gust_speed: 0.0,
         safety_factor: 1.5,
@@ -201,7 +202,7 @@ fn weigh<T: Scalar>(
     mass_list(
         &design(x, sample),
         construction,
-        &requirements(load_factor).at_airspeed(T::from(100.0)),
+        &requirements(load_factor),
         x[0],
         &[],
     )
@@ -283,35 +284,88 @@ fn spars_sized_by_strength_follow_the_square_cube_law() {
     }
 }
 
+/// Airspeed, gust speed, and tip deflection limit. Together with the loads above, they
+/// reach gusts, stall, and spars that the deflection sizes.
+const LOAD_CASES: [(f64, f64, Option<f64>); 4] = [
+    (100.0, 0.0, None),
+    (25.0, 0.0, Some(0.02)),
+    (25.0, 6.0, None),
+    (14.0, 15.0, None),
+];
+
+/// The total mass, or its moment about the nose, which also depends on the positions.
+fn measure<T: Scalar>(list: &MassList<T>, moment: bool) -> T {
+    if moment {
+        list.items
+            .iter()
+            .map(|item| item.mass * item.position[0])
+            .sum()
+    } else {
+        list.total()
+    }
+}
+
+fn assert_gradient_matches(
+    sample: &Sample,
+    construction: &Construction,
+    (airspeed, gust_speed, max_tip_deflection): (f64, f64, Option<f64>),
+    moment: bool,
+) {
+    fn weigh_at<T: Scalar>(
+        x: &[T],
+        sample: &Sample,
+        construction: &Construction,
+        (airspeed, gust_speed, max_tip_deflection): (f64, f64, Option<f64>),
+    ) -> MassList<T> {
+        let requirements = LoadRequirements {
+            airspeed: T::from(airspeed),
+            gust_speed,
+            max_tip_deflection,
+            ..requirements(sample.load_factor)
+        };
+        mass_list(&design(x, sample), construction, &requirements, x[0], &[])
+    }
+    let case = (airspeed, gust_speed, max_tip_deflection);
+    let value = |x: &Point| measure(&weigh_at(x, sample, construction, case), moment);
+    let (dual_value, exact) = gradient(
+        |x: SVector<_, VARIABLES>| {
+            measure(&weigh_at(x.as_slice(), sample, construction, case), moment)
+        },
+        &SVector::from(sample.point),
+    );
+    let nominal = value(&sample.point);
+    assert!((dual_value / nominal - 1.0).abs() < 1e-12);
+    for index in 0..VARIABLES {
+        let step = sample.point[index] * 1e-5;
+        let at = |offset: f64| {
+            let mut x = sample.point;
+            x[index] += offset * step;
+            value(&x)
+        };
+        let (forward, backward) = ((at(1.0) - nominal) / step, (nominal - at(-1.0)) / step);
+        // The slope jumps where a load takes over from a thinnest gauge.
+        let (low, high) = (forward.min(backward), forward.max(backward));
+        let slack = 1e-5 * (nominal / sample.point[index] + exact[index].abs());
+        assert!(
+            (low - slack..=high + slack).contains(&exact[index]),
+            "variable {index}: {} is not in {low} to {high} for {sample:?} in {case:?}",
+            exact[index]
+        );
+    }
+}
+
 #[test]
 fn gradients_match_numerical_differences() {
-    for_each_design(|sample, construction, list| {
-        let (total, exact) = gradient(
-            |x: SVector<_, VARIABLES>| {
-                weigh(x.as_slice(), sample, construction, sample.load_factor).total()
-            },
-            &SVector::from(sample.point),
-        );
-        assert!((total / list.total() - 1.0).abs() < 1e-12);
-        for index in 0..VARIABLES {
-            let step = sample.point[index] * 1e-5;
-            let at = |offset: f64| {
-                let mut x = sample.point;
-                x[index] += offset * step;
-                weigh(&x, sample, construction, sample.load_factor).total()
-            };
-            let (above, below) = (at(1.0), at(-1.0));
-            let (forward, backward) = ((above - total) / step, (total - below) / step);
-            // The slope jumps where a load takes over from a thinnest gauge.
-            let (low, high) = (forward.min(backward), forward.max(backward));
-            let slack = 1e-5 * (total / sample.point[index] + exact[index].abs());
-            assert!(
-                (low - slack..=high + slack).contains(&exact[index]),
-                "variable {index}: {} is not in {low} to {high} for {sample:?}",
-                exact[index]
-            );
+    let properties = Properties::standard();
+    for construction in WINGS.map(|wing| construction(wing, &properties)) {
+        for sample in samples() {
+            for case in LOAD_CASES {
+                for moment in [false, true] {
+                    assert_gradient_matches(&sample, &construction, case, moment);
+                }
+            }
         }
-    });
+    }
 }
 
 /// The search for the takeoff mass settles only if each extra kilogram carried
