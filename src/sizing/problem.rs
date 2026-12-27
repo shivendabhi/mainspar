@@ -4,8 +4,8 @@ use nalgebra::{Const, SVector, U1};
 use num_dual::{Derivative, DualSVec64};
 
 use crate::Scalar;
-use crate::aero::{Flight, Forces};
-use crate::design::{Aircraft, Concept, Design, Drag, Lift, Motors, Performance};
+use crate::aero::Flight;
+use crate::design::{Aircraft, Concept, Performance};
 use crate::material::Estimate;
 use crate::optimize::Values;
 use crate::sizing::geometry::CLEARANCE;
@@ -82,7 +82,7 @@ impl<'a> Problem<'a> {
             angle: unknowns.angle,
             tail_angle: unknowns.tail_angle,
         };
-        let forces = aerodynamics.forces(&design, &cruise)?;
+        let forces = aerodynamics.forces(&design, self.concept, &cruise)?;
         if forces.lift.re() <= 0.0 {
             return Err(SizingError::NoLift);
         }
@@ -110,7 +110,7 @@ impl<'a> Problem<'a> {
 
         let performance = Performance {
             lift: forces.lift,
-            drag: self.drag(&design, &cruise, &forces),
+            drag: forces.drag,
             static_margin: (forces.neutral_point - centre) / design.wing.surface.mean_chord(),
             stall,
             cruise_shaft_speed: unknowns.cruise_shaft_speed,
@@ -151,29 +151,6 @@ impl<'a> Problem<'a> {
             requirements,
             at_model_limit: self.at_model_limit(unknowns),
         })
-    }
-
-    fn drag<T: Scalar>(
-        &self,
-        design: &Design<T>,
-        cruise: &Flight<T>,
-        forces: &Forces<T>,
-    ) -> Drag<T> {
-        let aerodynamics = &self.models.aerodynamics;
-        Drag {
-            induced: forces.induced_drag,
-            surfaces: forces.surface_drag,
-            body: forces.body_drag,
-            fittings: forces.fittings_drag,
-            flap_gaps: match self.concept.lift {
-                Lift::Plain => T::from(0.0),
-                Lift::Flapped => aerodynamics.flap_gap_drag(forces),
-            },
-            pods: match self.concept.motors {
-                Motors::One => T::from(0.0),
-                Motors::Two => aerodynamics.pod_drag(&design.power.motor, cruise) * 2.0,
-            },
-        }
     }
 
     fn at_model_limit<T: Scalar>(&self, unknowns: &Unknowns<T>) -> Vec<&'static str> {

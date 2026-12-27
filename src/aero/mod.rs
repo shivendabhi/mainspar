@@ -6,7 +6,8 @@
 //!   and tail. `geometry` lays out its nodes and `lattice` solves it.
 //! - Each strip of the lattice then takes the drag of its airfoil at its lift, from Bora
 //!   (`section`).
-//! - The fin, body, and booms add drag, and the body adds a nose-up moment (`body`).
+//! - The fin, body, booms, fittings, flaps, and motor pods add drag, and the body adds a
+//!   nose-up moment (`body`).
 //!
 //! The aircraft is in trim when [`Forces::moment_about`] its centre of gravity is zero.
 //! It is stable when that centre is ahead of [`Forces::neutral_point`].
@@ -26,7 +27,7 @@ pub use section::{Airfoil, Flap, SectionFlow, Sections};
 pub use stall::{Stall, WingStall};
 
 use crate::Scalar;
-use crate::design::{Body, Design, Motor, Surface, Wing};
+use crate::design::{Body, Concept, Design, Drag, Lift, Motor, Motors, Surface, Wing};
 use crate::material::{Bound, Properties, PropertyError};
 use geometry::sheets;
 use lattice::{Flow, Lattice, drag_direction, lift_direction};
@@ -66,13 +67,7 @@ impl<T: Scalar> Flight<T> {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Forces<T> {
     pub lift: T,
-    pub induced_drag: T,
-    /// Airfoil drag of the wing and the tail surfaces.
-    pub surface_drag: T,
-    /// Drag of the body and the booms.
-    pub body_drag: T,
-    /// Drag of joints, gaps, hatches, antennas, and other fittings.
-    pub fittings_drag: T,
+    pub drag: Drag<T>,
     /// Distance of the neutral point behind the nose, in metres, with the controls
     /// held still.
     pub neutral_point: T,
@@ -81,10 +76,6 @@ pub struct Forces<T> {
 }
 
 impl<T: Scalar> Forces<T> {
-    pub fn drag(&self) -> T {
-        self.induced_drag + self.surface_drag + self.body_drag + self.fittings_drag
-    }
-
     /// Nose-up moment about a point at a distance behind the nose. An aircraft is
     /// in trim when the moment about its centre of gravity is zero.
     pub fn moment_about(&self, x: T) -> T {
@@ -116,6 +107,7 @@ impl Aerodynamics {
     pub fn forces<T: Scalar>(
         &self,
         design: &Design<T>,
+        concept: Concept,
         flight: &Flight<T>,
     ) -> Result<Forces<T>, AeroError> {
         let mut lattice = Lattice::new(sheets(design, self.grid, flight.tail_angle))?;
@@ -145,32 +137,31 @@ impl Aerodynamics {
         )?;
 
         let pressure = flight.dynamic_pressure();
-        let surface_drag = (strip_drag + surface_change + self.fin_drag(design, flight)?)
+        let surfaces = (strip_drag + surface_change + self.fin_drag(design, flight)?)
             * pressure
             * self.factors.surface_drag;
-        let body_drag = body::drag_area(&design.body, flight) * pressure * self.factors.body_drag;
+        let body = body::drag_area(&design.body, flight) * pressure * self.factors.body_drag;
+        let drag = Drag {
+            induced: pressure * (along.dot(&force) + drag_change),
+            surfaces,
+            body,
+            fittings: (surfaces + body) * self.factors.fittings_share,
+            flap_gaps: match concept.lift {
+                Lift::Plain => T::from(0.0),
+                Lift::Flapped => surfaces * self.factors.flap_gap,
+            },
+            pods: match concept.motors {
+                Motors::One => T::from(0.0),
+                Motors::Two => self.pod_drag(&design.power.motor, flight) * 2.0,
+            },
+        };
         let upset = body::upsetting_moment(&design.body) * flight.angle;
         Ok(Forces {
             lift: pressure * lift,
-            induced_drag: pressure * (along.dot(&force) + drag_change),
-            surface_drag,
-            body_drag,
-            fittings_drag: (surface_drag + body_drag) * self.factors.fittings_share,
+            drag,
             neutral_point,
             moment: pressure * (moment_change + upset + moment.y),
         })
-    }
-
-    /// Drag that the gaps of raised flaps add.
-    pub fn flap_gap_drag<T: Scalar>(&self, forces: &Forces<T>) -> T {
-        forces.surface_drag * self.factors.flap_gap
-    }
-
-    /// Drag of the housing of one motor on the wing.
-    pub fn pod_drag<T: Scalar>(&self, motor: &Motor<T>, flight: &Flight<T>) -> T {
-        let diameter = motor.mass.powf(1.0 / 3.0) * self.factors.pod_diameter;
-        let frontal_area = diameter * diameter * (std::f64::consts::PI / 4.0);
-        flight.dynamic_pressure() * frontal_area * self.factors.pod_drag
     }
 
     /// Area of a V tail, divided by that of the level tail and the fin that it replaces.
@@ -237,6 +228,13 @@ impl Aerodynamics {
             .sections
             .at_angle(&symmetric(fin), Flap::Up, reynolds, T::from(0.0))?;
         Ok(section.drag * fin.area())
+    }
+
+    /// Drag of the housing of one motor on the wing.
+    fn pod_drag<T: Scalar>(&self, motor: &Motor<T>, flight: &Flight<T>) -> T {
+        let diameter = motor.mass.powf(1.0 / 3.0) * self.factors.pod_diameter;
+        let frontal_area = diameter * diameter * (std::f64::consts::PI / 4.0);
+        flight.dynamic_pressure() * frontal_area * self.factors.pod_drag
     }
 }
 

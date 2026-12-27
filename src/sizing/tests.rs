@@ -60,8 +60,8 @@ fn the_induced_drag_of_a_v_tail_does_not_depend_on_the_grid() {
     for point in problem.starting_points(200).unwrap() {
         let aircraft = problem.aircraft(&point).unwrap();
         let [drag, other] = [&models.aerodynamics, &shifted].map(|model| {
-            let forces = model.forces(&aircraft.design, &aircraft.cruise).unwrap();
-            forces.induced_drag
+            let forces = model.forces(&aircraft.design, concept, &aircraft.cruise);
+            forces.unwrap().drag.induced
         });
         assert!((drag / other - 1.0).abs() < 0.05, "{drag} N and {other} N");
     }
@@ -118,7 +118,7 @@ fn demands_and_balance_match_a_hand_calculation() {
 
         let forces = models
             .aerodynamics
-            .forces(design, &aircraft.cruise)
+            .forces(design, concept, &aircraft.cruise)
             .unwrap();
         let weight = forces.lift;
         let mass = weight / 9.80665;
@@ -131,12 +131,13 @@ fn demands_and_balance_match_a_hand_calculation() {
         let performance = &aircraft.performance;
         let cruise = run(performance.cruise_shaft_speed);
         let climb = run(performance.climb_shaft_speed);
-        let mut drag = forces.drag();
+        let drag = forces.drag.total();
         if motors == Motors::Two {
             // Two housings of 9 cm for a 1 kg motor, with a drag coefficient of 0.2.
             let diameter = 0.09 * design.power.motor.mass.cbrt();
             let area = 0.5 * std::f64::consts::PI * diameter.powi(2);
-            drag += 0.2 * area * 0.5 * air.density * airspeed.powi(2);
+            let pods = 0.2 * area * 0.5 * air.density * airspeed.powi(2);
+            assert!((forces.drag.pods / pods - 1.0).abs() < 1e-9);
         }
         near("thrust in cruise", 1.0 - cruise.thrust / drag);
         // Climbing at 2 m/s takes 2 W for each newton of weight.
