@@ -70,6 +70,29 @@ impl<T: Scalar> MassList<T> {
             moment / total
         }))
     }
+
+    /// Moves every line named `name` along x so that the centre of gravity of the list
+    /// lies at `x`, and returns the new x of those lines.
+    ///
+    /// The list needs a line of that name with mass.
+    pub fn balance_with(&mut self, name: &str, x: T) -> T {
+        let total = self.total();
+        let (mut mass, mut moment) = (T::from(0.0), T::from(0.0));
+        for item in &self.items {
+            if item.name.0 == name {
+                mass += item.mass;
+            } else {
+                moment += item.mass * item.position[0];
+            }
+        }
+        let position = (total * x - moment) / mass;
+        for item in &mut self.items {
+            if item.name.0 == name {
+                item.position[0] = position;
+            }
+        }
+        position
+    }
 }
 
 #[cfg(test)]
@@ -95,6 +118,29 @@ mod tests {
         for (got, want) in cg.iter().zip([1.5, -0.3, 0.6]) {
             assert!((got - want).abs() < 1e-12, "{got} is not {want}");
         }
+    }
+
+    /// 2 kg at x = 1 and 1 kg at x = 4 give 6 kg m. A centre of gravity at x = 2 with
+    /// 5 kg needs 10 kg m, so the other 2 kg go to x = 2.
+    #[test]
+    fn balance_with_moves_one_part_to_place_the_centre_of_gravity() {
+        let named = |name: &'static str, mass, x| MassItem {
+            name: name.into(),
+            ..item(mass, [x, 0.5, 0.0])
+        };
+        let mut list = MassList {
+            items: vec![
+                named("wing", 2.0, 1.0),
+                named("battery", 1.5, 0.0),
+                named("tail", 1.0, 4.0),
+                named("battery", 0.5, 7.0),
+            ],
+        };
+        assert_eq!(list.balance_with("battery", 2.0), 2.0);
+        assert_eq!(list.centre_of_gravity().unwrap()[0], 2.0);
+        assert_eq!(list.items[1].position, [2.0, 0.5, 0.0]);
+        assert_eq!(list.items[3].position, [2.0, 0.5, 0.0]);
+        assert_eq!(list.items[2].position, [4.0, 0.5, 0.0]);
     }
 
     #[test]

@@ -83,10 +83,12 @@ impl MassUpdates {
             let Some(first) = list.items.iter().position(|item| known.covers(item)) else {
                 continue;
             };
-            let (part, others): (Vec<_>, Vec<_>) =
-                list.items.into_iter().partition(|item| known.covers(item));
-            let part = MassList { items: part };
-            list.items = others;
+            let part = MassList {
+                items: list
+                    .items
+                    .extract_if(.., |item| known.covers(item))
+                    .collect(),
+            };
             let Some(position) = part.centre_of_gravity() else {
                 continue;
             };

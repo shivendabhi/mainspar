@@ -668,17 +668,8 @@ impl<'a> Aircraft<'a> {
             mass_list(design, &self.construction, loads, takeoff_mass, &equipment)?;
         let mut masses = self.brief.updates.apply(calculated.clone());
 
-        let total = masses.total();
-        let (mut battery_mass, mut moment) = (zero, zero);
-        for item in &masses.items {
-            if item.name.0 == BATTERY {
-                battery_mass += item.mass;
-            } else {
-                moment += item.mass * item.position[0];
-            }
-        }
-        let position = (total * balance - moment) / battery_mass;
-        for item in masses.items.iter_mut().chain(&mut calculated.items) {
+        let position = masses.balance_with(BATTERY, balance);
+        for item in &mut calculated.items {
             if item.name.0 == BATTERY {
                 item.position[0] = position;
             }
