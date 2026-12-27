@@ -18,7 +18,7 @@ mod polar;
 use serde::Deserialize;
 use thiserror::Error;
 
-pub use blade::{BladeGeometry, Station};
+pub use blade::{BladeGeometry, Rotor, Station};
 
 use crate::Scalar;
 use crate::aero::{AeroError, Air};
@@ -59,13 +59,6 @@ pub enum PowerError {
         airspeed: f64,
         shaft_speed: f64,
     },
-}
-
-/// Thrust and shaft torque of one propeller.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Rotor<T> {
-    pub thrust: T,
-    pub torque: T,
 }
 
 /// The power system at one airspeed and shaft speed.
@@ -179,7 +172,8 @@ impl PowerModel {
         airspeed: T,
         shaft_speed: T,
     ) -> Result<Rotor<T>, PowerError> {
-        self.rotor(
+        blade::loads(
+            &self.polar,
             geometry,
             Twist::Measured,
             diameter,
@@ -199,7 +193,8 @@ impl PowerModel {
         shaft_speed: T,
     ) -> Result<OperatingPoint<T>, PowerError> {
         let propeller = &power.propeller;
-        let mut rotor = self.rotor(
+        let mut rotor = blade::loads(
+            &self.polar,
             &self.mean_blade,
             Twist::ConstantPitch(propeller.pitch / propeller.diameter),
             propeller.diameter,
@@ -281,30 +276,6 @@ impl PowerModel {
     /// Volume of the box around the battery, in cubic metres.
     pub fn battery_volume<T: Scalar>(&self, battery: &Battery<T>) -> T {
         self.pack.volume(battery)
-    }
-
-    fn rotor<T: Scalar>(
-        &self,
-        geometry: &BladeGeometry,
-        twist: Twist<T>,
-        diameter: T,
-        air: Air,
-        airspeed: T,
-        shaft_speed: T,
-    ) -> Result<Rotor<T>, PowerError> {
-        if !(airspeed.re() >= 0.0 && shaft_speed.re() > 0.0) {
-            return Err(PowerError::Speed);
-        }
-        let (thrust, torque) = blade::loads(
-            &self.polar,
-            geometry,
-            twist,
-            diameter,
-            air,
-            airspeed,
-            shaft_speed,
-        )?;
-        Ok(Rotor { thrust, torque })
     }
 }
 

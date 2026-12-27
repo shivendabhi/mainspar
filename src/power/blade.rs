@@ -56,6 +56,13 @@ impl BladeGeometry {
     }
 }
 
+/// Thrust in newtons and shaft torque in newton metres of one propeller.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Rotor<T> {
+    pub thrust: T,
+    pub torque: T,
+}
+
 /// How the blade angle runs from hub to tip.
 #[derive(Debug, Clone, Copy)]
 pub(super) enum Twist<T> {
@@ -65,108 +72,7 @@ pub(super) enum Twist<T> {
     Measured,
 }
 
-/// What one strip sees.
-#[derive(Clone, Copy)]
-struct Strip<T> {
-    radius_fraction: f64,
-    twist: T,
-    /// Blade chord times blade count, divided by the circumference.
-    solidity: f64,
-    /// Airspeed divided by the speed of the strip.
-    speed_ratio: T,
-    reynolds: T,
-}
-
-impl<T: Scalar> Strip<T> {
-    /// Prandtl's share of the ideal momentum that the blades reach.
-    fn loss(&self, flow_angle: T) -> T {
-        let sin = flow_angle.sin();
-        let x = self.radius_fraction;
-        let edge = |distance: f64| {
-            let exponent = T::from(-0.5 * BLADES * distance) / sin;
-            exponent.exp().acos() * (2.0 / PI)
-        };
-        edge((1.0 - x) / x) * edge((x - HUB) / HUB)
-    }
-
-    /// Force coefficients along the axis and around it.
-    fn forces(&self, polar: &Polar, flow_angle: T) -> (T, T) {
-        let [lift, drag] = polar.at(self.twist - flow_angle, self.reynolds);
-        let (sin, cos) = flow_angle.sin_cos();
-        (lift * cos - drag * sin, lift * sin + drag * cos)
-    }
-
-    /// Zero at the flow angle where blade forces and momentum agree. It is below
-    /// zero for a flow angle near 0 and above zero at 90 degrees.
-    fn residual(&self, polar: &Polar, flow_angle: T) -> T {
-        let (sin, cos) = flow_angle.sin_cos();
-        let (axial, around) = self.forces(polar, flow_angle);
-        self.loss(flow_angle) * sin * 4.0 * (sin - self.speed_ratio * cos)
-            - (axial + self.speed_ratio * around) * self.solidity
-    }
-
-    fn real(&self) -> Strip<f64> {
-        Strip {
-            radius_fraction: self.radius_fraction,
-            twist: self.twist.re(),
-            solidity: self.solidity,
-            speed_ratio: self.speed_ratio.re(),
-            reynolds: self.reynolds.re(),
-        }
-    }
-
-    /// The root is found on plain numbers. One Newton step in `T` then gives it
-    /// the gradient that the residual implies.
-    fn flow_angle(&self, polar: &Polar) -> Option<T> {
-        let plain = self.real();
-        let root = bracketed_root(|angle| plain.residual(polar, angle), 1e-6, FRAC_PI_2)?;
-        let (_, slope) = first_derivative(
-            |angle: Dual64| {
-                let strip = Strip {
-                    radius_fraction: plain.radius_fraction,
-                    twist: Dual64::from(plain.twist),
-                    solidity: plain.solidity,
-                    speed_ratio: Dual64::from(plain.speed_ratio),
-                    reynolds: Dual64::from(plain.reynolds),
-                };
-                strip.residual(polar, angle)
-            },
-            root,
-        );
-        let angle = T::from(root);
-        Some(angle - self.residual(polar, angle) / slope)
-    }
-}
-
-/// Regula falsi with the Illinois change, between a negative and a positive end.
-fn bracketed_root(f: impl Fn(f64) -> f64, mut low: f64, mut high: f64) -> Option<f64> {
-    let (mut at_low, mut at_high) = (f(low), f(high));
-    if !(at_low < 0.0 && at_high > 0.0) {
-        return None;
-    }
-    let mut root = high;
-    for _ in 0..100 {
-        let next = (low * at_high - high * at_low) / (at_high - at_low);
-        let moved = (next - root).abs();
-        root = next;
-        let value = f(root);
-        if value == 0.0 || moved < 1e-12 || high - low < 1e-12 {
-            break;
-        }
-        if value < 0.0 {
-            (low, at_low) = (root, value);
-            at_high *= 0.5;
-        } else {
-            (high, at_high) = (root, value);
-            at_low *= 0.5;
-        }
-    }
-    Some(root)
-}
-
-/// Thrust in newtons and shaft torque in newton metres of one propeller.
-///
-/// `shaft_speed` is in radians per second.
+/// One propeller at one airspeed. `shaft_speed` is in radians per second.
 pub(super) fn loads<T: Scalar>(
     polar: &Polar,
     geometry: &BladeGeometry,
@@ -175,7 +81,10 @@ pub(super) fn loads<T: Scalar>(
     air: Air,
     airspeed: T,
     shaft_speed: T,
-) -> Result<(T, T), PowerError> {
+) -> Result<Rotor<T>, PowerError> {
+    if !(airspeed.re() >= 0.0 && shaft_speed.re() > 0.0) {
+        return Err(PowerError::Speed);
+    }
     let radius = diameter * 0.5;
     let mut thrust = T::from(0.0);
     let mut torque = T::from(0.0);
@@ -224,5 +133,94 @@ pub(super) fn loads<T: Scalar>(
             shaft_speed: shaft_speed.re(),
         });
     }
-    Ok((thrust, torque))
+    Ok(Rotor { thrust, torque })
+}
+
+/// What one strip sees.
+#[derive(Clone, Copy)]
+struct Strip<T> {
+    radius_fraction: f64,
+    twist: T,
+    /// Blade chord times blade count, divided by the circumference.
+    solidity: f64,
+    /// Airspeed divided by the speed of the strip.
+    speed_ratio: T,
+    reynolds: T,
+}
+
+impl<T: Scalar> Strip<T> {
+    /// Prandtl's share of the ideal momentum that the blades reach.
+    fn loss(&self, flow_angle: T) -> T {
+        let sin = flow_angle.sin();
+        let x = self.radius_fraction;
+        let edge = |distance: f64| {
+            let exponent = T::from(-0.5 * BLADES * distance) / sin;
+            exponent.exp().acos() * (2.0 / PI)
+        };
+        edge((1.0 - x) / x) * edge((x - HUB) / HUB)
+    }
+
+    /// Force coefficients along the axis and around it.
+    fn forces(&self, polar: &Polar, flow_angle: T) -> (T, T) {
+        let [lift, drag] = polar.at(self.twist - flow_angle, self.reynolds);
+        let (sin, cos) = flow_angle.sin_cos();
+        (lift * cos - drag * sin, lift * sin + drag * cos)
+    }
+
+    /// Zero at the flow angle where blade forces and momentum agree. It is below
+    /// zero for a flow angle near 0 and above zero at 90 degrees.
+    fn residual(&self, polar: &Polar, flow_angle: T) -> T {
+        let (sin, cos) = flow_angle.sin_cos();
+        let (axial, around) = self.forces(polar, flow_angle);
+        self.loss(flow_angle) * sin * 4.0 * (sin - self.speed_ratio * cos)
+            - (axial + self.speed_ratio * around) * self.solidity
+    }
+
+    /// The same strip in another type of number.
+    fn map<U>(&self, convert: impl Fn(T) -> U) -> Strip<U> {
+        Strip {
+            radius_fraction: self.radius_fraction,
+            twist: convert(self.twist),
+            solidity: self.solidity,
+            speed_ratio: convert(self.speed_ratio),
+            reynolds: convert(self.reynolds),
+        }
+    }
+
+    /// The root is found on plain numbers. One Newton step in `T` then gives it
+    /// the gradient that the residual implies.
+    fn flow_angle(&self, polar: &Polar) -> Option<T> {
+        let plain = self.map(|x| x.re());
+        let root = bracketed_root(|angle| plain.residual(polar, angle), 1e-6, FRAC_PI_2)?;
+        let dual = plain.map(Dual64::from);
+        let (_, slope) = first_derivative(|angle| dual.residual(polar, angle), root);
+        let angle = T::from(root);
+        Some(angle - self.residual(polar, angle) / slope)
+    }
+}
+
+/// Regula falsi with the Illinois change, between a negative and a positive end.
+fn bracketed_root(f: impl Fn(f64) -> f64, mut low: f64, mut high: f64) -> Option<f64> {
+    let (mut at_low, mut at_high) = (f(low), f(high));
+    if !(at_low < 0.0 && at_high > 0.0) {
+        return None;
+    }
+    let mut root = high;
+    for _ in 0..100 {
+        let next = (low * at_high - high * at_low) / (at_high - at_low);
+        let moved = (next - root).abs();
+        root = next;
+        let value = f(root);
+        if value == 0.0 || moved < 1e-12 || high - low < 1e-12 {
+            break;
+        }
+        if value < 0.0 {
+            (low, at_low) = (root, value);
+            at_high *= 0.5;
+        } else {
+            (high, at_high) = (root, value);
+            at_low *= 0.5;
+        }
+    }
+    Some(root)
 }
