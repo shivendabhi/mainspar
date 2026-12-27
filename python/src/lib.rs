@@ -6,7 +6,7 @@
 use mainspar::aero::{Aerodynamics, Grid};
 use mainspar::design::{Concept, Lift, Motors, TailShape};
 use mainspar::material::{Estimate, Properties};
-use mainspar::mission::{Mission, Payload, Rules};
+use mainspar::mission::{Mission, Rules};
 use mainspar::power::PowerModel;
 use mainspar::sizing::{Avionics, Brief, Models, Requirement, SizingError};
 use mainspar::structure::Style;
@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Input {
-    mission: MissionInput,
+    mission: Mission,
     concepts: Vec<ConceptInput>,
     style: Style,
     avionics: Avionics,
@@ -31,47 +31,11 @@ struct Input {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct MissionInput {
-    payload_mass: f64,
-    payload_size: [f64; 3],
-    distance: f64,
-    time_limit: f64,
-    headwind: f64,
-    stall_speed: f64,
-    climb_rate: f64,
-    climb_height: f64,
-    battery_reserve: f64,
-    altitude: f64,
-    temperature: f64,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct ConceptInput {
     name: String,
     flaps: bool,
     motors: u32,
     tail: TailShape,
-}
-
-impl MissionInput {
-    fn mission(&self) -> Mission {
-        Mission {
-            payload: Payload {
-                mass: self.payload_mass,
-                size: self.payload_size,
-            },
-            distance: self.distance,
-            time_limit: self.time_limit,
-            headwind: self.headwind,
-            stall_speed: self.stall_speed,
-            climb_rate: self.climb_rate,
-            climb_height: self.climb_height,
-            altitude: self.altitude,
-            temperature: self.temperature,
-            battery_reserve: self.battery_reserve,
-        }
-    }
 }
 
 impl ConceptInput {
@@ -157,7 +121,7 @@ fn solve(py: Python<'_>, input: &str) -> PyResult<String> {
         PyValueError::new_err(message.to_owned())
     })?;
     let brief = Brief {
-        mission: input.mission.mission(),
+        mission: input.mission,
         rules: input.rules,
         style: input.style,
         properties: Properties::standard(),

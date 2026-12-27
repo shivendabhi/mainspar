@@ -8,7 +8,8 @@ use crate::aero::Air;
 use crate::loads::LoadRequirements;
 
 /// A flight in one direction at a constant airspeed.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Mission {
     pub payload: Payload,
     /// Distance over the ground.
@@ -31,7 +32,8 @@ pub struct Mission {
     pub battery_reserve: f64,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Payload {
     pub mass: f64,
     /// Length, width, and height. The length lies along the body.

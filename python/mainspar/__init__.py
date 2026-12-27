@@ -240,6 +240,11 @@ class Study:
         study["rules"] = {
             name: value for name, value in study["rules"].items() if value is not None
         }
+        mission = study["mission"]
+        mission["payload"] = {
+            "mass": mission.pop("payload_mass"),
+            "size": mission.pop("payload_size"),
+        }
         summary = json.loads(_native.solve(json.dumps(study, allow_nan=False)))
         return Result(
             winner=summary["winner"],
