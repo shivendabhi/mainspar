@@ -9,12 +9,10 @@ use std::f64::consts::PI;
 use zephyr_vlm::core::Vec3;
 
 use crate::Scalar;
+use crate::aero::geometry::{flap_share, strip_edge, wing_sheet};
 use crate::aero::lattice::{Flow, Lattice};
 use crate::aero::section::{Airfoil, FLAP_HINGE, Flap};
-use crate::aero::{
-    AeroError, Aerodynamics, Air, body, dot, flap_share, lift_direction, real, strip_edge,
-    wing_airfoil, wing_sheet,
-};
+use crate::aero::{AeroError, Aerodynamics, Air, body, dot, lift_direction, real, wing_airfoil};
 use crate::design::{Design, Lift, Wing};
 
 /// The wing alone at its stall.
