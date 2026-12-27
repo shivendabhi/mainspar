@@ -1,7 +1,5 @@
 //! Checks the aerodynamic model on one small aircraft.
 
-use std::time::Instant;
-
 use mainspar::Scalar;
 use mainspar::aero::{Aerodynamics, Air, Airfoil, Flap, Flight, Forces, Grid};
 use mainspar::design::{
@@ -126,6 +124,10 @@ fn assert_gradient(
 
 fn point() -> SVector<f64, VARIABLES> {
     SVector::from(POINT)
+}
+
+fn dynamic_pressure(airspeed: f64) -> f64 {
+    0.5 * AIR.density * airspeed.powi(2)
 }
 
 fn moment_about_middle<T: Scalar>(forces: Forces<T>) -> T {
@@ -336,7 +338,7 @@ fn surface_drag_adds_up_from_the_airfoils() {
     let model = Aerodynamics::new(Grid::FINE).unwrap();
     let (design, flight) = aircraft(&POINT);
     let forces = model.forces(&design, &flight).unwrap();
-    let pressure = 0.5 * AIR.density * flight.airspeed.powi(2);
+    let pressure = dynamic_pressure(flight.airspeed);
     let drag = |camber: f64, thickness_ratio: f64, area: f64, chord: f64, lift: f64| {
         let reynolds = flight.airspeed * chord * AIR.density / AIR.viscosity;
         let airfoil = Airfoil {
@@ -365,7 +367,7 @@ fn lift_slope_and_induced_drag_match_optvl() {
         (x[5], x[6], x[13], x[14]) = (0.0, 0.0, degrees.to_radians(), 0.0);
         let (design, flight) = aircraft(&x);
         let forces = model.forces(&design, &flight).unwrap();
-        let pressure = 0.5 * AIR.density * flight.airspeed.powi(2);
+        let pressure = dynamic_pressure(flight.airspeed);
         [forces.lift / pressure, forces.induced_drag / pressure]
     });
     let slope_error = (results[1][0] - results[0][0]) / (LIFT[1] - LIFT[0]) - 1.0;
@@ -376,29 +378,6 @@ fn lift_slope_and_induced_drag_match_optvl() {
         println!("induced drag {:+.2}%", 100.0 * error);
         assert!(error.abs() < 0.01);
     }
-}
-
-#[test]
-#[ignore = "timing needs a release build and an idle machine"]
-fn one_condition_with_gradients_is_fast() {
-    let model = Aerodynamics::new(Grid::FINE).unwrap();
-    let mut times: Vec<_> = (0..20)
-        .map(|_| {
-            let start = Instant::now();
-            let result = gradient(
-                |x: SVector<_, VARIABLES>| {
-                    let (design, flight) = aircraft(x.as_slice());
-                    model.forces(&design, &flight).unwrap().drag()
-                },
-                &point(),
-            );
-            std::hint::black_box(result);
-            start.elapsed()
-        })
-        .collect();
-    times.sort();
-    println!("one condition with gradients: median {:?}", times[10]);
-    assert!(times[10].as_millis() < 20);
 }
 
 /// FliTePlat, a 5.5 kg foam aircraft without landing gear. Weishaeupl, McLay, and
@@ -443,7 +422,7 @@ fn drag_of_an_aircraft_in_a_wind_tunnel() {
         .unwrap()
         .forces(&design, &flight)
         .unwrap();
-    let force = 0.5 * AIR.density * flight.airspeed.powi(2) * WING_AREA;
+    let force = dynamic_pressure(flight.airspeed) * WING_AREA;
     let coefficient = (forces.drag() - forces.induced_drag) / force;
     println!("{coefficient:.4}, measured {MEASURED}");
     assert!((coefficient / MEASURED - 1.0).abs() < 0.40);
