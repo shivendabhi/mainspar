@@ -45,6 +45,18 @@ pub struct MassItem<T> {
     pub basis: Basis,
 }
 
+impl<T> MassItem<T> {
+    /// A line that a model works out.
+    pub fn calculated(name: impl Into<PartName>, mass: T, position: [T; 3]) -> Self {
+        Self {
+            name: name.into(),
+            mass,
+            position,
+            basis: Basis::Calculated,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct MassList<T> {
     pub items: Vec<MassItem<T>>,

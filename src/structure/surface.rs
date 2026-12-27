@@ -3,7 +3,7 @@
 use crate::Scalar;
 use crate::design::Surface;
 use crate::loads::larger;
-use crate::mass::{Basis, MassItem};
+use crate::mass::MassItem;
 use crate::material::{Layup, Solid};
 use crate::structure::beam::{HalfSpan, Station};
 
@@ -71,11 +71,6 @@ pub struct SurfaceLoads<T> {
     pub max_tip_deflection: Option<f64>,
 }
 
-/// Outside area of both sides. Raymer, Aircraft Design, equation 7.12.
-pub fn wetted_area<T: Scalar>(surface: &Surface<T>) -> T {
-    surface.area() * (surface.thickness_ratio * 0.52 + 1.977)
-}
-
 /// Mass items for a surface with its quarter chord at `quarter_chord`.
 pub fn surface_items<T: Scalar>(
     component: &str,
@@ -87,12 +82,8 @@ pub fn surface_items<T: Scalar>(
     let chord = surface.mean_chord();
     let item = |part: &str, mass: T, aft_of_quarter_chord: f64| {
         let [x, y, z] = quarter_chord;
-        MassItem {
-            name: format!("{component} {part}").into(),
-            mass,
-            position: [x + chord * aft_of_quarter_chord, y, z],
-            basis: Basis::Calculated,
-        }
+        let position = [x + chord * aft_of_quarter_chord, y, z];
+        MassItem::calculated(format!("{component} {part}"), mass, position)
     };
 
     let mut items = Vec::new();
@@ -172,6 +163,11 @@ fn spar_mass<T: Scalar>(spar: &Spar, surface: &Surface<T>, loads: SurfaceLoads<T
     };
     let half = limit.integrate(cap_mass) + limit.integrate(web_mass);
     half * 2.0
+}
+
+/// Outside area of both sides. Raymer, Aircraft Design, equation 7.12.
+fn wetted_area<T: Scalar>(surface: &Surface<T>) -> T {
+    surface.area() * (surface.thickness_ratio * 0.52 + 1.977)
 }
 
 #[cfg(test)]

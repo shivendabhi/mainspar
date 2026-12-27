@@ -56,10 +56,6 @@ impl<T: Scalar> HalfSpan<T> {
         Self { length, stations }
     }
 
-    pub fn root_moment(&self) -> T {
-        self.stations[0].moment
-    }
-
     /// Integral of `f` along one half, from the root to the tip.
     pub fn integrate(&self, f: impl Fn(&Station<T>) -> T) -> T {
         self.stations
@@ -111,7 +107,7 @@ mod tests {
         // 0.5 m and of an ellipse at 4 / (3 pi) = 0.4244 m. Their mean is 0.4622 m.
         let half = rectangular_wing();
         assert!((half.stations[0].shear - 100.0).abs() < 1e-9);
-        assert!((half.root_moment() - 46.22).abs() < 0.01);
+        assert!((half.stations[0].moment - 46.22).abs() < 0.01);
     }
 
     #[test]

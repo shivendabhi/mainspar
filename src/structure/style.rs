@@ -53,6 +53,30 @@ pub struct Style {
     pub landing_gear: bool,
 }
 
+impl Style {
+    /// The parts of an airframe of this style, at the stock sizes in `properties`.
+    pub fn construction(&self, properties: &Properties) -> Result<Construction, PropertyError> {
+        Ok(Construction {
+            wing: self.wing.construction(properties)?,
+            tail: self.tail.construction(properties)?,
+            body: self.body.construction(properties)?,
+            boom: BoomConstruction {
+                laminate: Solid::named("wrapped_carbon", properties)?,
+                minimum_wall: properties.get("practice.wrapped_tube_wall")?,
+            },
+            allowances: Allowances {
+                glue: properties.get("allowance.glue")?,
+                landing_gear: if self.landing_gear {
+                    properties.get("allowance.landing_gear")?
+                } else {
+                    0.0
+                },
+                as_built: properties.get("allowance.as_built")?,
+            },
+        })
+    }
+}
+
 impl WingStyle {
     fn construction(self, properties: &Properties) -> Result<SurfaceConstruction, PropertyError> {
         let film = film(properties)?;
@@ -291,27 +315,4 @@ fn carbon_spar(properties: &Properties) -> Result<Spar, PropertyError> {
         },
         minimum_web_thickness: properties.get("practice.web_laminate")?,
     })
-}
-
-impl Style {
-    pub fn construction(&self, properties: &Properties) -> Result<Construction, PropertyError> {
-        Ok(Construction {
-            wing: self.wing.construction(properties)?,
-            tail: self.tail.construction(properties)?,
-            body: self.body.construction(properties)?,
-            boom: BoomConstruction {
-                laminate: Solid::named("wrapped_carbon", properties)?,
-                minimum_wall: properties.get("practice.wrapped_tube_wall")?,
-            },
-            allowances: Allowances {
-                glue: properties.get("allowance.glue")?,
-                landing_gear: if self.landing_gear {
-                    properties.get("allowance.landing_gear")?
-                } else {
-                    0.0
-                },
-                as_built: properties.get("allowance.as_built")?,
-            },
-        })
-    }
 }

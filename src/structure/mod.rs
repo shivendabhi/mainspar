@@ -2,25 +2,22 @@
 
 mod beam;
 mod body;
+mod boom;
 mod range;
 mod style;
 mod surface;
 
-pub use beam::{HalfSpan, Station};
-pub use body::{
-    BodyConstruction, BoomConstruction, CrossSection, Formers, Plate, PlateSize, Truss,
-};
+pub use body::{BodyConstruction, CrossSection, Formers, Plate, PlateSize, Truss};
+pub use boom::{BoomConstruction, boom_slope};
 pub(crate) use range::Spread;
 pub use range::mass_range;
 pub use style::{BodyStyle, Style, TailStyle, WingStyle};
-pub use surface::{
-    Ribs, Skin, Spar, Strip, SurfaceConstruction, SurfaceLoads, surface_items, wetted_area,
-};
+pub use surface::{Ribs, Skin, Spar, Strip, SurfaceConstruction, SurfaceLoads, surface_items};
 
 use crate::Scalar;
 use crate::design::{Design, Surface, Tail};
-use crate::loads::{GRAVITY, LoadRequirements, larger};
-use crate::mass::{Basis, MassItem, MassList};
+use crate::loads::LoadRequirements;
+use crate::mass::{MassItem, MassList};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Construction {
@@ -57,128 +54,104 @@ pub fn mass_list<T: Scalar>(
     equipment: &[MassItem<T>],
 ) -> MassList<T> {
     let zero = T::from(0.0);
+    let allowances = construction.allowances;
     let limit = requirements.limit_loads(&design.wing.surface, takeoff_mass);
-    let Allowances {
-        glue,
-        landing_gear,
-        as_built,
-    } = construction.allowances;
-    let mut items = surface_items(
+    let wing_position = [design.wing.x, zero, zero];
+    let tail_x = design.wing.x + design.tail.arm;
+
+    let wing_loads = SurfaceLoads {
+        limit: limit.wing,
+        safety_factor: requirements.safety_factor,
+        max_tip_deflection: requirements.max_tip_deflection,
+    };
+    let wing = surface_items(
         "wing",
         &design.wing.surface,
         &construction.wing,
-        SurfaceLoads {
-            limit: limit.wing,
-            safety_factor: requirements.safety_factor,
-            max_tip_deflection: requirements.max_tip_deflection,
-        },
-        [design.wing.x, zero, zero],
+        wing_loads,
+        wing_position,
     );
-    finish("wing", &mut items, glue, as_built);
+    let mut items = finished("wing", wing, allowances);
 
-    let tail_x = design.wing.x + design.tail.arm;
-    let tail_items = |name: &str, surface: &Surface<T>, height: T| {
-        let loads = SurfaceLoads {
-            limit: limit.tail_pressure * surface.area(),
-            safety_factor: requirements.safety_factor,
-            max_tip_deflection: None,
-        };
-        let position = [tail_x, zero, height];
-        let mut items = surface_items(name, surface, &construction.tail, loads, position);
-        finish(name, &mut items, glue, as_built);
-        items
-    };
-    let Tail { surface, fin, .. } = &design.tail;
-    let name = if fin.is_some() {
-        "horizontal tail"
-    } else {
-        "tail"
-    };
-    let mut tail = tail_items(name, surface, zero);
-    let mut tail_area = surface.area();
-    if let Some(fin) = fin {
-        tail.extend(fin_items(fin, &tail_items));
-        tail_area = larger(tail_area, fin.area());
-    }
+    let tail = tail_items(
+        &design.tail,
+        construction,
+        limit.tail_pressure,
+        requirements.safety_factor,
+        tail_x,
+    );
     let tail_mass: T = tail.iter().map(|item| item.mass).sum();
     items.extend(tail);
 
-    let mut body = body::body_items(&design.body, &construction.body);
-    finish("body", &mut body, glue, as_built);
-    items.extend(body);
+    let body = body::body_items(&design.body, &construction.body);
+    items.extend(finished("body", body, allowances));
 
     if let Some(boom) = &design.body.boom {
-        let flight = limit.tail_pressure * tail_area;
-        let landing = tail_mass * requirements.landing_factor * GRAVITY;
-        let load = larger(flight, landing) * requirements.safety_factor;
+        let load = boom::tip_load(&design.tail, tail_mass, limit.tail_pressure, requirements);
         let front = tail_x - boom.length;
-        items.push(body::boom_item(boom, &construction.boom, load, front));
+        items.push(boom::boom_item(boom, &construction.boom, load, front));
     }
-    if landing_gear > 0.0 {
-        items.push(MassItem {
-            name: "landing gear".into(),
-            mass: takeoff_mass * landing_gear,
-            position: [design.wing.x, zero, zero],
-            basis: Basis::Calculated,
-        });
+    if allowances.landing_gear > 0.0 {
+        let mass = takeoff_mass * allowances.landing_gear;
+        items.push(MassItem::calculated("landing gear", mass, wing_position));
     }
     items.extend_from_slice(equipment);
     MassList { items }
 }
 
-/// Angle in radians that a boom bends through at the tail, under the limit load on the
-/// tail. It is zero without a boom.
-pub fn boom_slope<T: Scalar>(
-    design: &Design<T>,
+/// The lines of a vee tail, or of a horizontal tail and its fin, with the tail at `x`.
+/// `pressure` is the limit load on each square metre.
+fn tail_items<T: Scalar>(
+    tail: &Tail<T>,
     construction: &Construction,
-    requirements: &LoadRequirements<T>,
-    takeoff_mass: T,
-) -> T {
-    let Some(boom) = &design.body.boom else {
-        return T::from(0.0);
-    };
-    let limit = requirements.limit_loads(&design.wing.surface, takeoff_mass);
-    body::boom_slope(
-        boom,
-        &construction.boom,
-        limit.tail_pressure * design.tail.lifting_area(),
-        requirements.safety_factor,
-    )
-}
-
-/// Adds the glue of a component, and scales its lines to the finished mass.
-fn finish<T: Scalar>(component: &str, items: &mut Vec<MassItem<T>>, glue: f64, as_built: f64) {
-    let parts = MassList {
-        items: std::mem::take(items),
-    };
-    let centre = parts.centre_of_gravity();
-    let glue_mass = parts.total() * glue;
-    items.extend(parts.items);
-    if let Some(position) = centre.filter(|_| glue > 0.0) {
-        items.push(MassItem {
-            name: format!("{component} glue").into(),
-            mass: glue_mass,
-            position,
-            basis: Basis::Calculated,
-        });
-    }
-    for item in items {
-        item.mass *= as_built;
-    }
-}
-
-/// A fin is half of a surface that has twice its span.
-fn fin_items<T: Scalar>(
-    fin: &Surface<T>,
-    tail_items: &impl Fn(&str, &Surface<T>, T) -> Vec<MassItem<T>>,
+    pressure: T,
+    safety_factor: f64,
+    x: T,
 ) -> Vec<MassItem<T>> {
-    let mirrored = Surface {
+    let zero = T::from(0.0);
+    let component = |name: &str, surface: &Surface<T>, height: T| {
+        let loads = SurfaceLoads {
+            limit: pressure * surface.area(),
+            safety_factor,
+            max_tip_deflection: None,
+        };
+        let position = [x, zero, height];
+        let parts = surface_items(name, surface, &construction.tail, loads, position);
+        finished(name, parts, construction.allowances)
+    };
+    let Some(fin) = &tail.fin else {
+        return component("tail", &tail.surface, zero);
+    };
+    let mut items = component("horizontal tail", &tail.surface, zero);
+    // A fin is one half of a surface that has twice its span.
+    let doubled = Surface {
         span: fin.span * 2.0,
         ..*fin
     };
-    let mut items = tail_items("vertical tail", &mirrored, fin.span * 0.5);
+    let both_halves = component("vertical tail", &doubled, fin.span * 0.5);
+    items.extend(both_halves.into_iter().map(|item| MassItem {
+        mass: item.mass * 0.5,
+        ..item
+    }));
+    items
+}
+
+/// The parts of a component and their glue, at the mass that the finished component has.
+fn finished<T: Scalar>(
+    component: &str,
+    parts: Vec<MassItem<T>>,
+    allowances: Allowances,
+) -> Vec<MassItem<T>> {
+    let parts = MassList { items: parts };
+    let centre = parts.centre_of_gravity();
+    let glue_mass = parts.total() * allowances.glue;
+    let mut items = parts.items;
+    if let Some(position) = centre.filter(|_| allowances.glue > 0.0) {
+        let name = format!("{component} glue");
+        items.push(MassItem::calculated(name, glue_mass, position));
+    }
     for item in &mut items {
-        item.mass *= 0.5;
+        item.mass *= allowances.as_built;
     }
     items
 }
@@ -187,6 +160,7 @@ fn fin_items<T: Scalar>(
 mod tests {
     use super::*;
     use crate::design::{Battery, Body, Boom, Motor, Power, Propeller, Wing};
+    use crate::loads::GRAVITY;
     use crate::material::{Layup, Solid};
 
     /// Skins of 0.5 kg/m2 on flat surfaces, so that areas are easy to check.

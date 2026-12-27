@@ -85,12 +85,7 @@ mod tests {
     }
 
     fn list(masses: &[f64]) -> MassList<f64> {
-        let item = |&mass: &f64| MassItem {
-            name: "part".into(),
-            mass,
-            position: [0.0; 3],
-            basis: Basis::Calculated,
-        };
+        let item = |&mass: &f64| MassItem::calculated("part", mass, [0.0; 3]);
         MassList {
             items: masses.iter().map(item).collect(),
         }
