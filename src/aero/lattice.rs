@@ -21,6 +21,11 @@ pub(super) struct Sheet<T> {
     pub dihedral: [T; 2],
 }
 
+/// The mesh stops this part of a strip before each tip. Hough ("Remarks on
+/// Vortex-Lattice Methods", Journal of Aircraft, 1973) shows that a lattice then
+/// gives the right lift and induced drag with few strips.
+pub(super) const TIP_INSET: f64 = 0.25;
+
 /// Panels along the chord and along the half span of each surface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Grid {
@@ -201,8 +206,8 @@ impl<T: Scalar> Flow<'_, T> {
             let (front, rear) = (&sheet.rows[0], &sheet.rows[sheet.rows.len() - 1]);
             let count = front.len() - 1;
             for j in 0..count {
-                // The last strip also stands for the quarter strip beyond the mesh.
-                let width = if j + 1 == count { 1.25 } else { 1.0 };
+                // The last strip also stands for the tip that the mesh leaves out.
+                let width = if j + 1 == count { 1.0 + TIP_INSET } else { 1.0 };
                 let chord = (rear[j][0] - front[j][0] + rear[j + 1][0] - front[j + 1][0]) * 0.5;
                 strips.push(Strip {
                     sheet: index,

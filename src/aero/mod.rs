@@ -33,8 +33,9 @@ use lattice::{Flow, Lattice, drag_direction, lift_direction};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Air {
+    /// In kg/m^3.
     pub density: f64,
-    /// Dynamic viscosity.
+    /// Dynamic viscosity, in Pa s.
     pub viscosity: f64,
 }
 
@@ -42,6 +43,7 @@ pub struct Air {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Flight<T> {
     pub air: Air,
+    /// In m/s.
     pub airspeed: T,
     /// Angle of attack of the wing root, in radians.
     pub angle: T,
@@ -110,6 +112,7 @@ impl Aerodynamics {
         })
     }
 
+    /// The forces on the aircraft in one flight condition, and its neutral point.
     pub fn forces<T: Scalar>(
         &self,
         design: &Design<T>,

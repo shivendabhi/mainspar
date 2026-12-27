@@ -1,8 +1,8 @@
 //! Greatest lift of the wing, by the critical section method.
 //!
 //! The wing stalls at the angle of attack where the first strip reaches the
-//! greatest lift of its airfoil. Real wings go a little further, because the other
-//! strips still have lift to give.
+//! greatest lift of its airfoil. The lift that the other strips still have to give
+//! is not counted.
 
 use std::f64::consts::PI;
 

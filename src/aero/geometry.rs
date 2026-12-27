@@ -1,7 +1,7 @@
 //! Nodes of the wing and tail for the vortex lattice.
 
 use crate::Scalar;
-use crate::aero::lattice::{Grid, Sheet};
+use crate::aero::lattice::{Grid, Sheet, TIP_INSET};
 use crate::aero::section;
 use crate::design::{Design, Surface, Wing};
 
@@ -49,15 +49,13 @@ pub(super) fn flap_share(span: f64, strips: usize) -> f64 {
 
 /// Inner edge of strip `j`, as a fraction of the semispan.
 ///
-/// The strips are equally wide and stop a quarter of a strip before the tip. Hough
-/// ("Remarks on Vortex-Lattice Methods", Journal of Aircraft, 1973) shows that a
-/// lattice then gives the right lift and induced drag with few strips.
+/// The strips are equally wide and stop [`TIP_INSET`] of a strip before the tip.
 pub(super) fn strip_edge(j: usize, strips: usize) -> f64 {
     j as f64 / strips_per_semispan(strips)
 }
 
 fn strips_per_semispan(strips: usize) -> f64 {
-    strips as f64 + 0.25
+    strips as f64 + TIP_INSET
 }
 
 /// Nodes of a surface whose quarter chord line is straight across the span.
