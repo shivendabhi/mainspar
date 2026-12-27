@@ -67,7 +67,7 @@ fn settle<T: Scalar>(span: T, properties: &Properties, updates: &MassUpdates) ->
     .unwrap();
     let requirements = LoadRequirements {
         manoeuvre_factor: 4.0,
-        airspeed: 100.0,
+        airspeed: T::from(100.0),
         air_density: 1.225,
         gust_speed: 0.0,
         safety_factor: 1.5,
@@ -75,8 +75,7 @@ fn settle<T: Scalar>(span: T, properties: &Properties, updates: &MassUpdates) ->
         wing_max_lift: 1.4,
         tail_max_lift: 0.8,
         max_tip_deflection: None,
-    }
-    .at_airspeed(T::from(100.0));
+    };
     let payload = MassItem {
         name: "payload".into(),
         mass: T::from(1.5),
