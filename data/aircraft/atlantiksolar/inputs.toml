@@ -1,0 +1,67 @@
+name = "AtlantikSolar"
+match_note = "Body width, height and boom diameter are scaled from Figure 6. Only one structure mass is given, with no split into parts."
+
+[source]
+title = "Design of small hand-launched solar-powered UAVs, Oettershagen et al., Journal of Field Robotics, author version"
+url = "https://www.doc.ic.ac.uk/~sleutene/publications/JFR_81hFlight_paper_final-1.pdf"
+
+[wing]
+layout = { value = "high wing in three pieces, two ailerons, solar cells in the upper skin, batteries inside the spar", page = 11 }
+build_style = { value = "carbon tube spar with four carbon belts, balsa ribs, Kevlar leading edge, film covering", page = 12, note = "Page 11 gives the spar and belts." }
+airfoil = { value = "MH139-F, 11.6 % thick", page = 11 }
+span = { value = 5.69, unit = "m", page = 12, note = "The drawing on page 11 gives 5695 mm." }
+chord = { value = 0.305, unit = "m", page = 12, note = "Rectangular." }
+centre_piece_span = { value = 1807, unit = "mm", page = 11 }
+outer_piece_span = { value = 1944, unit = "mm", page = 11, note = "Each of two." }
+dihedral = { value = 7, unit = "deg", page = 11, note = "On the outer 1550 mm of each side." }
+twist = { value = 3, unit = "deg", page = 11 }
+
+[wing.structure]
+spar = { value = "cylindrical carbon fibre tube that carries torsion and houses 60 battery cells of type 18650", page = 11 }
+belts = { value = "four carbon belts of trapezoidal, tapering section above and below the spar", page = 11 }
+twist_limit = { value = 1.5, unit = "deg", page = 11, note = "Per half wing at maximum load." }
+ribs = { value = "balsa", page = 12 }
+leading_edge = { value = "Kevlar", page = 12 }
+covering = { value = "Oracover film", page = 12 }
+not_stated = ["spar diameter and wall", "belt sizes", "rib spacing"]
+
+[tail]
+layout = { value = "T-tail, all-moving elevator, rudder", page = 11 }
+build_style = { value = "ribs and spar with film, as the wing", page = 11 }
+airfoil = { value = "HT14 at 9.5 % thickness", page = 11 }
+horizontal_span = { value = 1030, unit = "mm", page = 11 }
+horizontal_chord = { value = 220, unit = "mm", page = 11 }
+vertical_span = { value = 401, unit = "mm", page = 11 }
+vertical_chord = { value = 282, unit = "mm", page = 11 }
+
+[body]
+overall_length = { value = 1998, unit = "mm", page = 11 }
+nose_to_wing_leading_edge = { value = 455, unit = "mm", page = 11 }
+pod_length = { value = 860, unit = "mm", page = 11, note = "Scaled from the drawing, nose to the start of the boom." }
+pod_width = { value = 78, unit = "mm", page = 11, note = "Scaled from the drawing, about 5 mm." }
+pod_height = { value = 90, unit = "mm", page = 11, note = "Scaled from the drawing. The side view gives 86 mm and the front view 95 mm." }
+tail_boom_length = { value = 1140, unit = "mm", page = 11, note = "Overall length less the scaled pod length. It runs under the tail." }
+tail_boom_diameter = { value = 35, unit = "mm", page = 11, note = "Scaled from the drawing, about 5 mm." }
+
+[body.structure]
+build_style = { value = "moulded aramid and glass fibre pod with a carbon tube boom", page = 11 }
+not_stated = ["laminates and wall thickness"]
+
+[landing_gear]
+layout = { value = "none, hand launched", page = 1, note = "The title states the hand launch." }
+
+[loads]
+limit_load_factor = { value = 4, unit = "1", page = 11 }
+safety_factor = { value = 1.8, unit = "1", page = 11 }
+ultimate_load_factor = { value = 7.2, unit = "1", page = 11 }
+cruise_speed = { value = 8.6, unit = "m/s", page = 12 }
+stall_speed = { value = 7.4, unit = "m/s", page = 12 }
+
+[carried]
+battery = { value = 2.93, unit = "kg", page = 20, note = "Inside the wing spar. Page 12 gives 2.92 kg." }
+solar_modules = { value = 0.84, unit = "kg", page = 20, note = "In the wing skin." }
+power_trackers = { value = 0.12, unit = "kg", page = 20 }
+propulsion = { value = 0.28, unit = "kg", page = 20, note = "Propeller, gearbox, motor and controller." }
+avionics = { value = 592, unit = "g", page = 20 }
+cables_and_fittings = { value = 628, unit = "g", page = 20 }
+payload_maximum = { value = 0.9, unit = "kg", page = 12, note = "The record is for zero payload." }

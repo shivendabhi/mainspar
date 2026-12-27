@@ -1,0 +1,93 @@
+name = "Jeff"
+
+[source]
+title = "Jeff, cargo RPV design by the AE441 Blue Team, University of Notre Dame, 1992"
+url = "https://ntrs.nasa.gov/api/citations/19930009161/downloads/19930009161.pdf"
+
+[wing]
+layout = { value = "rectangular, three panels, main wing of a canard aircraft with a pusher propeller", page = 83, note = "Page 5 states the canard and the pusher propeller." }
+airfoil = { value = "FX63-137", page = 83 }
+span = { value = 120.0, unit = "in", page = 83 }
+chord = { value = 12.0, unit = "in", page = 83 }
+centre_panel_span = { value = 48.0, unit = "in", page = 83 }
+outer_panel_span = { value = 36.0, unit = "in", page = 83, note = "Each side." }
+area = { value = 10, unit = "ft2", page = 93 }
+dihedral = { value = 0, unit = "deg", page = 93 }
+incidence = { value = -2, unit = "deg", page = 93 }
+
+# Design parts list. Sizes are in inches.
+[wing.structure]
+centre_webs = { value = "balsa, 1/16 x 6: leading edge 1/3 high, main 1 2/5 high, trailing edge 1/2 high, 8 of each", page = 73 }
+centre_caps = { value = "spruce, 1/8 x 1/8 x 48, 6 of", page = 73 }
+main_cap_reinforcement = { value = "spruce, 1/8 x 1/8, 60 long at the top and 48 long at the bottom", page = 73 }
+leading_edge_reinforcement = { value = "balsa, 1/8 x 1/8 x 24", page = 73 }
+centre_ribs = { value = "balsa, 1/16 x 2 x 12, 7 of", page = 73, note = "Size before the contour cut." }
+outer_webs = { value = "balsa, same sections as the centre webs, 12 of each", page = 73 }
+outer_caps = { value = "spruce, 1/8 x 1/8 x 36, 12 of", page = 73 }
+joint_rods = { value = "spruce, 1/8 x 1/8 x 8, 8 of", page = 73 }
+outer_ribs = { value = "balsa, 1/16 x 2 x 12, 14 of", page = 73, note = "Same blank as the centre ribs." }
+covering = { value = "Monokote film", page = 70 }
+as_built_changes = { value = "leading edge spar at 10% chord, rear spar at 66% chord, solid trailing edge, paper leading edge under the film, wing panels joined with epoxy", page = 89 }
+not_stated = ["size of the solid trailing edge"]
+
+# The canard takes the place of a horizontal tail.
+[tail]
+layout = { value = "canard foreplane, two vertical tails 3 ft from the wing tips, above and below the wing", page = 5 }
+canard_airfoil = { value = "FX63-137", page = 83 }
+canard_span = { value = 66.0, unit = "in", page = 83 }
+canard_chord = { value = 6.6, unit = "in", page = 83 }
+canard_webs = { value = "balsa, 1/16 x 6: heights 1/4, 5/8 and 1/4, 9 of each", page = 73 }
+canard_caps = { value = "spruce, 1/8 x 1/8 x 54, 6 of", page = 73 }
+canard_reinforcement = { value = "balsa, 1/8 x 1/8, 54 long at the top and 24 long at the bottom", page = 73 }
+canard_leading_edge_reinforcement = { value = "balsa, 1/8 x 1/8 x 16", page = 73 }
+canard_ribs = { value = "balsa, 1/16 x 1 x 6, 10 of", page = 73, note = "Size before the contour cut." }
+vertical_height = { value = 12.0, unit = "in", page = 83 }
+vertical_chord = { value = 8.0, unit = "in", page = 83 }
+vertical_area_total = { value = 1.5, unit = "ft2", page = 94, note = "Two tails. Page 83 dimensions give 1.33 ft2." }
+not_stated = ["structure of the vertical tails"]
+
+[body]
+length = { value = 51.5, unit = "in", page = 83, note = "Main body 46 in, tail 4.0 in, nose 1.5 in." }
+outer_width = { value = 8.25, unit = "in", page = 83 }
+outer_height = { value = 4.25, unit = "in", page = 83 }
+inner_width = { value = 8.0, unit = "in", page = 83 }
+inner_height = { value = 4.0, unit = "in", page = 83 }
+# Design parts list. Sizes are in inches.
+[body.structure]
+main_beams = { value = "spruce, 1/8 x 1/8 x 50, 4 of", page = 73 }
+beam_reinforcement = { value = "spruce, 1/8 x 1/8 x 15 1/4, 2 of", page = 73 }
+bulkhead_caps = { value = "balsa, 1/8 x 1/8 x 8, 28 of", page = 73 }
+posts = { value = "1/8 x 1/8 x 4, 6 balsa and 14 spruce; 1/8 x 1/8 x 3 7/8, 6 spruce", page = 73 }
+end_posts = { value = "spruce, 1/8 x 1/8 x 4, 2 of", page = 73 }
+angled_supports = { value = "1/8 x 1/8 x 5 3/4, 6 balsa and 20 spruce", page = 73 }
+torsion_members = { value = "spruce, 1/8 x 1/8 x 9 1/4, 2 of", page = 73 }
+bulkhead_membranes = { value = "balsa, 1/16 x 8 x 4, 3 of", page = 73 }
+as_built_changes = { value = "plywood replaced balsa in all but one of the bulkheads that hold servo or landing gear mountings", page = 88 }
+not_stated = ["plywood thickness"]
+
+[landing_gear]
+structure = { value = "tricycle, thin music wire", page = 70 }
+wheel_diameter = { value = 3.5, unit = "in", page = 83 }
+height = { value = 7.0, unit = "in", page = 83 }
+main_wheel_spacing = { value = 12.0, unit = "in", page = 83 }
+
+[materials]
+balsa_density = { value = 0.0058, unit = "lb/in3", page = 70, note = "The table prints no unit. The number matches lb/in3." }
+spruce_density = { value = 0.016, unit = "lb/in3", page = 70, note = "The table prints no unit. The number matches lb/in3." }
+
+[loads]
+design_load_factor = { value = 2.5, unit = "1", page = 68 }
+safety_factor = { value = 1.5, unit = "1", page = 68 }
+landing_load_factor = { value = 4.0, unit = "1", page = 68 }
+cruise_speed = { value = 28, unit = "ft/s", page = 93 }
+
+[carried]
+batteries = { value = 17.60, unit = "oz", page = 85, note = "12 cells of 1200 mAh, page 84." }
+servos = { value = 2.28, unit = "oz", page = 85, note = "Three of 0.76 oz." }
+receiver = { value = 0.99, unit = "oz", page = 85 }
+system_battery = { value = 2.15, unit = "oz", page = 85 }
+speed_controller = { value = 1.76, unit = "oz", page = 85 }
+engine_and_mount = { value = 10.67, unit = "oz", page = 85 }
+propeller = { value = 0.71, unit = "oz", page = 85 }
+ballast = { value = 7.00, unit = "oz", page = 85, note = "The text on page 85 gives 5 oz. Page 86 says it was raised to 7 oz after a flight test." }
+payload = { value = 0.00, unit = "oz", page = 85, note = "Flown without payload." }

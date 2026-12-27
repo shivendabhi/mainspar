@@ -1,0 +1,30 @@
+note = "The rear of the body is a tapered boom, counted at half its length. The payload is the printed maximum takeoff mass less the team's own estimate of the empty mass."
+
+[style]
+wing = "shell"
+tail = "shell"
+body = "shell"
+landing_gear = true
+
+[wing]
+span = 2.92
+root_chord = 0.318
+tip_chord = 0.226
+thickness_ratio = 0.09
+
+[tail]
+arm = 1.194
+vee = { span = 0.79, chord = 0.127 }
+
+[body]
+length = 1.6665
+width = 0.146
+height = 0.088
+
+[loads]
+limit_factor = 3
+safety_factor = 1.875
+
+[mass]
+equipment = 0.847
+payload = 5.186

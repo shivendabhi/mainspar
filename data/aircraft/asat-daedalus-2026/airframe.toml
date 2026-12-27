@@ -1,0 +1,31 @@
+note = "The rear of the body is a tapered boom, counted at half its length. The tip chord is that of a straight taper with the same area. The payload is seven full cans. The wing thickness of 8% is typical for the AG37 airfoil and is not printed."
+
+[style]
+wing = "shell"
+tail = "shell"
+body = "shell"
+landing_gear = true
+
+[wing]
+span = 2.397
+root_chord = 0.29
+tip_chord = 0.194
+thickness_ratio = 0.08
+
+[tail]
+arm = 1.378
+horizontal = { span = 0.728, chord = 0.0716 }
+vertical = { span = 0.337, chord = 0.0843 }
+
+[body]
+length = 1.5945
+width = 0.125
+height = 0.09
+
+[loads]
+limit_factor = 2.66667
+safety_factor = 1.5
+
+[mass]
+equipment = 1.055
+payload = 2.45

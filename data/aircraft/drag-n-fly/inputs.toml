@@ -1,0 +1,72 @@
+name = "Drag-n-Fly"
+
+[source]
+title = "The Drag-n-Fly, low Reynolds number RPV design, University of Notre Dame, 1990"
+url = "https://ntrs.nasa.gov/api/citations/19900015814/downloads/19900015814.pdf"
+
+[wing]
+build_style = { value = "spruce capped main spar, rear spar, balsa ribs, film covering", page = 85, note = "Page 59 gives the materials." }
+layout = { value = "high wing, three-panel polyhedral", page = 54 }
+airfoil = { value = "Spica", page = 5 }
+span = { value = 102, unit = "in", page = 8 }
+chord = { value = 8.5, unit = "in", page = 8 }
+area = { value = 6, unit = "ft2", page = 7 }
+taper_ratio = { value = 1.0, unit = "1", page = 7 }
+thickness_ratio = { value = 0.12, unit = "1", page = 61, note = "Printed as 12%." }
+incidence = { value = 5, unit = "deg", page = 7 }
+outer_panel_span = { value = 3.1, unit = "ft", page = 54, note = "Each side." }
+outer_panel_dihedral = { value = 12, unit = "deg", page = 54 }
+inner_panel_half_span = { value = 1.2, unit = "ft", page = 54, note = "Each side, no dihedral." }
+
+[wing.structure]
+spar_caps = { value = "spruce, 0.125 in high x 0.25 in wide", page = 61, note = "The list of constants under Figure 2.4-4 swaps the two numbers." }
+spar_web = { value = "balsa, 1/64 in thick", page = 58, note = "Sizing value. Page 59 says all but the caps is balsa." }
+rib_spacing = { value = 4, unit = "in", page = 56 }
+rib_material = { value = "balsa", page = 5 }
+leading_edge_area = { value = 0.0625, unit = "in2", page = 56, note = "Sizing value." }
+trailing_edge_area = { value = 0.25, unit = "in2", page = 56, note = "Sizing value." }
+as_built_changes = { value = "holes cut in the rear spar, flat balsa added to the main spar for torsion, rounded tips", page = 85 }
+covering = { value = "clear Monokote film", page = 85 }
+not_stated = ["rib thickness", "size of the added flat balsa", "rib count"]
+
+[tail]
+build_style = { value = "outer frame with internal ribs, film covering", page = 62, note = "Page 85 states the film." }
+layout = { value = "conventional", page = 8 }
+horizontal_span = { value = 20, unit = "in", page = 8 }
+horizontal_chord = { value = 6.75, unit = "in", page = 8 }
+vertical_height = { value = 12, unit = "in", page = 8 }
+vertical_chord = { value = 6.75, unit = "in", page = 8, note = "Page 64 gives 6.813 in." }
+structure = { value = "outer frame with internal ribs, vertical tail on a solid spruce seat with two spruce pins", page = 62 }
+not_stated = ["frame member sizes"]
+
+[body]
+boom = { value = "no tube boom, the rear body is a tapered truss 28.25 in long", page = 63 }
+build_style = { value = "balsa truss with plywood panels at the front, film covering", page = 71, note = "Page 5 states balsa. Page 85 states the film." }
+overall_length = { value = 46.25, unit = "in", page = 8, note = "Page 63 gives 46.062 in." }
+length = { value = 41, unit = "in", page = 7 }
+width = { value = 3.5, unit = "in", page = 8 }
+height = { value = 6.0, unit = "in", page = 64 }
+tail_truss_length = { value = 28.25, unit = "in", page = 63 }
+structure = { value = "truss with four main balsa beams, three plywood panels at the front", page = 71, note = "Page 5 states the four beams, and that they are balsa." }
+not_stated = ["truss member sizes", "plywood thickness"]
+
+[landing_gear]
+strut_radius = { value = 0.09375, unit = "in", page = 68, note = "Printed as 3/32 in." }
+strut_length = { value = 5, unit = "in", page = 68 }
+
+[loads]
+limit_load_factor = { value = 1.5, unit = "1", page = 55 }
+ultimate_load_factor = { value = 2.25, unit = "1", page = 55 }
+max_speed = { value = 40, unit = "ft/s", page = 55 }
+cruise_speed = { value = 25, unit = "ft/s", page = 7, note = "Page 55 gives about 22 ft/s." }
+
+# Design-stage values, except the balance weight. The report has no as-built equipment list.
+[carried]
+motor = { value = 6.5, unit = "oz", page = 77 }
+motor_batteries = { value = 6.24, unit = "oz", page = 77 }
+receiver_batteries = { value = 2.0, unit = "oz", page = 77 }
+receiver = { value = 0.95, unit = "oz", page = 77 }
+speed_controller = { value = 3.23, unit = "oz", page = 77 }
+servos = { value = 1.2, unit = "oz", page = 77 }
+payload = { value = 2.0, unit = "oz", page = 77 }
+balance_weight = { value = 4.0, unit = "oz", page = 85, note = "Lead, added to the finished aircraft." }

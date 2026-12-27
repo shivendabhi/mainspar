@@ -1,0 +1,29 @@
+[style]
+wing = "wood-ribs"
+tail = "film"
+body = "wood-frame"
+landing_gear = true
+
+[wing]
+span = 3.048
+root_chord = 0.286512
+tip_chord = 0.286512
+thickness_ratio = 0.17
+
+[tail]
+arm = 0.8
+horizontal = { span = 0.850392, chord = 0.170688 }
+vertical = { span = 0.338328, chord = 0.18288 }
+
+[body]
+length = 1.50876
+width = 0.1143
+height = 0.1778
+
+[loads]
+limit_factor = 1.5
+safety_factor = 1.5
+
+[mass]
+equipment = 1.04071
+payload = 0.907185

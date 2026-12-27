@@ -1,0 +1,18 @@
+[empty]
+mass = { value = 3.77, unit = "kg", page = 38 }
+evidence = { value = "The report says that the final mass was found by weighing the aircraft. It gives the number one page later, so the link is inferred.", page = 37 }
+includes = "Airframe, landing gear, batteries, motors, propellers, speed controllers, servos, receiver, and payload mechanism. No payload."
+includes_basis = { value = "Inferred. The item list is the mission 1 list in the CAD table.", page = 37 }
+
+[loaded]
+mass = { value = 4.62, unit = "kg", page = 38, note = "Not stated as weighed. One figure covers two missions." }
+
+# From CAD, not from a scale.
+[estimated]
+total = { value = 3709.49, unit = "g", page = 37 }
+fuselage = { value = 951.9, unit = "g", page = 37 }
+wing = { value = 765.67, unit = "g", page = 37 }
+vertical_tail = { value = 45.28, unit = "g", page = 37 }
+horizontal_tail = { value = 95.88, unit = "g", page = 37 }
+nose_gear = { value = 105.57, unit = "g", page = 37 }
+rear_gear = { value = 423.49, unit = "g", page = 37 }

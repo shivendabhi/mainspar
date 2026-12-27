@@ -1,0 +1,46 @@
+name = "Xtra2 UPV XTRA28 Lince"
+
+[source]
+title = "Xtra2 UPV, Team 02, Air Cargo Challenge 2026 technical report"
+url = "https://aircargochallenge.de/images/document/26348297/02-j26SiqGeuvtQe-38uw651Q.pdf"
+
+[wing]
+airfoil = { value = "AG44", page = 32 }
+span = { value = 2378, unit = "mm", page = 32, note = "The same page also shows 2390 mm." }
+root_chord = { value = 316, unit = "mm", page = 32 }
+chord_at_80_percent = { value = 235, unit = "mm", page = 32 }
+area = { value = 0.65, unit = "m2", page = 32 }
+central_panel_span = { value = 790, unit = "mm", page = 32 }
+
+[wing.structure]
+skin = { value = "40 g/m2 carbon, 1 mm Divinycell H60, 30 g/m2 carbon", page = 28 }
+ribs = { value = "3 mm Divinycell H60 with 80 g/m2 biaxial carbon on each side", page = 27 }
+spar_web = { value = "5 mm core with 80 g/m2 biaxial carbon on each side", page = 27 }
+spar_caps = { value = "carbon rovings, 23 at the root to 5 at the tip", page = 25, note = "Read from a graph." }
+
+[tail]
+layout = { value = "V-tail, 100 degrees between panels", page = 32 }
+airfoil = { value = "NACA 0006", page = 32 }
+span = { value = 625, unit = "mm", page = 32 }
+root_chord = { value = 209, unit = "mm", page = 32 }
+area = { value = 0.1045, unit = "m2", page = 32 }
+
+[body]
+overall_length = { value = 2162, unit = "mm", page = 32, note = "The same page also shows 2160 mm." }
+width = { value = 155, unit = "mm", page = 32 }
+structure = { value = "80 g/m2 carbon on each side of local 1 mm foam patches, with 1 mm carbon strips", page = 28 }
+
+[loads]
+max_load_factor = { value = 5.0, unit = "1", page = 26 }
+min_load_factor = { value = -3.0, unit = "1", page = 26 }
+cruise_speed = { value = 27.8, unit = "m/s", page = 26 }
+payload = { value = 3.153, unit = "kg", page = 19, note = "Nine cans. Calculated from two totals in Table 6.1." }
+
+# The report calls these masses estimates.
+[carried]
+motors = { value = 0.216, unit = "kg", page = 19 }
+speed_controllers = { value = 0.186, unit = "kg", page = 19 }
+batteries = { value = 0.226, unit = "kg", page = 19 }
+servos = { value = 0.040, unit = "kg", page = 19, note = "Sum of 0.016, 0.012, and 0.012." }
+receiver = { value = 0.012, unit = "kg", page = 19 }
+telemetry_box = { value = 0.150, unit = "kg", page = 19 }

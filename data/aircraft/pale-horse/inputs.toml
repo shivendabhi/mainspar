@@ -1,0 +1,69 @@
+name = "The Pale Horse"
+
+[source]
+title = "The Pale Horse, commercial transport RPV design, University of Notre Dame, 1991"
+url = "https://ntrs.nasa.gov/api/citations/19920017192/downloads/19920017192.pdf"
+
+[wing]
+layout = { value = "high wing held by rubber bands, folding tips, no ailerons", page = 37, note = "Page 62 states no ailerons. Page 63 states the high wing." }
+build_style = { value = "three balsa spars, balsa ribs, film covering", page = 36, note = "Page 76 states the film." }
+airfoil = { value = "SD7062", page = 8 }
+span = { value = 8.0, unit = "ft", page = 8 }
+chord = { value = 10.5, unit = "in", page = 8 }
+area = { value = 7.0, unit = "ft2", page = 8 }
+taper_ratio = { value = 1, unit = "1", page = 5, note = "Printed as rectangular." }
+dihedral = { value = 10, unit = "deg", page = 8 }
+hinge_position = { value = 2.5, unit = "ft", page = 39, note = "From the centreline, each side. As built, a film hinge replaced the cloth hinge, page 76." }
+
+[wing.structure]
+main_spar = { value = "balsa, 1.47 in high x 0.5 in thick, at 25% chord", page = 37, note = "Page 36 gives the position." }
+leading_edge = { value = "balsa, 3/8 x 3/8 in", page = 37 }
+trailing_edge = { value = "balsa, triangle, 1 in base x 3/8 in high", page = 37 }
+rib_count = { value = 19, unit = "1", page = 37, note = "Full ribs. Quarter ribs lie between them." }
+rib_thickness = { value = 0.125, unit = "in", page = 39, note = "Printed as 1/8 in. A sizing value." }
+posts = { value = "balsa, 0.0625 in2 section, between the upper and lower surfaces", page = 37 }
+covering = { value = "Monokote film", page = 76 }
+
+[tail]
+layout = { value = "conventional, flat plates, with a dorsal fin", page = 44 }
+build_style = { value = "open frame of 1/4 x 1/4 in balsa, film covering", page = 44, note = "Page 5 states the film for the whole aircraft." }
+horizontal_area = { value = 140.25, unit = "in2", page = 60, note = "Page 8 gives 0.97 ft2." }
+horizontal_span = { value = 22, unit = "in", page = 60 }
+horizontal_taper_ratio = { value = 0.7, unit = "1", page = 60 }
+vertical_area = { value = 66.53, unit = "in2", page = 62, note = "Page 8 gives 0.46 ft2." }
+vertical_height = { value = 11, unit = "in", page = 62 }
+vertical_taper_ratio = { value = 0.6, unit = "1", page = 62 }
+
+[body]
+length = { value = 51.2, unit = "in", page = 8, note = "There is no separate tail boom." }
+width = { value = 6.5, unit = "in", page = 8, note = "In the cabin. It is 1 in at the tail end, page 40." }
+height = { value = 4.25, unit = "in", page = 40, note = "In the cabin. It is 2 in at the two ends." }
+build_style = { value = "one large balsa keel with curved balsa ribs and two light longerons, film covering", page = 43, note = "Page 5 states balsa and the film." }
+
+[body.structure]
+keel = { value = "balsa, 1.25 in high x 1 in wide, full length", page = 43, note = "Page 5 states balsa. Page 40 states the length." }
+engine_block = { value = "balsa, 1/2 in thick, on spruce beams", page = 43 }
+not_stated = ["rib count", "rib thickness", "size of the two light longerons"]
+
+[landing_gear]
+layout = { value = "tail dragger, aluminium struts with a wire between them", page = 44, note = "Page 43 states the tail dragger." }
+body_ground_clearance = { value = 4.5, unit = "in", page = 43 }
+not_stated = ["strut size"]
+
+[loads]
+limit_load_factor = { value = 1.5, unit = "1", page = 46 }
+safety_factor = { value = 1.5, unit = "1", page = 40, note = "Stated for the keel." }
+cruise_speed = { value = 30, unit = "ft/s", page = 8 }
+max_speed = { value = 35, unit = "ft/s", page = 8 }
+
+# Page 48 says a balance gave these values, except for the batteries and payload, which were calculated.
+[carried]
+motor = { value = 0.57, unit = "lb", page = 48 }
+batteries = { value = 1.38, unit = "lb", page = 48, note = "13 cells." }
+engine_mount = { value = 0.07, unit = "lb", page = 48 }
+propeller = { value = 0.05, unit = "lb", page = 48, note = "The point is missing in the source." }
+servos = { value = 0.08, unit = "lb", page = 48, note = "Two of 0.04 lb." }
+speed_controller = { value = 0.11, unit = "lb", page = 48 }
+receiver = { value = 0.06, unit = "lb", page = 48 }
+system_battery = { value = 0.13, unit = "lb", page = 48 }
+payload = { value = 0.18, unit = "lb", page = 48 }

@@ -1,0 +1,66 @@
+name = "The Penguin"
+
+[source]
+title = "The Penguin: a low Reynolds number powered glider for station keeping missions, University of Notre Dame, 1990"
+url = "https://ntrs.nasa.gov/api/citations/19900015813/downloads/19900015813.pdf"
+
+[wing]
+layout = { value = "high wing in two halves, with ailerons", page = 86, note = "Page 6 shows the ailerons." }
+build_style = { value = "one wood box beam at the maximum thickness, ribs, film covering", page = 4, note = "Page 84 names the film. Page 46 shows the ribs." }
+airfoil = { value = "Wortmann FX63-137", page = 4 }
+span = { value = 7, unit = "ft", page = 86, note = "As built. The drawing on page 6 gives 86 in." }
+chord = { value = 8, unit = "in", page = 86 }
+area = { value = 4.67, unit = "ft2", page = 86 }
+taper_ratio = { value = 1, unit = "1", page = 33 }
+dihedral = { value = 3, unit = "deg", page = 86 }
+
+[wing.structure]
+spar_caps = { value = "spruce, designed as 1/8 x 1/8 in, but built twice as large", page = 47, note = "Page 84 says the caps used were twice as large as the design. It does not say if that means area or side." }
+spar_web = { value = "spruce, 1/32 in thick, two webs of a box beam", page = 47 }
+covering = { value = "mylar Monokote film", page = 84 }
+not_stated = ["rib material", "rib count", "rib spacing", "rib thickness", "leading and trailing edge sizes"]
+
+[tail]
+layout = { value = "conventional, flat plates", page = 86, note = "Page 42 states the flat plate." }
+build_style = { value = "wood frame with a leading beam, a rear beam, and diagonals, film covering", page = 45, note = "Page 46 shows the diagonals." }
+horizontal_area = { value = 132, unit = "in2", page = 86, note = "As built. The design value is 150 in2." }
+horizontal_span = { value = 22, unit = "in", page = 86, note = "As built. The design value is 24 in." }
+horizontal_chord = { value = 6.00, unit = "in", page = 86, note = "As built. The design value is 6.25 in." }
+vertical_area = { value = 52, unit = "in2", page = 87, note = "As built. The design value is 53.8 in2." }
+vertical_mean_chord = { value = 6.9, unit = "in", page = 87, note = "As built. The design value is 7.2 in." }
+vertical_height = { value = 7.5, unit = "in", page = 87 }
+horizontal_beams = { value = "spruce 1/4 x 1/4 in at the front, balsa 3/16 x 3/16 in at the rear", page = 51, note = "Design value." }
+vertical_beams = { value = "balsa 1/8 x 1/8 in at the front, spruce 1/4 x 1/4 in at the rear", page = 51, note = "Design value." }
+
+[body]
+length = { value = 4.5, unit = "ft", page = 34, note = "The drawing on page 6 gives 52 in with the propeller. The rear part is a slim part of the same beam." }
+width = { value = 0.25, unit = "ft", page = 34 }
+height = { value = 0.5, unit = "ft", page = 34, note = "At the front. It tapers to 0.25 ft." }
+tail_arm = { value = 34.4, unit = "in", page = 86, note = "Centre of gravity to the tail." }
+build_style = { value = "one wood box beam along the whole length, with light framing in front, film covering", page = 45, note = "Page 46 shows the framing." }
+
+[body.structure]
+box_beam = { value = "1/8 in thick, outside 3/4 x 1/2 in", page = 49, note = "Design value. The material is in a table that is hard to read." }
+as_built_changes = { value = "extra balsa near the rear to support the film, engine moved 1.5 in forward", page = 84 }
+
+[landing_gear]
+layout = { value = "tail dragger, three wheels", page = 86 }
+main_strut_diameter = { value = 0.125, unit = "in", page = 86, note = "Steel wire. Twice the design value." }
+main_wheel_diameter = { value = 2.25, unit = "in", page = 86 }
+tail_strut_diameter = { value = 0.0625, unit = "in", page = 87, note = "Printed as 1/16 in." }
+tail_wheel_diameter = { value = 1, unit = "in", page = 87 }
+track = { value = 12, unit = "in", page = 54 }
+strut_height = { value = 4, unit = "in", page = 6, note = "From the drawing." }
+
+[materials]
+balsa_density = { value = 0.0058, unit = "lb/in3", page = 47 }
+spruce_density = { value = 0.016, unit = "lb/in3", page = 47 }
+
+[loads]
+limit_load_factor = { value = 4, unit = "1", page = 42, note = "Printed as the limit. It holds a factor of 2 on an indoor value of 2, which is a 60 deg bank." }
+max_speed = { value = 50, unit = "ft/s", page = 42 }
+
+[carried]
+avionics = { value = 4.8, unit = "oz", page = 85, note = "As built." }
+propulsion = { value = 20.3, unit = "oz", page = 85, note = "As built. Motor, motor batteries, controller, and propeller, judged from page 38, which lists 10.3, 5.0, 3.0, and 2.0 oz." }
+spinner = { value = 2.0, unit = "oz", page = 85, note = "Brass, for balance." }

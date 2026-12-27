@@ -1,0 +1,20 @@
+name = "Project Phoenix, WPI Design Build Fly 2024"
+
+[empty]
+mass = { value = 7.75, unit = "lb", page = 49, note = "Read from a screenshot of the mass model, figure 21." }
+evidence = "Page 49 says the weights of the individual components were measured and put in the model."
+includes = "Not listed. Page 50 calls it the non-payload flight, so battery, motor, servos and gear should be in it. The crew figures may be in it."
+includes_basis = "Inferred. The value is the sum of measured parts, not one weighing of the whole aircraft."
+
+[parts]
+wing = { value = 2.31, unit = "lb", page = 49, note = "Label Main Wing. The source does not say if servos are in it." }
+all_other_items = { value = 5.44, unit = "lb", page = 49, note = "One point mass. Body, tail, gear, equipment and battery together. A second small sphere has no readable label." }
+sum_check = "2.31 + 5.44 = 7.75 lb. It matches."
+
+[estimated]
+total = { value = 8.80, unit = "lb", page = 37, note = "First sizing." }
+total_later = { value = "about 7 pounds", page = 60, note = "Used in the wing analysis. The spar analysis on page 55 implies 8 lb." }
+
+[airframe]
+note = "The report does not say if the wing includes its servos."
+wing = 1.0478

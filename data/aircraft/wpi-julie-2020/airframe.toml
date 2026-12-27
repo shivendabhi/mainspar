@@ -1,0 +1,32 @@
+note = "The boom diameter is a guess."
+
+[style]
+wing = "shell"
+tail = "shell"
+body = "shell"
+landing_gear = false
+
+[wing]
+span = 1.8349
+root_chord = 0.289164
+tip_chord = 0.130119
+thickness_ratio = 0.12
+
+[tail]
+arm = 0.6
+horizontal = { span = 0.429768, chord = 0.107533 }
+vertical = { span = 0.215372, chord = 0.143591 }
+
+[body]
+length = 0.59
+width = 0.08
+height = 0.08
+boom = { count = 1, length = 0.34, diameter = 0.012 }
+
+[loads]
+limit_factor = 3.265
+safety_factor = 1.4
+
+[mass]
+equipment = 0.598742
+payload = 0.907185

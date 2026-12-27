@@ -1,0 +1,32 @@
+note = "Its landing gear is one small wheel, which no style describes, so that 24 g is left out. The design load factor of 7 is taken as ultimate. The pod height and the boom diameter are guesses."
+
+[style]
+wing = "carbon-spar-ribs"
+tail = "film"
+body = "wood-frame"
+landing_gear = false
+
+[wing]
+span = 3.5
+root_chord = 0.424
+tip_chord = 0.424
+thickness_ratio = 0.09
+
+[tail]
+arm = 1.4
+horizontal = { span = 1, chord = 0.3 }
+vertical = { span = 0.35, chord = 0.148 }
+
+[body]
+length = 0.938
+width = 0.085
+height = 0.085
+boom = { count = 2, length = 1, diameter = 0.02 }
+
+[loads]
+limit_factor = 7
+safety_factor = 1
+
+[mass]
+equipment = 1.8857
+payload = 0

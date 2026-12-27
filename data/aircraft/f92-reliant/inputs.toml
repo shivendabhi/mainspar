@@ -1,0 +1,89 @@
+name = "F-92 Reliant"
+
+[source]
+title = "The F-92 Reliant: Air transport system design simulation, University of Notre Dame, 1992"
+url = "https://ntrs.nasa.gov/api/citations/19930009197/downloads/19930009197.pdf"
+
+# Two wings: a high main wing and a low secondary wing behind it, plus a normal tail.
+[wing]
+layout = { value = "main wing on top of the body, three panels, 5 ft centre and two 2.5 ft tips", page = 80 }
+build_style = { value = "spruce spar caps, plywood, spruce, and balsa webs, balsa ribs, film covering", page = 94 }
+airfoil = { value = "NACA 63-418", page = 11 }
+span = { value = 9.86, unit = "ft", page = 109, note = "As built. The design value on page 11 is 10 ft." }
+chord = { value = 10.25, unit = "in", page = 109, note = "As built. The design value on page 11 is 0.845 ft." }
+taper_ratio = { value = 1, unit = "1", page = 11 }
+tip_dihedral = { value = 16.7, unit = "deg", page = 80, note = "Page 11 gives 16 deg." }
+incidence = { value = 8, unit = "deg", page = 110, note = "As built." }
+
+[wing.structure]
+spar_caps = { value = "spruce, 0.25 in wide x 0.125 in high, at the quarter chord", page = 94 }
+spar_web = { value = "0.0625 in thick: plywood over the centre 2 ft and at the tip joints, then spruce for 9 in each side, then balsa. None over the last 1.5 ft of each tip", page = 94, note = "Page 95 gives the tips. Page 79 gives a slightly different layout, with 1 in lightening holes every 1.25 in." }
+leading_edge = { value = "balsa, 0.125 x 0.125 in", page = 94 }
+trailing_edge = { value = "balsa, 0.187 x 0.25 in", page = 94 }
+ribs = { value = "balsa, 0.0625 in thick, with lightening holes", page = 94, note = "Page 95 states the holes." }
+rib_spacing = { value = 9, unit = "in", page = 95, note = "Part ribs of 0.40 chord lie between them, so one rib of either kind every 4.5 in." }
+rib_count_centre_panel = { value = "7 full ribs and 7 part ribs", page = 94 }
+tip_joint = { value = "spruce beam 0.125 in thick, about 3 in long", page = 95 }
+covering = { value = "Monokote film", page = 92 }
+
+[secondary_wing]
+layout = { value = "low, two 3.5 ft halves mounted on the body sides, no dihedral", page = 80, note = "Page 12 states no dihedral." }
+airfoil = { value = "NACA 64-418", page = 12 }
+span = { value = 7.69, unit = "ft", page = 109, note = "As built. The design value on page 12 is 7 ft." }
+chord = { value = 7.75, unit = "in", page = 109 }
+incidence = { value = 14, unit = "deg", page = 110 }
+spar_caps = { value = "spruce, upper 0.0625 x 0.125 in, lower 0.187 x 0.187 in", page = 78 }
+rib_spacing = { value = 9, unit = "in", page = 95 }
+
+[tail]
+layout = { value = "conventional, flat plates, tailplane on top of the rear body", page = 57 }
+build_style = { value = "spruce and balsa frame, film covering", page = 100, note = "From the material list. Page 92 says balsa for the empennage." }
+horizontal_span = { value = 3.0, unit = "ft", page = 109 }
+horizontal_chord = { value = 8.94, unit = "in", page = 110 }
+vertical_height = { value = 11.0, unit = "in", page = 110 }
+vertical_tip_chord = { value = 5.56, unit = "in", page = 110 }
+vertical_root_chord = { value = 10.63, unit = "in", page = 110 }
+members = { value = "spruce 1/4 x 3/16 in and balsa 1/4 x 1/8 in", page = 100, note = "Purchase list." }
+
+[body]
+overall_length = { value = 55.75, unit = "in", page = 109 }
+length = { value = 50.1, unit = "in", page = 109, note = "Fuselage only. There is no separate tail boom." }
+width = { value = 8.56, unit = "in", page = 109 }
+height = { value = 8.56, unit = "in", page = 109 }
+build_style = { value = "spruce and balsa truss with three decks, plywood engine mount, film covering", page = 97, note = "Page 92 gives the materials." }
+
+[body.structure]
+side_panel_members = { value = "1/8 x 3/16 in, spruce and balsa", page = 99, note = "Purchase list. 14 spruce and 4 balsa pieces of 36 in for both sides." }
+vertical_spacing = { value = 3, unit = "in", page = 97 }
+connecting_beams = { value = "spruce and balsa, 1/8 x 1/8 to 3/16 x 3/16 in", page = 99, note = "Purchase list." }
+deck_braces = { value = "eleven in each of three decks", page = 88 }
+
+[landing_gear]
+layout = { value = "tail dragger with a steerable tail wheel", page = 91 }
+main_gear = { value = "bent aluminium rod, 0.25 in diameter", page = 90 }
+main_wheels = { value = 2.5, unit = "in", page = 91, note = "Foam. Page 100 lists 1.25 in, which can be the radius." }
+track = { value = 14.65, unit = "in", page = 91 }
+main_gear_length = { value = 6.5, unit = "in", page = 15 }
+
+[materials]
+balsa_density = { value = 0.0058, unit = "lb/in3", page = 92 }
+spruce_density = { value = 0.016, unit = "lb/in3", page = 92 }
+plywood_density = { value = 0.0231, unit = "lb/in3", page = 92 }
+
+[loads]
+limit_load_factor = { value = 3.2, unit = "1", page = 72, note = "Called the design load factor and the maximum load factor." }
+landing_load_factor = { value = 3.5, unit = "1", page = 90 }
+safety_factor = { value = 1.4, unit = "1", page = 72 }
+turn_radius = { value = 40, unit = "ft", page = 11 }
+cruise_speed = { value = 28, unit = "ft/s", page = 11 }
+
+[carried]
+receiver_and_antenna = { value = 0.98, unit = "oz", page = 111 }
+radio_battery = { value = 2.11, unit = "oz", page = 111 }
+servos = { value = 1.30, unit = "oz", page = 111, note = "Two of 0.65 oz." }
+engine_and_clamp = { value = 9.00, unit = "oz", page = 111 }
+speed_controller = { value = 1.76, unit = "oz", page = 111 }
+propeller = { value = 0.91, unit = "oz", page = 111 }
+engine_batteries = { value = 18.14, unit = "oz", page = 111, note = "Two packs of 9.07 oz." }
+battery_cable = { value = 2.30, unit = "oz", page = 111 }
+design_payload = { value = 30.72, unit = "oz", page = 13, note = "Not on board the finished aircraft." }

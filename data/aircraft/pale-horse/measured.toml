@@ -1,0 +1,22 @@
+name = "The Pale Horse"
+[empty]
+mass = { value = 4.8, unit = "lb", page = 77, note = "Also printed as 77 oz" }
+evidence = "Page 77: 'The final weight of the Pale Horse was 4.8 lb (77 oz)', against a projected 5 lb. The section is about the finished prototype."
+includes = ["complete aircraft with batteries"]
+includes_basis = "The source does not say if the 0.18 lb payload is in. The projected total of 4.98 lb on page 48 holds the payload, so it is probably in."
+[parts]
+fuselage = { value = 0.824, unit = "lb", page = 76, note = "The source says it weighs this. The items inside are not listed" }
+main_landing_gear = { value = 0.30, unit = "lb", page = 48, note = "Page 48 says the landing gear was weighed on a triple beam balance" }
+tail_wheel_gear = { value = 0.02, unit = "lb", page = 48, note = "Listed as 'Tail Dragger'. Not named among the weighed items" }
+[parts_note]
+wing = "Page 77 says the wing weighed slightly less than projected, with no value."
+[estimated]
+fuselage = { value = 0.83, unit = "lb", page = 48 }
+wing = { value = 1.10, unit = "lb", page = 48 }
+horizontal_tail = { value = 0.08, unit = "lb", page = 48 }
+vertical_tail = { value = 0.04, unit = "lb", page = 48 }
+total_with_payload = { value = 4.98, unit = "lb", page = 48 }
+
+[airframe]
+body = 0.3738
+landing_gear = 0.1451

@@ -1,0 +1,97 @@
+name = "Helios '91"
+
+[source]
+title = "Solar powered multi-purpose remotely piloted vehicle, Worcester Polytechnic Institute, 1991"
+url = "https://ntrs.nasa.gov/api/citations/19920011423/downloads/19920011423.pdf"
+
+[wing]
+layout = { value = "high wing in three bolted sections, with ailerons, solar cells between the ribs", page = 145, note = "Page 11 states the high wing. Page 143 gives the ailerons and cells." }
+build_style = { value = "carbon rod spar caps in balsa ribs with balsa webs, clear mylar film covering", page = 142 }
+airfoil = { value = "NACA 6409", page = 14 }
+span = { value = 3.5, unit = "m", page = 26 }
+chord = { value = 0.424, unit = "m", page = 26 }
+area = { value = 1.48, unit = "m2", page = 26 }
+taper_ratio = { value = 1, unit = "1", page = 14, note = "Printed as a prismatic planform." }
+dihedral = { value = 5, unit = "deg", page = 146, note = "Outer sections only." }
+centre_section_span = { value = 1.5, unit = "m", page = 145, note = "The drawing on page 17 gives 1475 mm." }
+outer_section_span = { value = 1, unit = "m", page = 145, note = "Each of two." }
+
+[wing.structure]
+spar_caps = { value = "pultruded carbon rod, 3.3 mm diameter, one at the top and one at the bottom of the ribs, at quarter chord", page = 142 }
+spar_web = { value = "balsa sheet, 3.2 mm thick, in 101.6 mm lengths between the ribs", page = 142 }
+rib_thickness = { value = 1.6, unit = "mm", page = 142, note = "Balsa." }
+rib_spacing = { value = 103.2, unit = "mm", page = 142 }
+rib_count = { value = 30, unit = "1", page = 74, note = "Plain balsa ribs. The next item gives the reinforced ones." }
+reinforced_ribs = { value = "two carbon and balsa, four foam with carbon on one side, four foam with carbon on both sides", page = 74, note = "Page 145 and 146 describe them." }
+leading_edge = { value = "balsa, about a half circle of 15 mm diameter", page = 143 }
+trailing_edge = { value = "balsa, bought part, sanded", page = 143, note = "The size is not stated." }
+aileron_length = { value = 450, unit = "mm", page = 143, note = "Each of two." }
+tips = { value = "foam", page = 143 }
+cell_braces = { value = "foam strips, 270 of them", page = 74, note = "Page 143 describes them." }
+section_joint = { value = "three bolts through each pair of foam and carbon ribs", page = 146 }
+covering = { value = "heat-shrunk clear mylar", page = 144, note = "The thickness is not stated." }
+
+[tail]
+layout = { value = "horizontal tail between the ends of two booms, with a fin and rudder at each tip", page = 145, note = "Page 11 states the booms." }
+build_style = { value = "as the wing, with thinner carbon rods, balsa frame, mylar film", page = 144 }
+horizontal_airfoil = { value = "NACA 6409", page = 144 }
+horizontal_span = { value = 1.0, unit = "m", page = 26 }
+horizontal_chord = { value = 0.3, unit = "m", page = 26 }
+horizontal_area = { value = 0.3, unit = "m2", page = 26 }
+horizontal_rib_count = { value = 9, unit = "1", page = 75 }
+horizontal_spar_caps = { value = "carbon rod, 1 mm diameter", page = 144 }
+horizontal_spar_web = { value = "balsa sheet, 1.6 mm thick", page = 144 }
+elevator_chord = { value = 75, unit = "mm", page = 144, note = "Full span, with its own edges and balsa ribs every 101.6 mm, page 145." }
+vertical_count = { value = 2, unit = "1", page = 75 }
+vertical_height = { value = 175, unit = "mm", page = 145 }
+vertical_chord = { value = 148, unit = "mm", page = 145 }
+vertical_members = { value = "balsa, 4.8 x 4.8 mm, with foam in the fixed part", page = 145 }
+
+[body]
+layout = { value = "short pod ahead of and under the wing, two carbon tube booms to the tail", page = 11, note = "The drawing is on page 17." }
+overall_aircraft_length = { value = 2238, unit = "mm", page = 17 }
+pod_width = { value = 85, unit = "mm", page = 17 }
+pod_reach = { value = "from the nose to the wing trailing edge", page = 147, note = "By the drawing on page 17 this is 2238 less 1000 less 300 mm. That is a subtraction, not a printed value." }
+wing_to_tail_gap = { value = 1000, unit = "mm", page = 17, note = "Wing trailing edge to tail leading edge." }
+boom_count = { value = 2, unit = "1", page = 76 }
+boom_spacing = { value = 914, unit = "mm", page = 17 }
+boom_ends = { value = "from the wing spar to the tail spar, held by plastic clamps", page = 146, note = "Page 11 states the spars." }
+build_style = { value = "balsa truss pod with a balsa floor and mylar film, carbon tube booms", page = 147 }
+not_stated = ["pod height", "boom length", "boom diameter", "boom wall thickness"]
+
+[body.structure]
+longerons = { value = "four, balsa 1/4 x 1/4 in", page = 147, note = "The text gives both rod sizes, and says the longer rods are the larger." }
+diagonals = { value = "balsa, 3/16 x 3/16 in, at about 45 deg", page = 147 }
+floor = { value = "balsa sheet, 1/8 in thick", page = 147 }
+nose = { value = "solid balsa block", page = 147 }
+
+[landing_gear]
+layout = { value = "one fixed wheel near the centre of gravity, balsa and hardwood frame, 3.3 mm carbon axle", page = 148 }
+protrusion = { value = 10, unit = "cm", page = 148, note = "Approximate." }
+
+[materials]
+balsa_sheet_density = { value = 177.8, unit = "kg/m3", page = 73, note = "Measured by the team. The block is 205.4 and the bar 97.5." }
+carbon_rod_density = { value = 1739.8, unit = "kg/m3", page = 73, note = "Measured by the team." }
+white_foam_density = { value = 66.1, unit = "kg/m3", page = 73, note = "Measured by the team." }
+blue_foam_density = { value = 35.8, unit = "kg/m3", page = 73, note = "Measured by the team." }
+
+[loads]
+design_load_factor = { value = 7, unit = "1", page = 14, note = "A gust load. Page 59 states it for the tail too." }
+cruise_speed = { value = 7, unit = "m/s", page = 11 }
+
+[carried]
+wing_solar_cells = { value = 856.8, unit = "g", page = 74, note = "90 cells." }
+tail_solar_cells = { value = 76.2, unit = "g", page = 75, note = "The parts column reads 8 and page 26 gives eight cells." }
+wing_servos = { value = 43.0, unit = "g", page = 74, note = "Two." }
+tail_servos = { value = 43.0, unit = "g", page = 75, note = "Two." }
+body_servo = { value = 21.5, unit = "g", page = 75 }
+wing_wiring = { value = 55.1, unit = "g", page = 74 }
+body_wiring = { value = 37.9, unit = "g", page = 75 }
+boom_wiring = { value = 53.2, unit = "g", page = 76 }
+motor_and_gearbox = { value = 225.7, unit = "g", page = 75 }
+propeller = { value = 32.9, unit = "g", page = 75 }
+receiver_battery = { value = 97.0, unit = "g", page = 75 }
+receiver = { value = 44.0, unit = "g", page = 75 }
+speed_control = { value = 54.8, unit = "g", page = 75 }
+switch = { value = 10.3, unit = "g", page = 75 }
+motor_batteries = { value = 234.3, unit = "g", page = 75 }

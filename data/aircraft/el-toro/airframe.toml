@@ -1,0 +1,31 @@
+note = "The report gives a landing factor of 1.14 and a safety factor of 1.2."
+
+[style]
+wing = "wood-ribs"
+tail = "film"
+body = "wood-frame"
+landing_gear = true
+
+[wing]
+span = 2.54
+root_chord = 0.254
+tip_chord = 0.254
+thickness_ratio = 0.117
+
+[tail]
+arm = 0.762
+horizontal = { span = 0.68072, chord = 0.17018 }
+vertical = { span = 0.28448, chord = 0.16002 }
+
+[body]
+length = 1.2827
+width = 0.1778
+height = 0.1016
+
+[loads]
+limit_factor = 1.14
+safety_factor = 1.2
+
+[mass]
+equipment = 1.07303
+payload = 0

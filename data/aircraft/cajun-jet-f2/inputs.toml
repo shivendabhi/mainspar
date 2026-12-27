@@ -1,0 +1,50 @@
+# The mass is for F2.0. The drawings show F2.1. The main dimensions agree.
+name = "Cajun Jet F2.0"
+
+[source]
+title = "Cajun Jet, Team 28, Air Cargo Challenge 2026 technical report"
+url = "https://aircargochallenge.de/images/document/26348352/28-kXW5mIIV8PG1XNEAmAzrlQ.pdf"
+
+[wing]
+layout = { value = "rectangular high wing", page = 10 }
+airfoil = { value = "NACA 4412", page = 10 }
+span = { value = 1574.8, unit = "mm", page = 23 }
+chord = { value = 355.6, unit = "mm", page = 23 }
+area = { value = 0.56, unit = "m2", page = 23 }
+dihedral = { value = 5.0, unit = "deg", page = 23 }
+
+[wing.structure]
+spars = { value = "carbon tubes, 14 mm inside and 16 mm outside", page = 12 }
+ribs = { value = "3D-printed PETG with carbon fibre", page = 12 }
+covering = { value = "heat-shrink film", page = 12 }
+not_stated = ["rib thickness", "film weight"]
+
+[horizontal_tail]
+span = { value = 635, unit = "mm", page = 10 }
+chord = { value = 228.6, unit = "mm", page = 10 }
+
+[vertical_tail]
+height = { value = 254, unit = "mm", page = 10 }
+root_chord = { value = 203.2, unit = "mm", page = 10 }
+tip_chord = { value = 101.6, unit = "mm", page = 10 }
+
+[body]
+overall_length = { value = 1351, unit = "mm", page = 23 }
+structure = { value = "3D-printed truss with heat-shrink film", page = 12 }
+not_stated = ["body width", "body height", "truss member size"]
+
+[boom]
+length = { value = 420, unit = "mm", page = 11 }
+section = { value = "carbon tube, 14 mm inside and 16 mm outside", page = 11 }
+
+[materials]
+petg_cf_density = { value = 1.0, unit = "g/cm3", page = 12 }
+
+[loads]
+spar_safety_factor = { value = 2.06, unit = "1", page = 12, note = "At 1 g. Each tube carries half of the loaded aircraft." }
+payload = { value = 1.40, unit = "kg", page = 23 }
+
+[carried]
+motors = { value = "two T-Motor AT2814 900 kV", page = 15 }
+main_battery = { value = "3S 5200 mAh", page = 15 }
+second_battery = { value = "2S 2200 mAh", page = 33 }

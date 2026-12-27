@@ -1,0 +1,69 @@
+name = "El Toro"
+
+[source]
+title = "Beta Systems: El Toro, commercial air transportation study, University of Notre Dame, 1991"
+url = "https://ntrs.nasa.gov/api/citations/19920012132/downloads/19920012132.pdf"
+
+[wing]
+layout = { value = "three panels, folding outer panels with dihedral, no ailerons", page = 5, note = "Page 87 states the fold. Page 5 is the drawing." }
+build_style = { value = "spruce main spar, balsa ribs, balsa leading and trailing edges, film covering", page = 99 }
+airfoil = { value = "Spica", page = 6 }
+span = { value = 100, unit = "in", page = 6 }
+chord = { value = 10, unit = "in", page = 6 }
+area = { value = 1000, unit = "in2", page = 5 }
+taper_ratio = { value = 1, unit = "1", page = 6 }
+incidence = { value = 7.7, unit = "deg", page = 6 }
+outer_panel_dihedral = { value = 20.6, unit = "deg", page = 5, note = "Page 6 gives an equivalent dihedral of 13 deg." }
+outer_panel_span = { value = 24, unit = "in", page = 5, note = "Page 87 puts the fold at 2.5 ft from the centreline, which would leave 20 in." }
+
+[wing.structure]
+main_spar = { value = "I beam, spruce caps with a birch plywood web, at 30% chord", page = 86, note = "Pages 83 to 85 give the position and the choice of spruce. Page 99 states spruce main spars as built." }
+leading_edge = { value = "balsa, round, 0.125 in radius", page = 84 }
+trailing_edge = { value = "balsa, triangular, 1 in base x 0.25 in high", page = 84 }
+rib_spacing = { value = 5, unit = "in", page = 86, note = "Three more ribs at the two hinges and the root." }
+hinges = { value = "spruce extensions of the main spar, two screws each", page = 99 }
+covering = { value = "mylar film", page = 96 }
+not_stated = ["spar cap size", "web thickness", "rib thickness"]
+
+[tail]
+layout = { value = "conventional, flat plates", page = 6 }
+build_style = { value = "balsa perimeter frame with crossed diagonals, film covering", page = 90, note = "Page 99 states balsa." }
+horizontal_area = { value = 180, unit = "in2", page = 6 }
+horizontal_span = { value = 26.8, unit = "in", page = 5 }
+horizontal_chord = { value = 6.7, unit = "in", page = 5 }
+vertical_area = { value = 71, unit = "in2", page = 6 }
+vertical_height = { value = 11.2, unit = "in", page = 5 }
+vertical_chord = { value = 6.3, unit = "in", page = 5 }
+members = { value = "0.2 x 0.125 in", page = 90 }
+
+[body]
+length = { value = 50.5, unit = "in", page = 5, note = "Nose to tail. There is no separate tail boom." }
+width = { value = 7, unit = "in", page = 5 }
+height = { value = 4, unit = "in", page = 5 }
+build_style = { value = "truss, spruce forward half and nose, balsa rear, plywood floor and firewalls, film covering", page = 99 }
+nose_length = { value = 5, unit = "in", page = 88 }
+wing_section_length = { value = 14, unit = "in", page = 91 }
+passenger_section_length = { value = 17, unit = "in", page = 92 }
+tapered_tail_length = { value = 14, unit = "in", page = 89 }
+
+[body.structure]
+main_beams = { value = "four, 0.25 x 0.2 in", page = 92, note = "Spruce under the wing. Balsa of the same size behind it on page 93." }
+posts = { value = "0.2 x 0.2 in", page = 92, note = "Four sets of two under the wing. Five sets of four in the passenger section on page 93." }
+diagonals = { value = "0.125 x 0.2 in, twelve on each side of the passenger section", page = 93, note = "The text can also mean twelve in all. Page 89 gives 0.125 x 0.25 in in the tapered tail." }
+platform = { value = "plywood, 0.125 in", page = 92 }
+
+[landing_gear]
+layout = { value = "tricycle", page = 5, note = "From the drawing. Page 99 states a front gear on the firewall and a rear gear on a plywood plate." }
+track = { value = 9, unit = "in", page = 5 }
+not_stated = ["strut material", "strut diameter", "strut length"]
+
+[loads]
+limit_load_factor = { value = 1.36, unit = "1", page = 81, note = "Landing factor of 1.14 times a safety factor of 1.2." }
+turn_load_factor = { value = 1.08, unit = "1", page = 81, note = "60 ft radius at 28 ft/s." }
+max_speed = { value = 76.5, unit = "ft/s", page = 6 }
+
+# As-built column of the table on page 98. The columns have no headings.
+[carried]
+propulsion = { value = 9.05, unit = "oz", page = 98, note = "The table prints no unit. Page 54 uses oz for the same rows." }
+batteries = { value = 21.3, unit = "oz", page = 98 }
+avionics = { value = 7.5, unit = "oz", page = 98 }

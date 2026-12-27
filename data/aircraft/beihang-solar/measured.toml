@@ -1,0 +1,20 @@
+[structure]
+mass = { value = 1.946, unit = "kg", page = 6 }
+evidence = { value = "Table 3 calls this the actual mass. The aircraft was taken apart for measurement.", page = 5 }
+includes = "Wing, tail, boom, and fuselage structure only. No motor, battery, solar cells, or electronics."
+includes_basis = { value = "Stated in Table 3.", page = 6 }
+
+[parts]
+wing = { value = 1.32, unit = "kg", page = 6 }
+tail = { value = 0.17, unit = "kg", page = 6 }
+boom = { value = 0.068, unit = "kg", page = 6 }
+fuselage = { value = 0.388, unit = "kg", page = 6 }
+
+[estimated]
+total = { value = 1.9875, unit = "kg", page = 6 }
+
+[airframe]
+wing = 1.3200
+tail = 0.1700
+body = 0.3880
+boom = 0.0680

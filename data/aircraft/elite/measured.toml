@@ -1,0 +1,22 @@
+name = "The Elite"
+[empty]
+mass = { value = 1270, unit = "g", page = 142, note = "Handwritten under the table: 'Airplane w/o batts & no Monokote on fuse'. It is complete except the batteries and the body film. The team's own estimate of the body film is 0.050 lb (page 61)." }
+evidence = "Handwritten form 'Comparison Between Design and Actual Aircraft Data', Actual Value column. The 'Total Aircraft Weight' actual cell is blank."
+includes = ["wing", "fuselage without film", "tails", "landing gear", "motor", "avionics"]
+includes_basis = "The handwritten words. The motor and avionics are assumed on board."
+batteries = { value = 673.5, unit = "g", page = 142, note = "Weighed apart. The two add to 1943.5 g." }
+[parts]
+wing_without_film = { value = 229, unit = "g", page = 142, note = "Also 0.505 lb. A margin note reads 'without gear'." }
+horizontal_tail = { value = 60, unit = "g", page = 142, note = "With film. Also 0.132 lb." }
+vertical_tail_without_film = { value = 0.055, unit = "lb", page = 142, note = "The gram value is hard to read, about 25 g." }
+not_legible = ["fuselage without film: the cell starts 38 or 39 and the rest is lost", "propeller: 0.05 or 0.06 lb"]
+[estimated]
+wing = { value = 0.923, unit = "lb", page = 60, note = "Read from a scan with shifted columns" }
+fuselage = { value = 0.454, unit = "lb", page = 61 }
+empennage = { value = 0.257, unit = "lb", page = 61 }
+landing_gear = { value = 0.459, unit = "lb", page = 60 }
+total = { value = 4.88, unit = "lb", page = 142 }
+
+[airframe]
+note = "The film on the fin was not weighed. Its 4 g is calculated."
+tail = 0.0893

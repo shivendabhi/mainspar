@@ -1,0 +1,13 @@
+[empty]
+mass = { value = 1.52, unit = "kg", page = 20, note = "Structure only. Read from the page image, because text extraction mixes the two columns." }
+evidence = "Table 4, column 'Measured'."
+includes = ["wing structure", "tail structure", "fuselage", "tail boom"]
+includes_basis = "Inferred. Every other subsystem has its own line. Cables and fittings (628 g) are in the avionics line."
+
+[parts]
+note = "No split. All measured lines add up to 6.91 kg against a printed 6.92 kg, which is rounding. Page 12 gives 6.93 kg."
+total_aircraft = { value = 6.92, unit = "kg", page = 20 }
+
+[estimated]
+structure = { value = 1.63, unit = "kg", page = 20 }
+total_aircraft = { value = 7.12, unit = "kg", page = 20 }

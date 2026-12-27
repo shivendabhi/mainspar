@@ -1,0 +1,32 @@
+note = "Six servos of 45.5 g and a 50 g propeller are added to the listed equipment. The servo mass is from another aircraft with the same model. Body height includes the battery box."
+
+[style]
+wing = "carbon-spar-ribs"
+tail = "film"
+body = "wood-frame"
+landing_gear = true
+
+[wing]
+span = 1.49225
+root_chord = 0.30861
+tip_chord = 0.30861
+thickness_ratio = 0.12
+
+[tail]
+arm = 0.601218
+horizontal = { span = 0.4826, chord = 0.145716 }
+vertical = { span = 0.179832, chord = 0.12319 }
+
+[body]
+length = 0.521208
+width = 0.1143
+height = 0.1778
+boom = { count = 2, length = 0.43434, diameter = 0.0126 }
+
+[loads]
+limit_factor = 2
+safety_factor = 1.5
+
+[mass]
+equipment = 1.541
+payload = 0.907185

@@ -1,0 +1,26 @@
+[empty]
+mass = { value = 0.800, unit = "lb", page = 28 }
+evidence = "Page 45: 'The final aircraft weighs 0.800 pounds'. Two aircraft were built and flown. The method of weighing is not described."
+includes = ["wing", "body", "tail", "payload bay", "servos", "battery", "receiver", "ESC", "motor", "propeller", "duct tape"]
+includes_basis = "Stated by the table"
+sum_check = "0.106 x 2 + 0.042 + 0.094 + 0.050 + 0.373 + 0.029 = 0.800. It agrees."
+conflict = "The drawing of March 2012 (page 51) prints 0.825 lb. Page 17 says that lighter balsa then reduced the weight."
+
+[parts]
+note = "The report says that the table 'tracked' part weights, and does not say that they were weighed. The glue values are probably differences."
+wing_panel = { value = 0.106, unit = "lb", page = 17, note = "Each of two: balsa 0.040, carbon 0.030, glue 0.018, film 0.018." }
+wing_carbon_spars = { value = 0.035, unit = "lb", page = 17, note = "Two joiners." }
+duct_tape = { value = 0.007, unit = "lb", page = 17 }
+fuselage = { value = 0.094, unit = "lb", page = 17, note = "Balsa 0.066, glue 0.010, film 0.018." }
+tail = { value = 0.050, unit = "lb", page = 17, note = "Balsa 0.027, boom 0.010, glue 0.004, film 0.001, pull-pull controls 0.008." }
+payload_bay = { value = 0.029, unit = "lb", page = 17, note = "Balsa 0.015, film 0.010, glue 0.004." }
+
+[estimated]
+design_takeoff = { value = 3, unit = "lb", page = 20 }
+
+[airframe]
+note = "The wing includes its joiners and tape. The body includes the payload bay. The tail includes its controls."
+wing = 0.1152
+tail = 0.0181
+body = 0.0558
+boom = 0.0045

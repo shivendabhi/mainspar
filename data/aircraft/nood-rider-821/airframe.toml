@@ -1,0 +1,31 @@
+note = "Round body. The model takes a box of the same width, so the areas differ by a quarter."
+
+[style]
+wing = "wood-ribs"
+tail = "film"
+body = "wood-frame"
+landing_gear = true
+
+[wing]
+span = 2.13
+root_chord = 0.254
+tip_chord = 0.254
+thickness_ratio = 0.15
+
+[tail]
+arm = 0.7
+horizontal = { span = 0.6096, chord = 0.127 }
+vertical = { span = 0.2032, chord = 0.1143 }
+
+[body]
+length = 1.077
+width = 0.191
+height = 0.191
+
+[loads]
+limit_factor = 2
+safety_factor = 2
+
+[mass]
+equipment = 1.137
+payload = 0

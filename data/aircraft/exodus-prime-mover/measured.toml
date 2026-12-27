@@ -1,0 +1,22 @@
+[loaded]
+mass = { value = 107.55, unit = "oz", page = 51, note = "Printed as 6.7 lb on page 49." }
+evidence = { value = "very close to the actual figures for the technology demonstrator (Table 6.2b), which weighed only 6.7 pounds when fully loaded", page = 49 }
+includes = "Everything in Table 6.2b: airframe, landing gear, engine, batteries, control package, 32 oz cargo. The parts add to the total. The 3 oz balance weight on page 88 is not in the table."
+
+[empty]
+mass = { value = 4.7, unit = "lb", page = 11, note = "Specification table. It equals the loaded weight less 32 oz cargo." }
+
+[parts]
+fuselage = { value = 16.9, unit = "oz", page = 51, note = "Includes 2 oz of control rods and battery cable." }
+empennage = { value = 2.8, unit = "oz", page = 51 }
+front_gear = { value = 4.6, unit = "oz", page = 51 }
+rear_gear = { value = 1, unit = "oz", page = 51 }
+wing_left = { value = 4.6, unit = "oz", page = 51 }
+wing_middle = { value = 6.2, unit = "oz", page = 51 }
+wing_right = { value = 4.6, unit = "oz", page = 51 }
+
+[airframe]
+wing = 0.4366
+tail = 0.0794
+body = 0.4791
+landing_gear = 0.1588

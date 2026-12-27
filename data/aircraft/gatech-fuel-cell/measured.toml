@@ -1,0 +1,17 @@
+[empty]
+mass = { value = 6720, unit = "g", page = 174, note = "Sum of the five airframe parts by the recorder. Not printed. The printed total aircraft is 16.4 kg. All items add up to 16397 g." }
+evidence = "Page 173 calls it the measured weight breakdown."
+includes = ["both wings", "tail booms", "empennage", "fuselage and landing gear"]
+includes_basis = "Items coloured 'Aircraft' in Figure 72. Servos have no line, so they may be in the wings and tail."
+
+[parts]
+left_wing = { value = 1420, unit = "g", page = 174 }
+right_wing = { value = 1420, unit = "g", page = 174 }
+tail_booms = { value = 280, unit = "g", page = 174, note = "Both booms." }
+empennage = { value = 740, unit = "g", page = 174 }
+fuselage_and_landing_gear = { value = 2860, unit = "g", page = 174 }
+
+[airframe]
+wing = 2.8400
+tail = 0.7400
+boom = 0.2800

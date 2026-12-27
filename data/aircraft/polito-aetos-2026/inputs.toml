@@ -1,0 +1,86 @@
+name = "Aetos, first prototype"
+notes = ["No design load factor is printed. The load case is the competition wingtip lift rule.", "Dimensions are those of the design drawings. The prototype used the same geometry as far as the report says."]
+
+[source]
+title = "ICARUS PoliTO, Politecnico di Torino, Team 06, Air Cargo Challenge 2026 technical report"
+url = "https://aircargochallenge.de/images/document/26348309/06-xmXxBRwVzn8gRqgyBvuGlQ.pdf"
+rules_url = "https://aircargochallenge.de/images/document/26552476/Rules-ACC-2026-8-PrFZAdcdGK6HHNX6tOgU-A.pdf"
+
+[wing]
+layout = { value = "low wing, three panels, two motors, retractable gear and a slotted flap in the centre panel", page = 19 }
+build_style = { value = "moulded carbon and foam sandwich skins, vacuum bagged, on balsa ribs and spar webs", page = 20 }
+airfoil = { value = "modified S3016 at the root (11 %) and mid span (10 %), SD7003 at the tip (8.5 %)", page = 15, note = "Tip section from page 14." }
+span = { value = 2600, unit = "mm", page = 31 }
+area = { value = 0.681, unit = "m2", page = 31, note = "Page 13 gives 0.68 m2." }
+mean_aerodynamic_chord = { value = 0.28, unit = "m", page = 13 }
+aspect_ratio = { value = 9.931, unit = "1", page = 13 }
+taper_ratio = { value = 0.371, unit = "1", page = 13 }
+root_chord = { value = 345, unit = "mm", page = 31 }
+centre_panel_end_chord = { value = 320, unit = "mm", page = 31 }
+tip_chord = { value = 130, unit = "mm", page = 31 }
+centre_panel_span = { value = 870, unit = "mm", page = 19 }
+outer_panel_span = { value = 865, unit = "mm", page = 19, note = "Each of two." }
+dihedral = { value = 2, unit = "deg", page = 19, note = "Outer panels only." }
+
+[wing.structure]
+skin = { value = "carbon fabric (CarboWeave) on a 1 mm Rohacell core", page = 20 }
+spar_caps = { value = "80 g/m2 unidirectional carbon", page = 20 }
+spar_web = { value = "3 mm balsa", page = 20 }
+ribs = { value = "balsa, with 4 mm poplar plywood in loaded areas", page = 20 }
+local_reinforcement = { value = "fibreglass at the leading and trailing edges, Kevlar hinge, 160 g/m2 carbon twill between the main ribs near the gear", page = 20 }
+joiners = { value = "carbon tubes with an interference fit", page = 19 }
+printed_parts = { value = "ASA stiffeners in the centre panel, PPA-CF motor mounts and gear parts", page = 20, note = "The ASA is on page 19." }
+not_stated = ["skin fabric weight and ply count", "spar cap width and ply count", "rib spacing", "joiner tube size"]
+
+[tail]
+layout = { value = "V-tail", page = 18 }
+build_style = { value = "XPS foam core with a carbon fabric skin and two embedded carbon tubes", page = 21 }
+area = { value = 0.14, unit = "m2", page = 31, note = "Total of both panels." }
+root_chord = { value = 0.251, unit = "m", page = 18 }
+tip_chord = { value = 0.126, unit = "m", page = 18 }
+panel_length = { value = 471, unit = "mm", page = 31, note = "Along the panel, as drawn." }
+projected_span = { value = 810, unit = "mm", page = 31 }
+dihedral = { value = 37, unit = "deg", page = 18, note = "The drawing on page 31 shows 106 deg between the panels." }
+airfoil = { value = "NACA 0008", page = 18 }
+skin = { value = "68 g/m2 plain carbon fabric, a 50 mm wide strip at the thickest point, Kevlar hinge strip", page = 21 }
+wing_to_tail_distance = { value = 1190, unit = "mm", page = 31, note = "Wing leading edge to tail root leading edge." }
+
+[body]
+build_style = { value = "moulded carbon monocoque in three sections with bulkheads and a stiffener. The boom is a tapered part of the same shell", page = 20 }
+overall_length = { value = 1958, unit = "mm", page = 31 }
+nose_length = { value = 350, unit = "mm", page = 31 }
+cargo_bay_length = { value = 740, unit = "mm", page = 31 }
+tail_boom_length = { value = 868, unit = "mm", page = 31, note = "Tapered shell section, not a tube. It carries the tail." }
+max_height = { value = 98, unit = "mm", page = 33 }
+height_at_boom_start = { value = 87, unit = "mm", page = 33 }
+height_at_boom_end = { value = 45, unit = "mm", page = 33 }
+max_width = { value = 121, unit = "mm", page = 31, note = "Not printed. Scaled from the top view against the 2600 mm span, about 5 % uncertain." }
+
+[body.structure]
+skin = { value = "two plies of 80 g/m2 carbon fabric, wet layup without a vacuum bag", page = 23 }
+joints = { value = "male and female sections with about 60 mm overlap", page = 20 }
+bulkheads = { value = "internal bulkheads and one longitudinal stiffener", page = 20 }
+not_stated = ["bulkhead material and thickness"]
+
+[landing_gear]
+layout = { value = "retractable tail dragger, one servo for each leg", page = 21 }
+materials = { value = "CNC aluminium mechanism, 3D printed PPA-CF legs and ribs, forged carbon wheels with TPU tyres, steel pins of 3 mm", page = 21 }
+track = { value = 490, unit = "mm", page = 31 }
+
+[materials]
+not_stated = ["all densities of structural materials"]
+
+[loads]
+wingtip_lift_rule = { value = "before flight the aircraft with its payload is lifted by hand at the outermost points of the wingtips and must withstand it", page = 16, note = "Page of the rules PDF, rules Load 1 and Load 2." }
+design_basis = { value = "wing strength is verified through the static test", page = 19 }
+design_speed = { value = 28, unit = "m/s", page = 13, note = "Speed used for the lift distribution." }
+not_stated = ["load factor"]
+
+[carried]
+motors = { value = 248, unit = "g", page = 25, note = "Two of 124 g." }
+escs = { value = 160, unit = "g", page = 25, note = "Two of 80 g." }
+batteries = { value = 262, unit = "g", page = 25, note = "Propulsion and telemetry batteries together." }
+race_telemetry = { value = 150, unit = "g", page = 25 }
+cables = { value = 150, unit = "g", page = 25 }
+payload = { value = 2450, unit = "g", page = 25, note = "Seven cans." }
+not_stated = ["servo mass", "propeller mass"]

@@ -1,0 +1,32 @@
+note = "The boom diameter is a guess, and the body height is scaled from the drawing. The payload is the electronics package and the antenna. The tip chord is set so that a straight taper has the published area. The safety factor of 1.5 is assumed."
+
+[style]
+wing = "carbon-spar-ribs"
+tail = "film"
+body = "wood-frame"
+landing_gear = true
+
+[wing]
+span = 1.38775
+root_chord = 0.254
+tip_chord = 0.177833
+thickness_ratio = 0.08
+
+[tail]
+arm = 0.52578
+horizontal = { span = 0.415925, chord = 0.14605 }
+vertical = { span = 0.20828, chord = 0.11811 }
+
+[body]
+length = 0.67122
+width = 0.1016
+height = 0.13208
+boom = { count = 2, length = 0.4191, diameter = 0.01 }
+
+[loads]
+limit_factor = 2.5
+safety_factor = 1.5
+
+[mass]
+equipment = 0.902932
+payload = 1.04893

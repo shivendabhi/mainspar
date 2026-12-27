@@ -1,0 +1,13 @@
+[empty]
+mass = { value = 3542, unit = "g", page = 25 }
+evidence = "Page 24: the masses 'were estimated and, following the construction of the first prototype, definitive values were assigned'. Measured is clearly implied, not stated. Page 25 says some structure came out overweight."
+includes = ["two motors", "two ESCs", "batteries", "race telemetry", "cables", "fuselage and tail", "wing"]
+includes_basis = "Stated by the table. Landing gear, servos and propellers have no line. They are most likely in the wing line, because all are mounted on it."
+sum_check = "124 x 2 + 80 x 2 + 262 + 150 + 150 + 640 + 1932 = 3542. It agrees. With 2450 g of cans the total is 5992 g, as printed."
+
+[parts]
+wing = { value = 1932, unit = "g", page = 25, note = "Listed as definitive after the prototype was built. Probably includes the retractable gear, servos, motor mounts and propellers." }
+fuselage_and_tail = { value = 640, unit = "g", page = 25, note = "Figure 7.2 labels the fuselage 0.64 kg." }
+
+[estimated]
+takeoff_mass = { value = 5992, unit = "g", page = 25 }

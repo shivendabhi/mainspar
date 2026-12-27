@@ -1,0 +1,57 @@
+name = "SunSailor 1"
+
+[source]
+title = "SunSailor: Solar Powered UAV, Technion"
+url = "http://www.aerospace.org.il/events/IACAS47-208-final.pdf"
+
+[wing]
+airfoil = { value = "SD7032", page = 5 }
+span = { value = 4.2, unit = "m", page = 5 }
+area = { value = 1.35, unit = "m2", page = 5 }
+root_chord = { value = 320, unit = "mm", page = 5, note = "Read from the side view." }
+dihedral = { value = 3.5, unit = "deg", page = 5 }
+
+[wing.structure]
+leading_edge = { value = "glass, balsa, and carbon D-box", page = 11 }
+spar = { value = "U beam, carbon, balsa, and carbon laminate", page = 11 }
+spar_flanges = { value = "three unidirectional carbon layers", page = 11 }
+ribs = { value = "balsa, many", page = 11 }
+covering = { value = "Solite film", page = 11 }
+not_stated = ["layer thicknesses", "fabric weights", "rib count"]
+
+[tail]
+layout = { value = "V-tail, 90 degrees between panels", page = 5 }
+airfoil = { value = "NACA 0007", page = 5 }
+panel_span = { value = 420, unit = "mm", page = 5 }
+root_chord = { value = 280, unit = "mm", page = 5 }
+tip_chord = { value = 180, unit = "mm", page = 5 }
+structure = { value = "balsa beams, ribs, and stringers with mylar film", page = 12 }
+
+[body]
+length = { value = 944, unit = "mm", page = 5 }
+diameter = { value = 90, unit = "mm", page = 5 }
+overall_length = { value = 2279, unit = "mm", page = 5, note = "The text on the same page gives 2.2 m." }
+structure = { value = "two-part molded shell, carbon, balsa, and carbon laminate", page = 12 }
+
+[boom]
+length = { value = 1085, unit = "mm", page = 5 }
+front_diameter = { value = 42, unit = "mm", page = 5 }
+rear_diameter = { value = 24, unit = "mm", page = 5 }
+structure = { value = "carbon, balsa, and carbon/Kevlar laminate", page = 12 }
+
+[loads]
+design_load_factor = { value = 2.8, unit = "1", page = 6 }
+tested_load_factor = { value = 4.0, unit = "1", page = 6 }
+flight_envelope_load_factor = { value = 3.0, unit = "1", page = 12 }
+max_speed = { value = 33, unit = "kn", page = 6, note = "Design value. The tested value is 38 kn." }
+
+[carried]
+aileron_servos = { value = 70, unit = "g", page = 6 }
+tail_servos = { value = 40, unit = "g", page = 6 }
+autopilot_and_radio = { value = 270, unit = "g", page = 6 }
+battery = { value = 360, unit = "g", page = 6 }
+motor = { value = 245, unit = "g", page = 6 }
+speed_controller = { value = 38, unit = "g", page = 6 }
+propeller_and_spinner = { value = 20, unit = "g", page = 6 }
+solar_cells = { value = 660, unit = "g", page = 6, note = "Page 18 gives 0.75 kg for the full array." }
+wiring = { value = 100, unit = "g", page = 6 }

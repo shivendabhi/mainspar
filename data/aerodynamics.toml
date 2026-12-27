@@ -1,0 +1,26 @@
+# Each factor multiplies what the model calculates. `low` and `high` bound it with 90%
+# confidence, as judgements from the sources named.
+
+[fittings]
+share = { value = 1.0, low = 0.45, high = 1.9, unit = "drag of fittings / drag of the smooth parts", source = "A choice for a small aircraft with joints, gaps, and antennas. Low: the sum of single fittings. High: about what FliTePlat has in a wind tunnel, https://doi.org/10.1017/aer.2023.61." }
+
+[surface]
+drag = { value = 1.0, low = 0.97, high = 1.12, unit = "real / calculated", source = "The part that all airfoils share, from the low-speed airfoil tests of the University of Illinois." }
+section_drag = { value = 1.0, low = 0.85, high = 1.15, unit = "real / calculated", source = "The part that differs from one airfoil to the next. From the spread of single airfoils in the same tests." }
+flap_gap = { value = 0.01, low = 0.0, high = 0.10, unit = "drag of the flap gaps in cruise / drag of the wing and tail", source = "The Illinois tests of the AG40d and AG455ct with an open and a sealed gap change by -2 to +4%. High: the gaps of full-size tails in NASA TN D-8206 add a drag coefficient of 0.0005 to 0.0009, about a tenth of a wing's." }
+
+[body]
+drag = { value = 1.0, low = 0.6, high = 1.5, unit = "real / calculated", source = "Low: polished round bodies in NACA Technical Note 614. High: a judgement for a blunt or bumpy body, above the 1.15 of the rectangular fuselage in NACA Report 540." }
+
+[max_lift]
+wing = { value = 1.0, low = 0.86, high = 1.03, unit = "real / calculated", source = "The part that all airfoils share. High: a judgement. Low: from NACA Report 586, together with the part below." }
+section = { value = 1.0, low = 0.90, high = 1.10, unit = "real / calculated", source = "The part that differs from one airfoil to the next. From the spread of single airfoils in the Illinois tests, 6.3% rms, times 1.64 for 90%." }
+flap = { value = 1.0, low = 0.95, high = 1.17, unit = "real / calculated, with a flap", source = "In the Illinois tests, flaps of 20 to 30% chord at 20 degrees raise the greatest lift of the AG40d, AG455ct, W1011, and W1015 by a factor of 1.29 to 1.41 at Reynolds numbers of 200,000 to 400,000. High: those tests divided by the model. Low: a judgement for the ends and gaps of a real flap." }
+
+[vee_tail]
+area = { value = 1.0, low = 0.9, high = 1.1, unit = "area that a V tail needs / area of the level tail and the fin that it replaces", source = "NACA Report 823. Low: on a complete model, a V tail with the area of the rule steadied pitch and yaw about 10% more than the theory says. High: a judgement, because the report supports the rule only up to panel angles of about 40 degrees." }
+
+# Housings of motors on the wing.
+[pod]
+drag = { value = 0.2, low = 0.07, high = 0.31, unit = "drag / dynamic pressure / frontal area", source = "NACA Report 540, a round fuselage with a radial engine in its nose. With a cowling 0.11, and without 0.31. The low end is 0.04 below the cowling. The fittings already count the wake of a propeller on the body, and two propellers on the wing wash a part of the wing with less drag instead." }
+diameter = { value = 0.09, low = 0.075, high = 0.11, unit = "m at 1 kg of motor", source = "Assumption. A 0.13 kg outrunner about 38 mm wide in a housing of 45 mm. The diameter grows with the cube root of the mass." }

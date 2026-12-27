@@ -1,0 +1,89 @@
+name = "ASAT Daedalus"
+notes = ["The parts were made but the first aircraft was still in final assembly when the report was written (page 30).", "The body skin ply count is not stated."]
+
+[source]
+title = "ASAT, Aristotle University of Thessaloniki, Team 34, Air Cargo Challenge 2026 technical report"
+url = "https://aircargochallenge.de/images/document/26348381/34-cOmSfPGHVplxJe3zsuGDog.pdf"
+
+[wing]
+layout = { value = "low wing, three panels, constant-chord centre and tapered outer panels, retractable gear in the centre panel", page = 31 }
+build_style = { value = "solid XPS foam core with a vacuum-bagged carbon fabric skin and unidirectional carbon spar caps", page = 20 }
+airfoil = { value = "AG37 inboard, AG38 at the tip", page = 16 }
+span = { value = 2397, unit = "mm", page = 31, note = "The text on page 19 rounds this to 2.4 m." }
+area = { value = 0.58, unit = "m2", page = 31 }
+centre_panel_span = { value = 850, unit = "mm", page = 31 }
+outer_panel_span = { value = 773.66, unit = "mm", page = 20, note = "Each of two. The text gives 775 mm." }
+root_chord = { value = 290, unit = "mm", page = 31 }
+tip_chord = { value = 84, unit = "mm", page = 31 }
+taper_ratios = { value = "1, then 0.71, then 0.42, overall 0.3", page = 16, note = "The span station of the last taper break is only drawn." }
+aspect_ratio = { value = 10, unit = "1", page = 13 }
+dihedral = { value = 5, unit = "deg", page = 31, note = "Outer panels only." }
+washout = { value = 2, unit = "deg", page = 16, note = "Outboard of the centre panel." }
+minimum_centre_thickness = { value = 20, unit = "mm", page = 25, note = "Minimum required for the gear." }
+
+[wing.structure]
+core = { value = "extruded polystyrene (XPS), density not stated", page = 20 }
+skin = { value = "one layer of 90 g/m2 0/90 carbon fabric over the entire wing", page = 20 }
+spar_cap_upper = { value = "centre panel: two layers of 100 g/m2 unidirectional carbon, 80 mm wide", page = 20 }
+spar_cap_lower = { value = "centre panel: one layer of 100 g/m2 unidirectional carbon, 80 mm wide", page = 20 }
+spar_cap_outer = { value = "same tape, progressively reduced along the outer panels", page = 20 }
+joiners = { value = "two I-beam forged carbon connectors, 120 mm long, 60 mm into each panel, in 3D printed PETG-CF sleeves", page = 21, note = "One per joint is implied, not stated." }
+finish = { value = "clear anti-UV coat", page = 23 }
+resin = { value = "SR1700/SD7820 epoxy, hand layup, vacuum bagged", page = 20 }
+not_stated = ["foam density", "cap reduction schedule", "resin fraction", "joiner section size"]
+
+[tail]
+layout = { value = "conventional, tapered surfaces", page = 31 }
+build_style = { value = "carbon fabric skin over an XPS foam core, vacuum bagged, 3D printed sleeves at the joints", page = 21 }
+horizontal_area = { value = 0.0521, unit = "m2", page = 31 }
+horizontal_span = { value = 728, unit = "mm", page = 31 }
+horizontal_root_chord = { value = 120, unit = "mm", page = 31 }
+horizontal_tip_chord = { value = 36, unit = "mm", page = 31 }
+horizontal_airfoil = { value = "S8021", page = 31 }
+vertical_area = { value = 0.0284, unit = "m2", page = 31 }
+vertical_height = { value = 337, unit = "mm", page = 31 }
+vertical_root_chord = { value = 130, unit = "mm", page = 31 }
+vertical_tip_chord = { value = 39, unit = "mm", page = 31 }
+vertical_airfoil = { value = "NACA 0012", page = 31 }
+wing_to_tail_distance = { value = 1378, unit = "mm", page = 31, note = "Wing leading edge to the leading edge of the vertical tail, as drawn." }
+not_stated = ["skin ply weight"]
+
+[body]
+build_style = { value = "moulded composite monocoque in three modules, with honeycomb sandwich bulkheads. The boom is a tapered part of the same shell", page = 22 }
+overall_length = { value = 2097, unit = "mm", page = 31, note = "Propeller to the end of the vertical tail." }
+nose_length = { value = 329, unit = "mm", page = 31 }
+cargo_bay_length = { value = 848, unit = "mm", page = 31 }
+tail_boom_length = { value = 835, unit = "mm", page = 31, note = "Tapered shell section, not a tube." }
+max_width = { value = 125, unit = "mm", page = 33 }
+max_height = { value = 90, unit = "mm", page = 33 }
+not_stated = ["boom end width and height"]
+
+[body.structure]
+nose_skin = { value = "fibreglass fabric, layers not stated", page = 22 }
+cargo_and_boom_skin = { value = "200 g/m2 0/90 carbon twill, number of layers not stated, extra layers at the wing mount and the boom joint", page = 22 }
+bulkheads = { value = "2 mm honeycomb core with one layer of 90 g/m2 carbon on each side, lightening holes, fibreglass faces in the nose", page = 22 }
+module_joints = { value = "four 4 x 5 mm carbon tubes through the bulkheads", page = 22 }
+resin = { value = "SR1700/SD7820 epoxy, hand layup in MDF moulds", page = 23 }
+
+[landing_gear]
+layout = { value = "retractable tail dragger, four-bar linkage, one servo per leg implied", page = 25 }
+materials = { value = "forged carbon main strut, nylon PA12 secondary parts and tail wheel", page = 26 }
+track = { value = 662, unit = "mm", page = 31 }
+wheel_diameter = { value = 77, unit = "mm", page = 34 }
+
+[materials]
+not_stated = ["all densities"]
+
+[loads]
+ultimate_load_factor = { value = 4.0, unit = "1", page = 19, note = "Called the target ultimate load factor. A test wing carried it (page 21)." }
+turn_load_factor = { value = 1.5, unit = "1", page = 19 }
+wingtip_lift_rule = { value = "the loaded aircraft is lifted by its wingtips. The team says it passed", page = 21 }
+max_cruise_speed = { value = 35.106, unit = "m/s", page = 16, note = "Calculated maximum for the chosen design." }
+
+[carried]
+electrical_components = { value = 1055, unit = "g", page = 28, note = "One group. Its items are not listed, but page 29 names the motor, ESC, two batteries, servos, receiver, BEC and sensors." }
+payload = { value = "declared 7 cans of 0.33 L", page = 30 }
+motor = { value = "T-Motor AT2814 KV900", page = 29 }
+esc = { value = "T-Motor AT55A", page = 29 }
+batteries = { value = "Gens Ace 4 Ah 3S and 2.7 Ah 3S", page = 29 }
+servos = { value = "KST X10 Mini Pro, four on the wing", page = 29, note = "The number is on page 17." }

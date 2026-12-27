@@ -1,0 +1,64 @@
+name = "Dawdler"
+
+[source]
+title = "The Dawdler, low Reynolds number RPV design, University of Notre Dame, 1990"
+url = "https://ntrs.nasa.gov/api/citations/19900015812/downloads/19900015812.pdf"
+
+[wing]
+build_style = { value = "box spar of spruce caps with balsa sheet webs, balsa edges, film covering", page = 63, note = "Page 55 gives the edges, page 62 the film." }
+layout = { value = "main wing of a canard aircraft, tractor propeller, removable tips", page = 8, note = "Page 55 states the removable tips." }
+airfoil = { value = "Clark-Y", page = 9 }
+span = { value = 60, unit = "in", page = 9 }
+chord = { value = 7.8, unit = "in", page = 9, note = "The drawing on page 60 gives 7.75 in." }
+area = { value = 3.24, unit = "ft2", page = 62, note = "As built." }
+taper_ratio = { value = 1.0, unit = "1", page = 9 }
+dihedral = { value = 13, unit = "deg", page = 9 }
+incidence = { value = 0, unit = "deg", page = 59, note = "As built. The design value is 4.35 deg." }
+centre_panel_span = { value = 4, unit = "ft", page = 62 }
+tip_panel_span = { value = 6, unit = "in", page = 62, note = "Each of two." }
+
+[wing.structure]
+spar_caps = { value = "spruce, 1/4 in wide x 3/16 in high", page = 55, note = "Preliminary design value." }
+box_spar = { value = "two spruce beams 1/8 x 1/8 in with 1/16 in balsa sheet", page = 63, note = "As built. It disagrees with page 55." }
+leading_and_trailing_edges = { value = "balsa spars", page = 55 }
+covering = { value = "Monokote film", page = 62 }
+not_stated = ["rib count", "rib spacing", "rib thickness", "edge spar sizes"]
+
+# The canard takes the place of a horizontal tail.
+[tail]
+build_style = { value = "spar and rib frames, film covering, wood rod at the canard root", page = 56, note = "Page 57 gives the vertical tail. The canard rod is a preliminary design value." }
+layout = { value = "all-moving canard in two pieces on a rod, one vertical tail", page = 59 }
+canard_airfoil = { value = "Clark-Y", page = 9 }
+canard_area = { value = 201.6, unit = "in2", page = 9 }
+canard_chord = { value = 6.0, unit = "in", page = 9 }
+canard_aspect_ratio = { value = 5.55, unit = "1", page = 9 }
+canard_structure = { value = "like the wing, with a wood dowel 5/16 in in diameter at the root", page = 56, note = "Preliminary design value." }
+vertical_area = { value = 49.5, unit = "in2", page = 9 }
+vertical_chord = { value = 5.5, unit = "in", page = 9 }
+vertical_aspect_ratio = { value = 1.64, unit = "1", page = 9 }
+vertical_structure = { value = "main, leading edge, and trailing edge spars with small ribs, Monokote film", page = 57 }
+
+[body]
+boom = { value = "no separate tail boom", page = 9 }
+build_style = { value = "box frame with spruce longerons and balsa sheet walls, film over the walls", page = 63, note = "Page 62 gives the spruce." }
+length = { value = 37, unit = "in", page = 9 }
+max_diameter = { value = 3.5, unit = "in", page = 9 }
+structure = { value = "box frame with balsa sheet walls 1/16 in thick, Monokote film over the walls", page = 63, note = "Page 56 states the box frame." }
+main_beams = { value = "0.25 x 0.25 in", page = 54, note = "Page 54 gives balsa. Page 62 gives spruce longerons as built." }
+plywood = { value = "1/16 in, at the tail bottom and the firewall", page = 62 }
+
+[loads]
+min_turn_radius = { value = 45, unit = "ft", page = 13 }
+cruise_speed = { value = 25, unit = "ft/s", page = 13 }
+max_speed = { value = 40, unit = "ft/s", page = 9 }
+not_stated = ["design load factor"]
+
+[carried]
+motor = { value = 6.9, unit = "oz", page = 62 }
+battery = { value = 4.3, unit = "oz", page = 62 }
+motor_mount = { value = 1.29, unit = "oz", page = 62 }
+speed_controller = { value = 1.25, unit = "oz", page = 62 }
+propulsion_total = { value = 14.24, unit = "oz", page = 62, note = "The four items above add to 13.74 oz. The source does not explain the difference." }
+servos = { value = 1.31, unit = "oz", page = 62, note = "Two servos." }
+receiver = { value = 0.95, unit = "oz", page = 62 }
+receiver_battery = { value = 2.1, unit = "oz", page = 62 }

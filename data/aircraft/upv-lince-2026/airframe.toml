@@ -1,0 +1,30 @@
+note = "Body length is the overall length less half of an assumed 1.2 m tapered boom. Body height is a guess."
+
+[style]
+wing = "shell"
+tail = "shell"
+body = "shell"
+landing_gear = true
+
+[wing]
+span = 2.378
+root_chord = 0.316
+tip_chord = 0.2307
+thickness_ratio = 0.065
+
+[tail]
+arm = 1.2
+vee = { span = 0.625, chord = 0.167 }
+
+[body]
+length = 1.562
+width = 0.155
+height = 0.1
+
+[loads]
+limit_factor = 5
+safety_factor = 1.5
+
+[mass]
+equipment = 0.83
+payload = 3.153

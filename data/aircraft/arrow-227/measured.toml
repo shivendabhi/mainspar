@@ -1,0 +1,27 @@
+[empty]
+mass = { value = 4.5, unit = "lb", page = 103 }
+evidence = { value = "The technology demonstrator weighed in at 4.5 lb compared to the design 4 lb", page = 103 }
+includes = "All items in Table M.2 except the payload: airframe, landing gear, engine, clamp, mount, propeller, engine batteries, speed controller, servos, receiver, receiver battery."
+includes_basis = { value = "The Table M.2 items without payload add to 71.61 oz (4.476 lb), which agrees with 4.5 lb.", page = 104 }
+
+[loaded]
+mass = { value = 6.48, unit = "lb", page = 104, note = "With 32 oz payload." }
+
+[parts]
+fuselage = { value = 11.00, unit = "oz", page = 104 }
+wing = { value = 15.50, unit = "oz", page = 104 }
+empennage = { value = 3.40, unit = "oz", page = 104 }
+landing_gear = { value = 5.00, unit = "oz", page = 104 }
+
+# The team's own prediction.
+[estimated]
+fuselage = { value = 7.25, unit = "oz", page = 44 }
+wing = { value = 12.00, unit = "oz", page = 44 }
+empennage = { value = 2.85, unit = "oz", page = 44 }
+landing_gear = { value = 4.73, unit = "oz", page = 44 }
+
+[airframe]
+wing = 0.4394
+tail = 0.0964
+body = 0.3118
+landing_gear = 0.1417

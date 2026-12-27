@@ -1,0 +1,46 @@
+# W, S, and A name the three theses, as in inputs.toml.
+name = "LEEUAV"
+
+[empty]
+mass = { value = "39.077 N without the solar system, 47.118 N with it", page = 131, note = "Thesis A." }
+mass_specification = { value = 3.890, unit = "kg", page = 59, note = "Thesis A, without solar panels. This table marks estimated rows with an asterisk. This row has none." }
+structure_specification = { value = 1.590, unit = "kg", page = 59, note = "Thesis A. No asterisk. It does not match the sum of the parts below, 25.853 N (2.64 kg), and is close to the wing alone. This record does not use it." }
+evidence = "Built aircraft with a component weight table. Thesis W says the finished wing was weighed. Thesis S calls its table final masses. Thesis A gives wing weights before and after a repair."
+includes = "Not listed by the source. The take-off value minus the empty value is 7.011 N in both versions. No listed item has that weight. The battery is 7.980 N and the ballast is 8.427 percent of the total, about 4.56 N."
+includes_basis = "The source does not define the empty weight, so this record uses the sum of the structure parts."
+
+[parts]
+fuselage = { value = "4.169 N", page = 131, note = "Thesis A. Pod with frames and hatches. Thesis S page 94 gives 0.434 kg (4.26 N) with fitted items." }
+wing_centre_panel = { value = "6.321 N", page = 131, note = "Thesis A." }
+wing_left_outer_panel = { value = "5.543 N", page = 131, note = "Thesis A, after the tip was rebuilt. The percent column (10.011) implies about 5.419 N." }
+wing_right_outer_panel = { value = "5.326 N", page = 131, note = "Thesis A page 131. Page 70 gives 5.326 N before and 5.445 N after the rebuild." }
+wing_without_systems = { value = "17.274 N", page = 70, note = "Thesis A, after the rebuild. 16.529 N before. The three panels on page 70 and 131 sum to 17.309 N with the 5.445 N value and to 17.190 N with the 5.326 N value." }
+wing_with_systems = { value = "18.001 N", page = 70, note = "Thesis A. 23.602 N with solar panels (page 131)." }
+tail_boom_tube = { value = "2.520 N", page = 131, note = "Thesis A. High for a 1005 mm, 23/25 mm carbon tube, which is about 0.121 kg at 1600 kg/m3. It must include other items." }
+tail_support = { value = "0.331 N", page = 131, note = "Thesis A. Thesis S page 94 gives 0.0338 kg." }
+horizontal_tail = { value = "1.048 N", page = 131, note = "Thesis A. Thesis S page 94 gives 0.1068 kg. Thesis S says final masses include servos, wires and film." }
+vertical_tail = { value = "0.595 N", page = 131, note = "Thesis A. Thesis S page 94 gives 0.0607 kg." }
+first_wing_weighing = { value = "right 5.15 N, left 5.35 N, centre 5.94 N, total 16.43 N", page = 79, note = "Thesis W, before the outer panels were rebuilt. The source says weighed. The panels sum to 16.44 N." }
+sum_check = "Listed structure parts sum to 25.853 N. The source prints structure as 47.533 percent of 54.129 N, which is 25.729 N. Difference 0.124 N, equal to the left panel mismatch."
+final_mass_check = "Thesis S page 94 prints 1.068 kg as the LEEUAV final mass. Its four listed parts sum to 0.6353 kg. The rest is not listed."
+
+[estimated]
+take_off = { value = "52.40 N", page = 35, note = "Thesis S, design." }
+structure = { value = "16.36 N", page = 35, note = "Thesis S, design." }
+wing = { value = "9.84 N", page = 79, note = "Thesis W." }
+horizontal_tail = { value = 0.0857, unit = "kg", page = 94, note = "Thesis S." }
+vertical_tail = { value = 0.0663, unit = "kg", page = 94, note = "Thesis S." }
+fuselage = { value = 0.531, unit = "kg", page = 94, note = "Thesis S." }
+
+[flight]
+take_off_mass = { value = "46.088 N without solar panels, 54.129 N with them", page = 131, note = "Thesis A." }
+
+[structure]
+mass = { value = 25.853, unit = "N", page = 131, note = "Thesis A. Sum of the fuselage, three wing panels, tail boom tube, tail support, and both tails." }
+
+[airframe]
+note = "The tail includes its support. The boom is too heavy for its tube alone, so it probably includes other items."
+wing = 1.7529
+tail = 0.2013
+body = 0.4251
+boom = 0.2570

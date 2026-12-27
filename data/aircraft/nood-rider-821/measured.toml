@@ -1,0 +1,17 @@
+name = "nood-rider-821"
+[empty]
+mass = { value = 2.115, unit = "kg", page = 60 }
+evidence = { value = "this yields a total mass of 2.115 kg, which is less than the 2.24 kg expected", page = 60 }
+evidence_gap = "The source compares as-built masses with the expected mass. It does not use the words weighed or measured."
+includes = "Fuselage with 2 servos, control rods, engine mounts, and landing gear; wing with 1 servo and control rod; tails; propulsion; receiver. The parts add to the total."
+
+[parts]
+fuselage = { value = 481, unit = "g", page = 59 }
+wing = { value = 419, unit = "g", page = 59 }
+horizontal_tail = { value = 57, unit = "g", page = 59 }
+vertical_tail = { value = 21, unit = "g", page = 59 }
+
+[airframe]
+note = "The body was weighed with its landing gear and motor mounts, so it is left out."
+wing = 0.4190
+tail = 0.0780

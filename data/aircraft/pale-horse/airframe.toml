@@ -1,0 +1,31 @@
+note = "Equipment includes the 0.18 lb payload, which the weight probably includes. Mean tail chords from area and span."
+
+[style]
+wing = "wood-ribs"
+tail = "film"
+body = "wood-frame"
+landing_gear = true
+
+[wing]
+span = 2.4384
+root_chord = 0.2667
+tip_chord = 0.2667
+thickness_ratio = 0.14
+
+[tail]
+arm = 0.7112
+horizontal = { span = 0.5588, chord = 0.161925 }
+vertical = { span = 0.2794, chord = 0.15367 }
+
+[body]
+length = 1.30048
+width = 0.1651
+height = 0.10795
+
+[loads]
+limit_factor = 1.5
+safety_factor = 1.5
+
+[mass]
+equipment = 1.19295
+payload = 0

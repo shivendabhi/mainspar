@@ -1,0 +1,20 @@
+name = "The Blue Emu"
+[empty]
+mass = { value = 5.97, unit = "lb", page = 126, note = "The three parts add to it exactly." }
+evidence = "Appendix VI, Fabrication: 'This final weight represents an increase of approximately 0.4 lbs over the original weight estimate'. The word weighed is not used."
+includes = ["wing halves", "fuselage with avionics and battery pack", "carry-through structure"]
+includes_basis = "The printed list. The tails, landing gear and motor are not named; they are assumed to be in the fuselage line. The payload is not named."
+[parts]
+wing_both_halves = { value = 1.36, unit = "lb", page = 126 }
+fuselage_with_avionics_and_batteries = { value = 4.01, unit = "lb", page = 126 }
+carry_through_structure = { value = 0.60, unit = "lb", page = 126 }
+[estimated]
+wing = { value = 14.74, unit = "oz", page = 50, note = "Film is a separate line" }
+fuselage = { value = 10.44, unit = "oz", page = 50 }
+empennage = { value = 4.10, unit = "oz", page = 50 }
+landing_gear = { value = 3.50, unit = "oz", page = 50 }
+film = { value = 7.99, unit = "oz", page = 50 }
+total = { value = 4.79, unit = "lb", page = 50, note = "With payload" }
+
+[airframe]
+wing = 0.6169

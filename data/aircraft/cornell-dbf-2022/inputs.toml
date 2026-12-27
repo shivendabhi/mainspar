@@ -1,0 +1,69 @@
+name = "Cornell Design/Build/Fly 2021-22"
+
+[source]
+title = "Cornell University 2021-22 AIAA Design, Build, Fly Design Report"
+url = "https://dbf.engineering.cornell.edu/reports/report_21-22.pdf"
+
+[wing]
+layout = { value = "high wing, linear taper, flaps and ailerons", page = 29 }
+airfoil = { value = "Clark Y", page = 29 }
+span = { value = 2.438, unit = "m", page = 29, note = "The drawing on page 40 gives 95.76 in (2.432 m)." }
+root_chord = { value = 0.3722, unit = "m", page = 29, note = "The drawing on page 40 gives 14.14 in (0.359 m)." }
+tip_chord = { value = 0.2792, unit = "m", page = 29, note = "The drawing on page 40 gives 10.45 in (0.265 m)." }
+area = { value = 0.85, unit = "m2", page = 29, note = "The span and chords give 0.794 m2." }
+
+[wing.structure]
+spar = { value = "square carbon tube, one 4 ft length per side", page = 54 }
+spar_outer_width = { value = 0.9, unit = "in", page = 54 }
+spar_inner_width = { value = 0.75, unit = "in", page = 54 }
+spar_modulus = { value = 61.5, unit = "GPa", page = 54 }
+rib_count = { value = 32, unit = "1", page = 41 }
+rib_material = { value = "hardwood where loaded, balsa elsewhere, with lightening holes", page = 30 }
+rib_thickness = { value = 0.125, unit = "in", page = 30 }
+covering = { value = "MonoKote film", page = 46 }
+
+[horizontal_tail]
+airfoil = { value = "NACA 0010", page = 32 }
+span = { value = 0.716, unit = "m", page = 32 }
+chord = { value = 0.236, unit = "m", page = 32, note = "The drawing on page 40 gives 8.65 in (0.220 m)." }
+area = { value = 0.170862, unit = "m2", page = 32 }
+
+# The table and the drawing disagree. The table also disagrees with itself:
+# its chords give a taper of 0.31, but it states 0.75.
+[vertical_tail]
+airfoil = { value = "NACA 0010", page = 32 }
+height = { value = 0.3192, unit = "m", page = 32, note = "The drawing on page 40 gives 16.53 in (0.420 m)." }
+root_chord = { value = 0.2600, unit = "m", page = 32, note = "The drawing on page 40 gives 9.85 in (0.250 m)." }
+tip_chord = { value = 0.0810, unit = "m", page = 32, note = "The drawing on page 40 gives 6.21 in (0.158 m)." }
+area = { value = 0.07652, unit = "m2", page = 32, note = "The table's own height and chords give 0.054 m2." }
+
+[body]
+length = { value = 0.979, unit = "m", page = 27 }
+height = { value = 0.186, unit = "m", page = 27 }
+width = { value = 0.153, unit = "m", page = 27 }
+overall_length = { value = 80.88, unit = "in", page = 40 }
+
+[body.structure]
+spar = { value = "square carbon tube, 0.9 in outside", page = 27 }
+tail_spar = { value = "separate carbon spar from the body to the tail", page = 41, note = "No cross-section is stated." }
+hardwood_ribs = { value = 4, unit = "1", page = 28 }
+balsa_ribs = { value = 6, unit = "1", page = 28 }
+stringer_thickness = { value = 0.125, unit = "in", page = 27 }
+stringer_width = { value = 0.5, unit = "in", page = 27 }
+covering = { value = "MonoKote film", page = 27 }
+
+[loads]
+wing_design_load_factor = { value = 3.0, unit = "1", page = 54, note = "Beam calculation at the heaviest mission mass. The physical test reached about 2.5 g." }
+turn_load_factor = { value = 2.0, unit = "1", page = 25 }
+cruise_speed = { value = 29, unit = "m/s", page = 38, note = "Page 39 says that the drag model makes this too high." }
+
+# Items that the weight model takes as given. The report takes these from its CAD table.
+[carried]
+batteries = { value = 634, unit = "g", page = 37 }
+receiver = { value = 9.4, unit = "g", page = 37 }
+speed_controllers = { value = 35.8, unit = "g", page = 37 }
+motors = { value = 280, unit = "g", page = 37 }
+propellers = { value = 139.2, unit = "g", page = 37 }
+servos = { value = 62.55, unit = "g", page = 37, note = "Sum of 38.25, 15.3, and 9." }
+payload_mechanism = { value = 160.75, unit = "g", page = 37, note = "Built by the team, but not part of the airframe." }
+payload = { value = 749.22, unit = "g", page = 37, note = "Mission 2 racks and syringes." }

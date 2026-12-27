@@ -1,0 +1,29 @@
+name = "The Penguin"
+[empty]
+mass = { value = 56.2, unit = "oz", page = 85, note = "No payload. The rows add to 56.2 oz exactly." }
+evidence = "Page 84: 'the prototype weighed 12% more than the proposed weight'. Table TD-1 on page 85 has a column 'Actual weight'. The table gives 10.8%, not 12%."
+includes = ["wings", "fuselage", "tails", "landing gear", "control linkages", "avionics", "propulsion with batteries", "2 oz brass spinner"]
+includes_basis = "The rows of table TD-1. The later 1 oz of lead (page 86) is not listed."
+[parts]
+fuselage = { value = 10.0, unit = "oz", page = 85 }
+left_wing = { value = 6.4, unit = "oz", page = 85 }
+right_wing = { value = 6.1, unit = "oz", page = 85 }
+vertical_tail = { value = 0.5, unit = "oz", page = 85 }
+horizontal_tail = { value = 1.2, unit = "oz", page = 85 }
+front_gear = { value = 2.4, unit = "oz", page = 85, note = "With mounting plate, page 86" }
+rear_gear = { value = 0.5, unit = "oz", page = 85, note = "With sleeve, page 86" }
+control_linkages = { value = 2.0, unit = "oz", page = 85 }
+[estimated]
+fuselage = { value = 9.6, unit = "oz", page = 85 }
+wing = { value = 8.6, unit = "oz", page = 85, note = "Two of 4.3 oz. Page 38 gives 8.5 oz." }
+vertical_tail = { value = 0.5, unit = "oz", page = 85 }
+horizontal_tail = { value = 1.0, unit = "oz", page = 85 }
+landing_gear = { value = 4.0, unit = "oz", page = 85 }
+total = { value = 50.7, unit = "oz", page = 85 }
+
+[airframe]
+note = "The body includes the control linkages."
+wing = 0.3544
+tail = 0.0482
+body = 0.3402
+landing_gear = 0.0822

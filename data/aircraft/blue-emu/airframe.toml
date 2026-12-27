@@ -1,0 +1,31 @@
+note = "The tail arm is a guess, and it does not change the mass."
+
+[style]
+wing = "wood-ribs"
+tail = "film"
+body = "wood-frame"
+landing_gear = true
+
+[wing]
+span = 3.048
+root_chord = 0.381
+tip_chord = 0.2286
+thickness_ratio = 0.137
+
+[tail]
+arm = 0.762
+horizontal = { span = 0.65532, chord = 0.2286 }
+vertical = { span = 0.34036, chord = 0.199644 }
+
+[body]
+length = 1.5367
+width = 0.15494
+height = 0.0889
+
+[loads]
+limit_factor = 2
+safety_factor = 1.3
+
+[mass]
+equipment = 0.855872
+payload = 0

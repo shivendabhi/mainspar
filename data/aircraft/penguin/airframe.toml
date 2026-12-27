@@ -1,0 +1,31 @@
+note = "Equipment: avionics, propulsion, spinner. No safety factor is stated, so 1.5 is assumed."
+
+[style]
+wing = "wood-ribs"
+tail = "film"
+body = "wood-frame"
+landing_gear = true
+
+[wing]
+span = 2.1336
+root_chord = 0.2032
+tip_chord = 0.2032
+thickness_ratio = 0.137
+
+[tail]
+arm = 0.87376
+horizontal = { span = 0.5588, chord = 0.1524 }
+vertical = { span = 0.1905, chord = 0.17526 }
+
+[body]
+length = 1.3716
+width = 0.0762
+height = 0.1524
+
+[loads]
+limit_factor = 4
+safety_factor = 1.5
+
+[mass]
+equipment = 0.768272
+payload = 0

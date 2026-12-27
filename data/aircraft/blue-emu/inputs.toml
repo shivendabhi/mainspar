@@ -1,0 +1,76 @@
+name = "The Blue Emu"
+
+[source]
+title = "The Blue Emu, commercial air transportation study, University of Notre Dame, 1993"
+url = "https://ntrs.nasa.gov/api/citations/19940020344/downloads/19940020344.pdf"
+
+[wing]
+layout = { value = "high wing in two tapered halves on a carry-through, held by rubber bands", page = 118, note = "Page 78 states the high wing." }
+build_style = { value = "three balsa spars with birch webs near the root, balsa ribs, film covering", page = 114, note = "Pages 79 and 80 describe it." }
+airfoil = { value = "Wortmann FX63-137", page = 12 }
+span = { value = 10, unit = "ft", page = 14 }
+area = { value = 10, unit = "ft2", page = 14 }
+root_chord = { value = 1.25, unit = "ft", page = 14 }
+tip_chord = { value = 0.75, unit = "ft", page = 14 }
+mean_chord = { value = 1.0, unit = "ft", page = 14 }
+dihedral = { value = 8.0, unit = "deg", page = 14, note = "Page 12 gives 9 deg." }
+sweep = { value = 0, unit = "deg", page = 14 }
+
+[wing.structure]
+spar_caps = { value = "balsa, 1/4 x 3/8 in, 480 in in all", page = 114, note = "Purchase list. Used in place of the spruce of the design." }
+spar_web = { value = "birch sheet, 1/16 in thick, 270 in2, to about the middle of each half", page = 114, note = "Page 80 gives the extent." }
+ribs = { value = "balsa sheet, 1/16 in thick, 360 in2", page = 114, note = "Purchase list. Page 119 mentions 1/16 in balsa that gives a 1/8 in airfoil." }
+bays = { value = 35, unit = "1", page = 79 }
+leading_edge = { value = "balsa, 1/2 x 3/8 in", page = 114 }
+trailing_edge = { value = "balsa, 1/4 x 1 in", page = 114 }
+covering = { value = "Monokote film", page = 125 }
+
+[tail]
+layout = { value = "conventional, flat plates", page = 12 }
+build_style = { value = "balsa sheet with balsa and spruce sticks, film covering", page = 80 }
+horizontal_area = { value = 1.613, unit = "ft2", page = 15 }
+horizontal_span = { value = 25.8, unit = "in", page = 15 }
+horizontal_chord = { value = 9, unit = "in", page = 15 }
+vertical_area = { value = 0.681, unit = "ft2", page = 15 }
+vertical_height = { value = 13.40, unit = "in", page = 80 }
+vertical_chord = { value = 7.86, unit = "in", page = 15 }
+members = { value = "balsa sheet 1/16 in, balsa sticks 3/16 x 1/8 in, spruce sticks 1/4 x 1/4 in", page = 114 }
+as_built_note = { value = "page 125 says most groups had to rebuild weak tails. It does not say if this one did", page = 125 }
+
+[body]
+length = { value = 60.5, unit = "in", page = 81, note = "Page 14 gives 4.9 ft. There is no separate tail boom." }
+width = { value = 6.1, unit = "in", page = 81 }
+height = { value = 3.5, unit = "in", page = 81 }
+build_style = { value = "box truss, spruce longerons and frames with balsa diagonals, balsa sheet at the rear, film covering", page = 114 }
+
+[body.structure]
+longerons = { value = "four, spruce, 1/4 x 1/4 in", page = 81, note = "The list on page 114 gives 417 in of this size for the cockpit and cabin." }
+diagonals = { value = "balsa, 3/16 x 1/8 in, 220 in in all", page = 114 }
+rear_sheet = { value = "balsa, 1/16 in thick, 545 in2", page = 114 }
+bay_length = { value = 5, unit = "in", page = 82 }
+
+[wing_carry_through]
+members = { value = "spruce 1/4 x 1/4 in and 1/4 x 3/8 in, balsa sheet 1/16 in, wood dowel 1/4 in", page = 114 }
+
+[landing_gear]
+layout = { value = "tail dragger", page = 82 }
+strut_diameter = { value = 0.15, unit = "in", page = 82, note = "Metal rod. Approximate." }
+main_strut_length = { value = 7, unit = "in", page = 82 }
+main_wheel_diameter = { value = 2.5, unit = "in", page = 82 }
+tail_strut_length = { value = 5, unit = "in", page = 83 }
+
+[loads]
+limit_load_factor = { value = 2.0, unit = "1", page = 78, note = "The maximum load factor, which holds some margin." }
+safety_factor = { value = 1.3, unit = "1", page = 78 }
+max_speed = { value = 55, unit = "ft/s", page = 78 }
+cruise_speed = { value = 30, unit = "ft/s", page = 14 }
+
+# Design-stage values. The report has no as-built equipment list.
+[carried]
+motor_gearbox_and_mount = { value = 10.24, unit = "oz", page = 50 }
+batteries = { value = 13.53, unit = "oz", page = 50 }
+propeller = { value = 0.50, unit = "oz", page = 50 }
+servos = { value = 1.2, unit = "oz", page = 50, note = "Two servos." }
+receiver = { value = 0.95, unit = "oz", page = 50 }
+system_battery = { value = 2.00, unit = "oz", page = 50 }
+speed_controller = { value = 1.77, unit = "oz", page = 50 }

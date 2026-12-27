@@ -1,0 +1,32 @@
+[empty]
+mass = { value = 2597, unit = "g", page = 28 }
+evidence = "The table column is headed Measured Weight. The total is a sum of measured parts, not one weighing of the finished aircraft."
+includes = ["fuselage", "wing", "tail", "electrical components", "wing connectors", "landing gear"]
+includes_basis = "Stated by the table. Final assembly was still under way, so glue and small fittings added later are not included. Page 30 calls 2.6 kg an 'estimated empty weight' and points to this table."
+sum_check = "490 + 700 + 100 + 1055 + 52 + 200 = 2597. It agrees."
+
+[parts]
+fuselage = { value = 490, unit = "g", page = 28, note = "Measured. Items included are not stated." }
+wing = { value = 700, unit = "g", page = 28, note = "Measured. Connectors are separate. Servos are probably in the electrical group." }
+tail = { value = 100, unit = "g", page = 28, note = "Measured. Horizontal and vertical together." }
+wing_connectors = { value = 52, unit = "g", page = 28 }
+landing_gear = { value = 200, unit = "g", page = 28 }
+electrical_components = { value = 1055, unit = "g", page = 28 }
+
+[estimated]
+fuselage = { value = 476, unit = "g", page = 28 }
+wing = { value = 670, unit = "g", page = 28 }
+tail = { value = 80, unit = "g", page = 28 }
+wing_connectors = { value = 48, unit = "g", page = 28 }
+landing_gear = { value = 100, unit = "g", page = 28 }
+total = { value = 2429, unit = "g", page = 28 }
+earlier_empty = { value = 2.35, unit = "kg", page = 18 }
+takeoff_mass = { value = 5.5, unit = "kg", page = 19 }
+root_bending_moment = "54.86 N m at 4 g, page 20. Kept here because it gives the takeoff mass."
+
+[airframe]
+note = "The wing includes its connectors."
+wing = 0.7520
+tail = 0.1000
+body = 0.4900
+landing_gear = 0.2000

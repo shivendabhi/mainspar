@@ -1,0 +1,29 @@
+[style]
+wing = "carbon-spar-ribs"
+tail = "film"
+body = "shell"
+landing_gear = false
+
+[wing]
+span = 4.2
+root_chord = 0.32
+tip_chord = 0.3229
+thickness_ratio = 0.1
+
+[tail]
+arm = 1.2
+vee = { span = 0.84, chord = 0.23 }
+
+[body]
+length = 0.944
+width = 0.09
+height = 0.09
+boom = { count = 1, length = 1.085, diameter = 0.033 }
+
+[loads]
+limit_factor = 2.8
+safety_factor = 1.5
+
+[mass]
+equipment = 1.803
+payload = 0

@@ -1,0 +1,31 @@
+note = "The steel tube spar is entered as a wood spar. The two printed fin areas disagree. This one is close to what the printed chords and height give. The load factor of 3 is the one that the wing was designed for. The report also gives 2.75 for manoeuvres and 4.75 for gusts."
+
+[style]
+wing = "wood-ribs"
+tail = "film"
+body = "wood-frame"
+landing_gear = true
+
+[wing]
+span = 2.2352
+root_chord = 0.31115
+tip_chord = 0.31115
+thickness_ratio = 0.11
+
+[tail]
+arm = 0.6604
+horizontal = { span = 0.7112, chord = 0.2032 }
+vertical = { span = 0.2794, chord = 0.1778 }
+
+[body]
+length = 1.143
+width = 0.0889
+height = 0.06985
+
+[loads]
+limit_factor = 3
+safety_factor = 1.4
+
+[mass]
+equipment = 1.20463
+payload = 0

@@ -1,0 +1,26 @@
+[empty]
+mass = { value = 89.6, unit = "oz", page = 114 }
+evidence = "Page 114: 'Indicated weights are measured values.' This is the mission 1 takeoff weight, which has no payload."
+includes = ["airframe", "landing gear", "motor and propeller", "battery", "electronics"]
+includes_basis = "Mission 1 carries no payload (page 83). The items come from Table 31."
+sum_check = "Parts add to 84.95 oz (16.5 + 9 + 7.25 + 7.8 + 7.8 + 17.6 + 7 + 12). The team adds 4.25 oz of margin and prints 89.2. The measured weight is 4.65 oz above the sum of parts."
+conflict = "Page 12 gives 5.6 lb (89.6 oz). Page 73 gives an earlier 71.2 oz."
+
+[parts]
+note = "Page 82: weights come 'from weight measurements using a digital scale or manufacturer data'. The report does not say which is which. Structure is most likely weighed."
+fuselage = { value = 16.5, unit = "oz", page = 83 }
+right_wing = { value = 7.8, unit = "oz", page = 83 }
+left_wing = { value = 7.8, unit = "oz", page = 83 }
+tail_assembly = { value = 12, unit = "oz", page = 83, note = "Surfaces, booms, printed mount and tail servos are one assembly (page 98)." }
+landing_gear = { value = 9, unit = "oz", page = 83 }
+
+[estimated]
+margin = { value = 4.25, unit = "oz", page = 83 }
+takeoff_mission_2_measured = { value = 120.00, unit = "oz", page = 114 }
+takeoff_mission_3_measured = { value = 91.5, unit = "oz", page = 114 }
+
+[airframe]
+note = "The tail was weighed with its booms, mount, and servos, so it is left out."
+wing = 0.4423
+body = 0.4678
+landing_gear = 0.2551

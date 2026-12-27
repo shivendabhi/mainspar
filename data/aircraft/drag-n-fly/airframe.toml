@@ -1,0 +1,31 @@
+note = "The printed total does not say if the batteries were on board, so only the parts are compared."
+
+[style]
+wing = "wood-ribs"
+tail = "film"
+body = "wood-frame"
+landing_gear = true
+
+[wing]
+span = 2.5908
+root_chord = 0.2159
+tip_chord = 0.2159
+thickness_ratio = 0.12
+
+[tail]
+arm = 0.6604
+horizontal = { span = 0.508, chord = 0.17145 }
+vertical = { span = 0.3048, chord = 0.17145 }
+
+[body]
+length = 1.0414
+width = 0.0889
+height = 0.1524
+
+[loads]
+limit_factor = 1.5
+safety_factor = 1.5
+
+[mass]
+equipment = 0.74049
+payload = 0

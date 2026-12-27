@@ -1,0 +1,13 @@
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[project]
+name = "mainspar"
+version = "0.1.0"
+description = "Sizes small battery aircraft for a mission and compares concepts"
+license = "GPL-3.0-or-later"
+requires-python = ">=3.11"
+
+[tool.maturin]
+module-name = "mainspar._native"

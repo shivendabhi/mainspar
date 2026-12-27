@@ -1,0 +1,24 @@
+name = "The Initial Guess"
+[empty]
+mass = { value = 60.82, unit = "oz", page = 71, note = "Derived. Printed actual total 65.76 oz less payload 4.94 oz." }
+with_payload = { value = 65.76, unit = "oz", page = 71 }
+evidence = "Table 9-1, column 'Weight Actual (oz)' for the built demonstrator. The word weighed is not used."
+includes = ["wing", "fuselage", "empennage", "landing gear", "all batteries", "engine", "mount", "propeller", "receiver", "servos", "speed controller"]
+includes_basis = "The rows of the same table. They add to 65.76 oz exactly."
+[parts]
+wing = { value = 10.35, unit = "oz", page = 71 }
+fuselage = { value = 11.04, unit = "oz", page = 71 }
+empennage = { value = 2.91, unit = "oz", page = 71 }
+landing_gear = { value = 6.50, unit = "oz", page = 71 }
+[estimated]
+wing = { value = 10.00, unit = "oz", page = 71 }
+fuselage = { value = 11.80, unit = "oz", page = 71 }
+empennage = { value = 5.00, unit = "oz", page = 71 }
+landing_gear = { value = 7.00, unit = "oz", page = 71 }
+total = { value = 61.00, unit = "oz", page = 71 }
+
+[airframe]
+wing = 0.2934
+tail = 0.0825
+body = 0.3130
+landing_gear = 0.1843
