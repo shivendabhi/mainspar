@@ -211,18 +211,19 @@ impl<'a> Problem<'a> {
         })
     }
 
-    /// The free unknowns that touch an end of their range.
+    /// The unknowns that touch an end of their range. The ones that the mission gives have no
+    /// range.
     fn at_model_limit<T: Scalar>(&self, unknowns: &Unknowns<T>) -> Vec<&'static str> {
         const TOUCHING: f64 = 1e-6;
         let unknowns = unknowns.into_array();
-        self.free
-            .iter()
-            .zip(&self.bounds)
-            .filter(|&(&index, (low, high))| {
-                let x = self.variables[index].scaled(unknowns[index].re());
-                x - low < TOUCHING || high - x < TOUCHING
+        (0..COUNT)
+            .filter(|&index| {
+                let variable = &self.variables[index];
+                let (low, high) = variable.bounds();
+                let x = variable.scaled(unknowns[index].re());
+                low < high && (x - low < TOUCHING || high - x < TOUCHING)
             })
-            .map(|(&index, _)| NAMES[index])
+            .map(|index| NAMES[index])
             .collect()
     }
 

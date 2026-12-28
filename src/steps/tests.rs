@@ -71,6 +71,9 @@ fn a_dimension_that_the_brief_fixes_is_not_decided() {
         .collect();
     assert!(masses.windows(2).all(|pair| pair[1] <= pair[0]));
     assert!(steps.gap().unwrap().abs() < 0.01);
+    // The steps hold the camber, and it still counts as being at the edge of the models.
+    let last = steps.last().unwrap();
+    assert!(last.at_model_limit.contains(&"wing_camber"));
 }
 
 /// The range equation worked out by hand for 2 kg over 100 km in an hour.
