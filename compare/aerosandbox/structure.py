@@ -61,14 +61,14 @@ def _spar_mass(surface, skin, load, max_deflection):
     thickness = chord * surface.thickness_ratio
     depth = thickness * DEPTH_RATIO
     per_cap_area = depth**2 / 2 * M["carbon_caps.modulus"]
-    skin_stiffness = (
-        SKIN_SECOND_MOMENT * chord * thickness**2 * skin * M["carbon_laminate.modulus"]
-    )
     # The part that strains to its limit first sets the stiffness.
-    least = moment * c.SAFETY_FACTOR * np.maximum(
-        depth / 2 * M["carbon_caps.modulus"] / M["carbon_caps.strength"],
-        thickness / 2 * M["carbon_laminate.modulus"] / M["carbon_laminate.strength"],
-    )
+    per_moment = depth / 2 * M["carbon_caps.modulus"] / M["carbon_caps.strength"]
+    skin_stiffness = 0.0
+    if skin is not None:
+        modulus = M["carbon_laminate.modulus"]
+        skin_stiffness = SKIN_SECOND_MOMENT * chord * thickness**2 * skin * modulus
+        per_moment = np.maximum(per_moment, thickness / 2 * modulus / M["carbon_laminate.strength"])
+    least = moment * c.SAFETY_FACTOR * per_moment
     caps = np.maximum((least - skin_stiffness) / per_cap_area, M["practice.cap_area"])
     if max_deflection is not None:
         stiffness = caps * per_cap_area + skin_stiffness
@@ -86,6 +86,7 @@ def _spar_mass(surface, skin, load, max_deflection):
 def _surface_parts(name, surface, skin, load, max_deflection=None):
     """Each part as its mass, and how far it is behind the quarter chord in mean chords."""
     spar = _spar_mass(surface, skin, load, max_deflection)
+    alone = _spar_mass(surface, None, load, max_deflection)
     root, tip = surface.root_chord, surface.tip_chord
     section_area = (
         (root**2 + root * tip + tip**2) / 3 * surface.thickness_ratio * AIRFOIL_FULLNESS
@@ -94,7 +95,8 @@ def _surface_parts(name, surface, skin, load, max_deflection=None):
     closeouts = 2 * M["practice.edge_stick_area"] * M["spruce.density"]
     parts = {
         "spar": (spar, 0.0),
-        "spar joints": (spar * M["practice.spar_joints"], 0.0),
+        # The skin is cut at a joint, so the joint carries what a spar without skin does.
+        "spar joints": (alone * M["practice.spar_joints"], 0.0),
         "foam core": (section_area * surface.span * M["foam.density"], 0.17),
         "skin": (wetted_area * skin * M["carbon_laminate.density"], 0.25),
         "hinge closeouts": (surface.span * closeouts, 0.25),

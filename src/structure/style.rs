@@ -78,8 +78,8 @@ impl Style {
 }
 
 impl WingStyle {
-    /// Thinnest and thickest skin that carries load, all layers together. The thinnest is one
-    /// light layer of carbon fabric for each face, or 1/32 in balsa.
+    /// Thinnest and thickest skin that carries load, all layers together. The thinnest is an
+    /// assumption, one layer of 90 g/m2 carbon for each face, or 1/32 in balsa.
     pub(crate) fn skin_range(self) -> (f64, f64) {
         let thinnest = match self {
             Self::WoodRibs => 0.0008,

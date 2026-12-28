@@ -60,6 +60,7 @@ pub struct SurfaceConstruction {
     pub ribs: Option<Ribs>,
     /// Density of the foam that fills the airfoil section.
     pub foam_core: Option<f64>,
+    /// The skin that carries bending. `skins` only add mass.
     pub stressed_skin: Option<StressedSkin>,
     pub skins: Vec<Skin>,
     pub strips: Vec<Strip>,
@@ -109,7 +110,10 @@ pub fn surface_items<T: Scalar>(
         );
         items.push(item("spar", mass, 0.0));
         if construction.spar_joints > 0.0 {
-            items.push(item("spar joints", mass * construction.spar_joints, 0.0));
+            // The skin is cut where the wing comes apart, so a joint carries what a spar
+            // without skin does.
+            let alone = spar_mass(spar, None, surface, loads);
+            items.push(item("spar joints", alone * construction.spar_joints, 0.0));
         }
     }
     if let Some(ribs) = &construction.ribs {
@@ -160,21 +164,18 @@ fn spar_mass<T: Scalar>(
     let Spar {
         caps,
         minimum_cap_area,
-        depth_ratio,
         web_laminate,
         minimum_web_thickness,
+        ..
     } = *spar;
     let limit = HalfSpan::new(surface, loads.limit);
     let max_deflection = loads
         .max_tip_deflection
         .map(|fraction| limit.length * fraction);
-    let skin = skin.map(|(skin, thickness)| (skin.laminate, thickness * skin.second_moment()));
+    let skin = skin.map(|(skin, thickness)| (skin.laminate, skin.second_moment(thickness)));
     let section = |station: &Station<T>| {
         let chord = surface.chord_at(station.fraction);
         Section::new(spar, skin, chord, chord * surface.thickness_ratio)
-    };
-    let depth = |station: &Station<T>| {
-        surface.chord_at(station.fraction) * surface.thickness_ratio * depth_ratio
     };
     let strong_enough = |station: &Station<T>| {
         let area = section(station).cap_area_for_moment(station.moment * loads.safety_factor);
@@ -195,10 +196,10 @@ fn spar_mass<T: Scalar>(
         larger(area, least) * caps.density * 2.0
     };
     let web_mass = |station: &Station<T>| {
-        let web_shear = station.shear * loads.safety_factor / depth(station);
+        let web_shear = station.shear * loads.safety_factor / section(station).depth;
         let required = web_shear / web_laminate.strength;
         let thickness = larger(required, T::from(minimum_web_thickness));
-        thickness * web_laminate.density * depth(station)
+        thickness * web_laminate.density * section(station).depth
     };
     let half = limit.integrate(cap_mass) + limit.integrate(web_mass);
     half * 2.0

@@ -20,13 +20,13 @@ pub struct StressedSkin {
 }
 
 impl StressedSkin {
-    /// Second moment of area of both sides around the chord line, for a chord, an airfoil
-    /// thickness, and a skin thickness of one.
-    pub(super) fn second_moment(&self) -> f64 {
+    /// Second moment of area of both sides around the chord line, for a chord and an airfoil
+    /// thickness of one.
+    pub(super) fn second_moment<T: Scalar>(&self, skin_thickness: T) -> T {
         const STRIPS: u32 = 40;
         let width = self.coverage / f64::from(STRIPS);
         let square = |strip: u32| half_thickness((f64::from(strip) + 0.5) * width).powi(2);
-        2.0 * width * (0..STRIPS).map(square).sum::<f64>()
+        skin_thickness * (2.0 * width * (0..STRIPS).map(square).sum::<f64>())
     }
 }
 
@@ -34,6 +34,8 @@ impl StressedSkin {
 /// of the airfoil adds no stiffness.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Section<T> {
+    /// Distance between the caps.
+    pub depth: T,
     /// Bending stiffness for each unit of cap area.
     per_cap_area: T,
     skin_stiffness: T,
@@ -43,8 +45,7 @@ pub(super) struct Section<T> {
 }
 
 impl<T: Scalar> Section<T> {
-    /// `skin` is its laminate, and its second moment of area for a chord and an airfoil
-    /// thickness of one.
+    /// `skin` is its laminate and its [`StressedSkin::second_moment`].
     pub fn new(spar: &Spar, skin: Option<(Solid, T)>, chord: T, thickness: T) -> Self {
         let depth = thickness * spar.depth_ratio;
         let caps = depth * 0.5 * (spar.caps.modulus / spar.caps.strength);
@@ -59,6 +60,7 @@ impl<T: Scalar> Section<T> {
             None => (T::from(0.0), caps),
         };
         Self {
+            depth,
             per_cap_area: depth.powi(2) * 0.5 * spar.caps.modulus,
             skin_stiffness,
             least_per_moment,
@@ -117,7 +119,7 @@ mod tests {
     /// A chord of 0.25 m, 30 mm thick, under 0.2 mm of skin.
     fn section() -> Section<f64> {
         let skin = skin(1.0);
-        let second_moment = 0.0002 * skin.second_moment();
+        let second_moment = skin.second_moment(0.0002);
         Section::new(&spar(), Some((skin.laminate, second_moment)), 0.25, 0.03)
     }
 
@@ -125,8 +127,8 @@ mod tests {
     /// the chord is 0.137694, and 0.088019 over the first 45%.
     #[test]
     fn the_second_moment_matches_the_exact_integral() {
-        assert!((skin(1.0).second_moment() / (2.0 * 0.137694) - 1.0).abs() < 1e-3);
-        assert!((skin(0.45).second_moment() / (2.0 * 0.088019) - 1.0).abs() < 1e-3);
+        assert!((skin(1.0).second_moment(1.0_f64) / (2.0 * 0.137694) - 1.0).abs() < 1e-3);
+        assert!((skin(0.45).second_moment(1.0_f64) / (2.0 * 0.088019) - 1.0).abs() < 1e-3);
     }
 
     /// Caps of 5 mm2 that are 24 mm apart have 100 GPa * 5e-6 * 0.024^2 / 2 = 144 N m2. The

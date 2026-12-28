@@ -54,7 +54,7 @@ A search works out thousands of aircraft, so each model has to be fast. The meth
 | Airfoil drag and greatest lift | [Bora](https://github.com/chrislupp/Bora), a port of [NeuralFoil](https://github.com/peterdsharpe/NeuralFoil). It is a neural network trained on the airfoil program XFoil. A fit to wind tunnel tests corrects the greatest lift |
 | Stall | The wing stalls when the first section along its span reaches its greatest lift |
 | Body drag | Handbook formulas for a streamlined body, plus a share of drag for fittings |
-| Mass | A sum of parts. The wing spar and the wing skin bend as one beam. The spar caps carry what the skin leaves of the flight loads. The tail loads size the boom. Most other parts use stock sizes. Glue and landing gear are shares of the mass |
+| Mass | A sum of parts. The spar and a skin that carries load bend as one beam. The spar caps carry what the skin leaves of the flight loads. The tail loads size the boom. Most other parts use stock sizes. Glue and landing gear are shares of the mass |
 | Propeller | Blade strips, with the chord of the APC Thin Electric propellers |
 | Motor, speed controller, and battery | An electric circuit. Its constants follow from the mass of each part, with fits to parts that you can buy |
 
