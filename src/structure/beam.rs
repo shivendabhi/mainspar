@@ -3,7 +3,7 @@
 use crate::Scalar;
 use crate::design::Surface;
 
-const STRIPS: usize = 40;
+pub const STRIPS: usize = 40;
 
 /// Loads at one distance from the root, for one side of the surface.
 #[derive(Debug, Clone, Copy, PartialEq)]

@@ -149,6 +149,12 @@ class Rules:
     speed_margin: float | None = None
     """Highest airspeed that the structure is built for, divided by the cruise airspeed. The
     default is 1.25."""
+    wing_twist: float | None = None
+    """Largest angle that the air turns the wing tips through in level flight at the highest
+    airspeed, in radians. The default is 0.035."""
+    twist_off_margin: float | None = None
+    """Lowest airspeed at which the wing may twist off, divided by the highest airspeed. The
+    default is 1.2."""
     tail_volume: float | None = None
     """Area of the horizontal tail times tail arm, divided by wing area times mean chord. The
     default is 0.5."""
@@ -264,6 +270,9 @@ class Aircraft:
     """Lift, drag, stall, and power, such as ``performance.drag.induced``."""
     cruise: SimpleNamespace
     """The air, airspeed, and angles in cruise."""
+    wing_flex: SimpleNamespace
+    """How the wing bends and twists, what its spar measures from root to tip, and the washout
+    to build."""
 
     @property
     def takeoff_mass(self) -> float:
@@ -568,8 +577,9 @@ class Study:
 
         The keys of ``numbers`` are ``"drag"`` in cruise, ``"stall lift"``, ``"energy"`` for
         the flight with the propeller at the speed that holds the airspeed, and any part of the
-        mass list. ``"wing"`` stands for all the lines that
-        start with that word.
+        mass list. ``"wing"`` stands for all the lines that start with that word.
+        ``"wing bending stiffness"`` and ``"wing twist stiffness"`` are multiples of what the
+        formulas give for the same parts without corrections.
 
         The models then agree exactly with the numbers of the last design. The designs before
         it tell how a correction changes with the dimensions, by a factor of 1.5 at most.
@@ -709,6 +719,7 @@ def _aircraft(aircraft: dict) -> Aircraft:
         design=_namespace(aircraft["design"]),
         performance=_namespace(aircraft["performance"]),
         cruise=_namespace(aircraft["cruise"]),
+        wing_flex=_namespace(aircraft["wing_flex"]),
     )
 
 

@@ -9,6 +9,7 @@ density = { value = 140, low = 96, high = 192, unit = "kg/m3", source = "Model A
 modulus = { value = 2.7e9, low = 1.8e9, high = 3.6e9, unit = "Pa", source = "USDA Wood Handbook FPL-GTR-282, table 5-5a, 12% moisture. The table gives values near 179 kg/m3. The value and range are scaled with density. https://research.fs.usda.gov/download/treesearch/62244.pdf" }
 strength = { value = 11.7e6, low = 8.0e6, high = 16e6, unit = "Pa", source = "USDA Wood Handbook FPL-GTR-282, table 5-5a, compression along the grain. The table gives values near 179 kg/m3. The value and range are scaled with density." }
 shear_strength = { value = 1.6e6, low = 1.1e6, high = 2.3e6, unit = "Pa", source = "USDA Wood Handbook FPL-GTR-282, table 5-5a, shear along the grain. The table gives values near 179 kg/m3. The value and range are scaled with density." }
+shear_modulus = { value = 0.135e9, low = 0.073e9, high = 0.214e9, unit = "Pa", source = "USDA Wood Handbook FPL-GTR-282, table 5-1, 0.037 to 0.054 of the modulus along the grain, which is 1.1 times the one from bending." }
 
 [spruce]
 density = { value = 448, low = 400, high = 500, unit = "kg/m3", source = "USDA Wood Handbook FPL-GTR-282, table 5-3a, Sitka spruce at 12% moisture, specific gravity 0.40. The range is an assumption." }
@@ -20,6 +21,9 @@ density = { value = 680, low = 620, high = 730, unit = "kg/m3", source = "Assump
 
 [foam]
 density = { value = 28, low = 25, high = 35, unit = "kg/m3", source = "Assumption, light extruded polystyrene for wing cores" }
+modulus = { value = 12e6, low = 8e6, high = 20e6, unit = "Pa", source = "Dow Styrofoam LBH-X-P, 33 kg/m3, across a board in compression. 12 MPa for 30 mm boards, 15 MPa up to 80 mm, and 20 MPa above. The low is an assumption for lighter foam. https://cdn.shopify.com/s/files/1/0440/8983/5680/files/UK-STYROFOAM-LBH-X-P-291-71525-0715.pdf" }
+shear_modulus = { value = 5e6, low = 2.6e6, high = 8e6, unit = "Pa", source = "High: Dow Styrofoam LBH-X-P. Low: Owens Corning Pinkcore 15, 370 psi at least. The value lies between them. https://files.constantcontact.com/9c1c0226001/b8820e29-6207-49bb-aa59-5b4c5f74b438.pdf" }
+wrinkling_factor = { value = 0.5, low = 0.33, high = 0.75, unit = "wrinkling stress / cube root of the three moduli", source = "Hoff and Mautner, for faces that are not quite flat, in NASA CR-1999-208994. Low: practice in aeronautics. High: about the lowest of the hand-laid glass skins in compression, 0.73 to 0.90. Both from Gashe and others, 2025, https://doi.org/10.3390/ma18184286" }
 
 [pultruded_carbon]
 density = { value = 1500, low = 1500, high = 1600, unit = "kg/m3", source = "Tap Plastics, pultruded carbon rods and tubes, pages 1 and 2, https://www.tapplastics.com/image/pdf/Pultruded_Carbon_Rods__Tubes.pdf" }
@@ -34,6 +38,8 @@ density = { value = 1500, low = 1400, high = 1600, unit = "kg/m3", source = "Per
 shear_strength_45 = { value = 150e6, low = 80e6, high = 310e6, unit = "Pa", source = "High: Performance Composites table 2 for cured prepreg. The value and low are assumptions for hand layup." }
 strength = { value = 250e6, low = 150e6, high = 570e6, unit = "Pa", source = "High: Performance Composites table 1, fabric in compression. The value and low are assumptions for hand layup." }
 modulus = { value = 50e9, low = 35e9, high = 70e9, unit = "Pa", source = "Assumption for hand-laid 0/90 carbon fabric" }
+shear_modulus = { value = 4e9, low = 3e9, high = 5e9, unit = "Pa", source = "High: Performance Composites, fabric at 0/90, cured prepreg, https://www.performance-composites.com/carbonfibre/mechanicalproperties_2.asp. The value and low are assumptions for hand layup." }
+shear_modulus_45 = { value = 21e9, low = 15e9, high = 30e9, unit = "Pa", source = "High: Performance Composites, fabric at 45 degrees, cured prepreg. The value and low are assumptions for hand layup, which is about 0.7 times as stiff along its fibres." }
 
 [carbon_caps]
 density = { value = 1500, low = 1400, high = 1600, unit = "kg/m3", source = "As for the carbon laminate" }
@@ -51,7 +57,7 @@ glue = { value = 0.06, low = 0.03, high = 0.12, unit = "glue mass / joined mass"
 landing_gear = { value = 0.0655, low = 0.0299, high = 0.143, unit = "gear mass / takeoff mass", source = "Fitted to the weighed gears in data/aircraft/. A test checks it." }
 # The best estimate stays at 1, so no weighed part moves it. The range is how far
 # builders differ. `ranges_match_the_weighed_parts` works it out again.
-as_built = { value = 1, low = 0.572, high = 1.75, unit = "finished mass / planned mass", source = "Weighed wings, tails, and bodies in data/aircraft/" }
+as_built = { value = 1, low = 0.571, high = 1.75, unit = "finished mass / planned mass", source = "Weighed wings, tails, and bodies in data/aircraft/" }
 
 # Thicknesses that builders of small aircraft use when no load sets them.
 [practice]
@@ -69,10 +75,11 @@ wing_edge_area = { value = 1.9e-4, low = 1.9e-4, high = 1.9e-4, unit = "m2", sou
 wood_sheeting = { value = 0.0016, low = 0.0016, high = 0.0016, unit = "m", source = "Assumption, 1/16 in balsa sheet" }
 wood_sheeting_coverage = { value = 0.3, low = 0.3, high = 0.3, unit = "share of the outside surface", source = "Assumption, sheeting on the nose and the centre of a wing, and where a tail is mounted" }
 spar_joints = { value = 0.25, low = 0.25, high = 0.25, unit = "joint mass / spar mass", source = "Assumption, for joiners and overlaps" }
-nose_box_fabric = { value = 0.09, low = 0.09, high = 0.09, unit = "kg/m2 of fibre", source = "90 g/m2 carbon, as on UBI Bock and ASAT Daedalus, on each side of the core" }
+nose_box_skin = { value = 0.00024, low = 0.00024, high = 0.00024, unit = "m", source = "90 g/m2 carbon with as much resin, as on UBI Bock and ASAT Daedalus, on each side of the core. Both sides together" }
 nose_box_core = { value = 0.0015, low = 0.0015, high = 0.0015, unit = "m", source = "Balsa core. Beihang and UBI Bock have 1 mm. The value is an assumption" }
+web_core = { value = 0.0015, low = 0.0015, high = 0.0015, unit = "m", source = "Assumption, the same balsa as the core of the nose box" }
 nose_box_coverage = { value = 0.45, low = 0.45, high = 0.45, unit = "share of the outside surface", source = "Assumption. Beihang sheets 65%" }
-shell_wing_fabric = { value = 0.15, low = 0.15, high = 0.15, unit = "kg/m2 of fibre", source = "Assumption. ASAT Daedalus has 90 g/m2, and common twill is 200 g/m2" }
+shell_skin = { value = 0.0002, low = 0.0002, high = 0.0002, unit = "m", source = "Assumption, 150 g/m2 carbon with as much resin. ASAT Daedalus has 90 g/m2, and common twill is 200 g/m2" }
 resin_ratio = { value = 1.0, low = 1.0, high = 1.0, unit = "resin mass / fibre mass", source = "Assumption for hand layup" }
 edge_stick_area = { value = 4.0e-5, low = 4.0e-5, high = 4.0e-5, unit = "m2", source = "Assumption, 1/4 in square, the same stock as the longerons" }
 tail_diagonal_area = { value = 1.6e-05, low = 1.6e-05, high = 1.6e-05, unit = "m2", source = "El Toro tail members, 0.2 by 0.125 in" }

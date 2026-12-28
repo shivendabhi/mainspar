@@ -205,7 +205,7 @@ fn best(found: impl Iterator<Item = Minimum>) -> Option<Minimum> {
 }
 
 const PRIMES: [usize; COUNT] = [
-    2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79,
+    2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83,
 ];
 
 /// Point `index` of the Halton sequence, which fills the range from 0 to 1 evenly.

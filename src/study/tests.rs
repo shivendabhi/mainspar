@@ -59,7 +59,7 @@ fn a_concept_with_a_heavy_handicap_loses() {
 #[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
 fn a_concept_that_just_fails_leaves_no_winner() {
     let mut brief = brief();
-    brief.mission.stall_speed = 9.0;
+    brief.mission.stall_speed = 8.7;
     let entries = [
         entry("plain", Lift::Plain, Motors::One),
         entry("flaps", Lift::Flapped, Motors::One),
@@ -128,7 +128,7 @@ fn the_low_end_of_the_mass_rises_with_the_distance() {
         ("surface.section_drag", Bound::Low),
     ];
     let models = models();
-    let [near, far] = [200e3, 280e3].map(|distance| {
+    let [near, far] = [235e3, 274e3].map(|distance| {
         let mut brief = brief();
         // The same speed over the ground.
         brief.mission.time_limit *= distance / brief.mission.distance;
@@ -290,8 +290,8 @@ fn a_mission_too_far_for_every_concept_has_no_winner() {
 #[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
 fn sensitivities_match_sizing_again() {
     // The climb rate costs so little that a search that stops a milligram early would hide
-    // it at a smaller step.
-    const STEP: f64 = 2e-2;
+    // it at a smaller step. A larger one takes parts of the spar off their thinnest gauge.
+    const STEP: f64 = 5e-3;
     let (brief, models) = (brief(), models());
     let mut wrong = Vec::new();
     for concept in [

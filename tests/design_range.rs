@@ -4,11 +4,11 @@
 
 use mainspar::Scalar;
 use mainspar::design::{Battery, Body, Boom, Design, Motor, Power, Propeller, Surface, Tail, Wing};
-use mainspar::loads::LoadRequirements;
+use mainspar::loads::{LoadRequirements, WingStiffness};
 use mainspar::mass::MassList;
 use mainspar::material::{Estimate, Properties, PropertyError};
 use mainspar::structure::{
-    BodyStyle, Construction, Style, TailStyle, WingStyle, mass_list, mass_range,
+    BodyStyle, Construction, SkinSupport, Style, TailStyle, WingStyle, mass_list, mass_range,
 };
 use nalgebra::SVector;
 use num_dual::gradient;
@@ -16,8 +16,8 @@ use num_dual::gradient;
 const DESIGNS: usize = 1000;
 
 /// Takeoff mass, wing span, wing chord, wing thickness ratio, tail arm, tail span,
-/// tail chord, body length, body width, and boom diameter.
-const VARIABLES: usize = 10;
+/// tail chord, body length, body width, boom diameter, and wing skin thickness.
+const VARIABLES: usize = 11;
 type Point = [f64; VARIABLES];
 
 #[derive(Debug, Clone, Copy)]
@@ -42,7 +42,7 @@ fn halton(mut index: usize, base: usize) -> f64 {
 
 fn samples() -> impl Iterator<Item = Sample> {
     (1..=DESIGNS).map(|index| {
-        let mut bases = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29].into_iter();
+        let mut bases = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31].into_iter();
         let mut between = |low: f64, high: f64| {
             low + (high - low) * halton(index, bases.next().expect("one base for each choice"))
         };
@@ -68,6 +68,7 @@ fn samples() -> impl Iterator<Item = Sample> {
                 width * between(4.0, 9.0),
                 width,
                 width * 0.4,
+                between(0.0001, 0.001),
             ],
             taper: between(0.4, 1.0),
             vee_tail: index % 3 == 0,
@@ -97,6 +98,7 @@ fn design<T: Scalar>(x: &[T], sample: &Sample) -> Design<T> {
             x: x[7] * 0.4,
             camber: zero,
             washout: zero,
+            skin: x[10],
         },
         tail: Tail {
             surface: tail,
@@ -190,6 +192,7 @@ fn requirements<T: Scalar>(manoeuvre_factor: f64) -> LoadRequirements<T> {
         wing_max_lift: 1.4,
         tail_max_lift: 0.8,
         max_tip_deflection: None,
+        wing_stiffness: WingStiffness::calculated(),
     }
 }
 
@@ -252,6 +255,30 @@ fn harder_loads_never_make_a_lighter_aircraft() {
     });
 }
 
+/// The construction with ribs and sandwich cores for a wing `scale` times as large. The core of
+/// the web has no mass, because no load sizes it.
+fn with_scaled_cores(mut construction: Construction, scale: f64) -> Construction {
+    if let Some(core) = construction
+        .wing
+        .spar
+        .as_mut()
+        .and_then(|spar| spar.web_core.as_mut())
+    {
+        core.density = 0.0;
+        core.thickness *= scale;
+    }
+    if let Some(SkinSupport::SandwichOnRibs { core, spacing }) = construction
+        .wing
+        .sized_skin
+        .as_mut()
+        .map(|skin| &mut skin.support)
+    {
+        core.thickness *= scale;
+        *spacing *= scale;
+    }
+    construction
+}
+
 /// Enlarging every dimension by `k` and the mass by `k^3` multiplies the root
 /// moment by `k^4` and the cap force by `k^3`. Spar mass then grows as `k^4`.
 #[test]
@@ -268,15 +295,18 @@ fn spars_sized_by_strength_follow_the_square_cube_law() {
             *value *= match index {
                 0 => K.powi(3),
                 3 => 1.0,
+                // Stress grows with size, and a skin that carries the same share must too.
+                10 => K.powi(2),
                 _ => K,
             };
         }
-        let spar = |sample: &Sample| {
+        let spar = |sample: &Sample, scale: f64| {
+            let construction = with_scaled_cores(construction.clone(), scale);
             let list = weigh(&sample.point, sample, &construction, sample.load_factor);
             let spar = list.items.iter().find(|item| item.name.0 == "wing spar");
             spar.unwrap().mass
         };
-        let growth = spar(&enlarged) / spar(&sample);
+        let growth = spar(&enlarged, K) / spar(&sample, 1.0);
         assert!(
             (growth / K.powi(4) - 1.0).abs() < 1e-9,
             "{growth} for {sample:?}"

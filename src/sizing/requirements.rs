@@ -7,7 +7,7 @@ use crate::power::OperatingPoint;
 use crate::sizing::geometry::{AVIONICS_LENGTH, NOSE_LENGTH};
 use crate::sizing::problem::Problem;
 use crate::sizing::{Performance, Unknowns};
-use crate::structure::boom_slope;
+use crate::structure::{WingFlex, boom_slope};
 use serde::Serialize;
 
 /// One requirement of a sized aircraft.
@@ -247,6 +247,22 @@ impl Problem<'_> {
                 wing_x + design.tail.arm,
                 body.length,
             ),
+        ]
+    }
+
+    /// How stiff the wing must be against twist.
+    pub(super) fn twist_limits<T: Scalar>(
+        &self,
+        flex: &WingFlex<T>,
+        highest_airspeed: T,
+    ) -> [Requirement<T>; 2] {
+        let rules = &self.brief.rules;
+        // The air can turn the tips either way.
+        let twist = larger(flex.fastest_tip_twist, -flex.fastest_tip_twist);
+        let twist_off = highest_airspeed * rules.twist_off_margin;
+        [
+            at_most("wing twist", twist, rules.wing_twist),
+            at_least("twist-off speed", flex.twist_off_airspeed, twist_off),
         ]
     }
 

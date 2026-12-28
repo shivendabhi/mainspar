@@ -222,6 +222,8 @@ impl Numbers {
                 "drag" => Quantity::Drag,
                 "stall lift" => Quantity::StallLift,
                 "energy" => Quantity::Energy,
+                "wing bending stiffness" => Quantity::WingBending,
+                "wing twist stiffness" => Quantity::WingTwist,
                 _ => Quantity::Mass(quantity),
             },
             value,

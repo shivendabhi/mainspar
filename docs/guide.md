@@ -78,12 +78,12 @@ for contender in result.ranked:
 
 ```
 Winner: None
-Flaps and V tail  2.34 kg, 1.95 to 3.35  span 1.64 m  battery 0.37 kg
-Flaps             2.35 kg, 1.95 to 3.41  span 1.66 m  battery 0.38 kg
-Plain wing        2.37 kg, 1.93 to 3.59  span 1.80 m  battery 0.40 kg
+Flaps and V tail  2.36 kg, 1.96 to 3.39  span 1.65 m  battery 0.38 kg
+Flaps             2.37 kg, 1.96 to 3.45  span 1.68 m  battery 0.38 kg
+Plain wing        2.38 kg, 1.94 to 3.66  span 1.84 m  battery 0.40 kg
 ```
 
-The three masses differ by 30 g, while the range of each is more than a kilogram wide. The range covers what nobody knows at this stage, such as how much glue you will use and how much drag the fittings add. A `winner` of `None` with several concepts in `ranked` means a tie. Choose between them for another reason, such as which one you can build best.
+The three masses differ by 25 g, while the range of each is more than a kilogram wide. The range covers what nobody knows at this stage, such as how much glue you will use and how much drag the fittings add. A `winner` of `None` with several concepts in `ranked` means a tie. Choose between them for another reason, such as which one you can build best.
 
 You can also try to break the tie. `drivers` lists the inputs that move a concept against the best one, with the strongest first:
 
@@ -93,9 +93,9 @@ for driver in result.ranked[-1].drivers[:3]:
 ```
 
 ```
-allowance.as_built                           -0.050 to +0.210 kg
-max_lift.section of plain wings              +0.128 to -0.095 kg
-max_lift.section of wings with flaps         -0.092 to +0.071 kg
+allowance.as_built                           -0.049 to +0.233 kg
+max_lift.section of plain wings              +0.132 to -0.098 kg
+max_lift.section of wings with flaps         -0.095 to +0.073 kg
 ```
 
 The two numbers say how far the plain wing falls behind, or catches up, when the input is at the low and the high end of its range. `allowance.as_built` is how much heavier parts come out than calculated. If you know that you build light, the plain wing closes the gap. An input at the top of this list is the one to measure first.
@@ -117,11 +117,11 @@ The same study over 200 km in two hours prints this for the plain wing:
 
 ```
 Plain wing does not fly the mission
-  misses arrival in time by 12.0%
+  misses arrival in time by 12.9%
   flies with fittings.share at its low end
 ```
 
-No aircraft with a plain wing can be fast enough with the battery that it can carry. The closest one is 12% too slow, so a longer time limit is the first thing to ask for. The last line says that the concept would fly if its fittings had as little drag as the low end of their range.
+No aircraft with a plain wing can be fast enough with the battery that it can carry. The closest one is 13% too slow, so a longer time limit is the first thing to ask for. The last line says that the concept would fly if its fittings had as little drag as the low end of their range.
 
 ## Size one concept
 
@@ -144,6 +144,27 @@ print(best.controlling)
 
 The [reference](reference.md#aircraft) lists every field. If no aircraft flies the mission, you get a `NoAircraft`, with the reasons in `limiting`.
 
+### Get the shape to build
+
+The dimensions in `best.design` are those of the aircraft in cruise, when the air bends and twists the wing. `best.wing_flex` gives the wing to build:
+
+```python
+import math
+
+flex = best.wing_flex
+print(f"washout {math.degrees(flex.build_washout):.2f} degrees")
+print(f"tips {flex.tip_rise * 1000:.1f} mm lower")
+print(f"twists off at {flex.twist_off_airspeed:.0f} m/s")
+```
+
+```
+washout 1.96 degrees
+tips 1.3 mm lower
+twists off at 165 m/s
+```
+
+This wing is stiff, so the two shapes are almost the same. A fast aircraft with a wood wing shows more difference. `best.wing_flex.spar` lists the size of the spar from the root to the tip.
+
 ## Arrive at an aircraft step by step
 
 `size` gives you an answer but no argument for it. `steps` starts from the range equation, settles one dimension after another, and records every value that it tried. It takes a minute or two.
@@ -156,7 +177,7 @@ for decision in steps.decisions:
     for trial in decision.trials:
         mark = "*" if trial.aircraft is decision.aircraft else " "
         mass = f"{trial.aircraft.takeoff_mass:.3f} kg" if trial.aircraft else "no aircraft"
-        print(f" {mark} {trial.value:.3f}  {mass}")
+        print(f" {mark} {trial.value:.3g}  {mass}")
 
 print(f"{steps.gap:.2%} heavier than solving everything together")
 ```
@@ -183,10 +204,10 @@ for span, one in zip(spans, aircraft):
 ```
 
 ```
-1.4 m  2.367 kg
-1.6 m  2.355 kg
-1.8 m  2.357 kg
-2.0 m  2.367 kg
+1.4 m  2.383 kg
+1.6 m  2.370 kg
+1.8 m  2.371 kg
+2.0 m  2.381 kg
 ```
 
 You can fix any name in `best.unknowns` except `payload_mass` and `distance`, which belong to the mission. The studies can also differ in the mission, the style, or the rules, which gives you a trade study over distance or stall speed. `sweep` starts each search from the aircraft before it, so put similar studies next to each other.
@@ -233,11 +254,11 @@ for sensitivity in study.sensitivities(concept, best)[:5]:
 ```
 
 ```
--16.3 g for 1% more stall speed
+-16.8 g for 1% more stall speed
 +12.1 g for 1% more payload mass
- +9.4 g for 1% more allowance.as_built
- -8.6 g for 1% more max_lift.wing
- -8.6 g for 1% more max_lift.section
+ +9.7 g for 1% more allowance.as_built
+ -8.8 g for 1% more max_lift.wing
+ -8.8 g for 1% more max_lift.section
 ```
 
 The list covers the mission, the avionics, the rules, and the uncertain inputs of the models. Use it to decide which requirement to argue about, and which part or measurement to spend time on. The numbers hold for small changes. For a large one, size the aircraft again.
@@ -258,6 +279,8 @@ The numbers belong to the aircraft that you pass, here `best`. You can correct t
 | `"drag"` | Drag of the whole aircraft in cruise, in newtons |
 | `"stall lift"` | Most lift that the aircraft makes at the stall speed, in newtons |
 | `"energy"` | Energy that the flight takes out of the battery, in joules, in level flight at the cruise airspeed |
+| `"wing bending stiffness"` | How stiff the wing is in bending, as a multiple of what mainspar calculates for the same parts without corrections |
+| `"wing twist stiffness"` | How stiff the wing is in twist, as a multiple of what mainspar calculates for the same parts without corrections |
 | `"wing skin"`, `"wing"`, or another name from `best.masses` | Mass of one part, or of all parts whose names start with that word, in kilograms |
 
 `second` is a slightly different aircraft, so its true numbers differ a little too. Measure or calculate them again, and correct again, until the aircraft stops changing.
@@ -272,6 +295,8 @@ rounds, corrected = study.refine(concept, better, source="my program")
 ```
 
 `design` is a dictionary like `best.unknowns`. In each round, `refine` also asks for the numbers of a few neighbours with a slightly different wing span, chord, thickness, and airspeed. They show how the correction changes with each dimension, and without them the rounds can settle on the wrong aircraft. Use `along` to choose other dimensions.
+
+[`compare/calculix/refine.py`](../compare/calculix/README.md) is an example that you can run. It corrects the stiffness of a wing with a finite element program.
 
 ## Use mainspar from Rust
 
@@ -322,3 +347,5 @@ brief.properties.insert(
 ```
 
 Use a name from the file. `foam.density` is the `density` line under `[foam]`. A narrower range than the one in the file also narrows the range of the takeoff mass.
+
+The thicknesses of the wing skin in the file do not change the wing that `size` finds, because `wing_skin` is one of the unknowns. To choose the thickness yourself, fix `wing_skin`.

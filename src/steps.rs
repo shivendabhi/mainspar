@@ -28,10 +28,11 @@ pub use sketch::{Guesses, Sketch};
 /// What the steps settle, in this order. The requirements and the goal
 /// set the rest at each step, such as the wing chord, the propeller, the motor, and the
 /// battery.
-pub const DECIDED: [&str; 6] = [
+pub const DECIDED: [&str; 7] = [
     "wing_span",
     "airspeed",
     "wing_thickness",
+    "wing_skin",
     "wing_camber",
     "wing_taper",
     "tail_arm",
@@ -120,9 +121,11 @@ pub fn walk(
         decisions: vec![],
         together,
     };
-    let Some(shape) = guesses.first_shape(brief, &steps.airspeeds) else {
+    let Some(mut shape) = guesses.first_shape(brief, &steps.airspeeds) else {
         return Ok(steps);
     };
+    let construction = brief.style.construction(&brief.properties)?;
+    shape.wing_skin = Some(construction.wing.stock_skin());
     let mut held = brief.clone();
     let limits = Unknowns::of(brief, concept.lift);
     for name in DECIDED {

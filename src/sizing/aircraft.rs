@@ -8,6 +8,7 @@ use crate::loads::GRAVITY;
 use crate::mass::MassList;
 use crate::power::OperatingPoint;
 use crate::sizing::{Requirement, Unknowns};
+use crate::structure::WingFlex;
 use serde::Serialize;
 
 /// One aircraft, and what it does on the mission.
@@ -24,6 +25,7 @@ pub struct Aircraft<T = f64> {
     /// The parts, with better masses in place. They add up to the takeoff mass.
     pub masses: MassList<T>,
     pub cruise: Flight<T>,
+    pub wing_flex: WingFlex<T>,
     pub performance: Performance<T>,
     pub requirements: Vec<Requirement<T>>,
     /// Unknowns that stopped at the edge of what the models cover. They hold the design

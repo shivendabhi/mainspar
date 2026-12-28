@@ -33,7 +33,7 @@ class StudyTest(unittest.TestCase):
         self.assertEqual(result.winner, "plain")
         self.assertEqual(result.failed, [])
         aircraft = plain.aircraft
-        self.assertAlmostEqual(plain.merit.value, 7.41, delta=0.01)
+        self.assertAlmostEqual(plain.merit.value, 7.18, delta=0.01)
         self.assertAlmostEqual(aircraft.takeoff_mass, plain.merit.value, places=9)
         self.assertAlmostEqual(sum(aircraft.masses.values()), plain.merit.value, places=5)
         self.assertLess(plain.merit.low, plain.merit.value)
@@ -104,11 +104,11 @@ class StudyTest(unittest.TestCase):
 
     def test_a_mission_too_far_names_what_is_in_the_way(self):
         far = replace(STUDY.mission, distance=5e6, time_limit=1e5)
-        result = replace(STUDY, mission=far, starts=2).solve()
+        result = replace(STUDY, mission=far).solve()
         self.assertIsNone(result.winner)
         self.assertEqual(result.ranked, [])
         self.assertIn("battery energy", [own.name for own in result.failed[0].limiting])
-        self.assertIsInstance(replace(STUDY, mission=far, starts=2).size(PLAIN), NoAircraft)
+        self.assertIsInstance(replace(STUDY, mission=far).size(PLAIN), NoAircraft)
 
     def test_numbers_that_make_no_sense_are_errors(self):
         cases = {

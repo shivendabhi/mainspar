@@ -120,6 +120,8 @@ The rules are the margins of the design. The defaults are assumptions for small 
 | `landing_factor` | | 4 | Load that a hard landing puts on the tail, divided by the weight of the tail |
 | `stall_margin` | | 1.3 | Lowest cruise airspeed, divided by the stall speed of the mission |
 | `speed_margin` | | 1.25 | Highest airspeed that the structure is built for, divided by the cruise airspeed |
+| `wing_twist` | rad | 0.035 | Largest angle that the air turns the wing tips through in level flight at the highest airspeed |
+| `twist_off_margin` | | 1.2 | Lowest airspeed at which the wing may twist off, divided by the highest airspeed |
 | `tail_volume` | | 0.5 | Area of the horizontal tail times tail arm, divided by wing area times mean chord |
 | `fin_volume` | | 0.04 | Area of the fin times tail arm, divided by wing area times wing span |
 | `boom_slope` | rad | 0.02 | Largest angle that the tail boom bends through under load |
@@ -197,6 +199,7 @@ When the concept may not be able to fly the mission, `high` is infinite for a ta
 | `design` | Dimensions of the wing, tail, body, boom, motor, propeller, and battery, such as `design.wing.surface.span` |
 | `performance` | Lift, each source of drag, static margin, stall, and the power system in cruise and in the climb, such as `performance.drag.induced` |
 | `cruise` | Air, airspeed, and angles in cruise |
+| `wing_flex` | How the wing bends and twists, as a [`WingFlex`](#wingflex) |
 | `requirements` | Every [`Requirement`](#requirement) |
 | `controlling` | Names of the requirements with no room left, without the laws of physics |
 | `at_model_limit` | Names of the unknowns that stopped at the edge of what the models cover |
@@ -219,6 +222,20 @@ A `Part` has a `name`, a `mass`, a `position` in metres from the nose (aft, righ
 | `wing_span` | m | Wing span |
 | `wing_area` | m² | Wing area |
 
+### WingFlex
+
+| Field | Unit | Meaning |
+|---|---|---|
+| `spar` | | Sections of the spar from the root to the tip. Each has its `fraction` of the way to the tip, its `depth`, the `cap_area` of one cap, and its `web_thickness` |
+| `torsion_stiffness` | N m² | Stiffness against twist at the root. It changes with the cube of the chord |
+| `tip_rise` | m | How far the wing tips rise in cruise |
+| `tip_twist` | rad | How far the air turns the tips in cruise, nose up |
+| `fastest_tip_twist` | rad | How far the air turns the tips in level flight at the highest airspeed, nose up |
+| `twist_off_airspeed` | m/s | Airspeed at which the wing twists off |
+| `build_washout` | rad | Angle by which the tips point down from the root as you build the wing |
+
+`design` describes the wing in cruise. To get that shape in flight, build the wing with `build_washout`, and with its tips lower by `tip_rise`.
+
 ### Unknowns
 
 Sizing finds these numbers, and every other dimension follows from them. You can put any of them in `Study.fixed`, except the last two.
@@ -234,6 +251,7 @@ Sizing finds these numbers, and every other dimension follows from them. You can
 | `wing_taper` | | Tip chord divided by root chord |
 | `wing_thickness` | | Airfoil thickness divided by chord |
 | `wing_camber` | | Height of the camber line divided by chord |
+| `wing_skin` | m | Thickness of the wing skin, all layers together. The skin is the shell, both faces of the sandwich box, or the balsa sheeting, by `Style.wing`. Balsa sheeting carries no bending, so it gets thicker only when the wing needs more stiffness against twist |
 | `wing_x` | m | Distance of the wing quarter chord behind the nose |
 | `tail_arm` | m | Distance from the wing quarter chord to the tail quarter chord |
 | `tail_span` | m | Span of the horizontal tail. For a V tail, that of the horizontal tail that it replaces |
@@ -275,6 +293,8 @@ You get a `NoAircraft` when no aircraft of the concept flies the mission. Its fi
 | `tail size` | The tail volume is at least that in the rules |
 | `tail lift at the stall`, `tail download at the stall` | The tail can hold the aircraft in trim at the stall |
 | `boom stiffness` | The boom bends no more than the rules allow |
+| `wing twist` | The air turns the wing tips no further than the rules allow at the highest airspeed |
+| `twist-off speed` | The wing twists off only above the highest airspeed times the margin in the rules |
 | `propeller around the body` | The propeller on the nose is large enough next to the body |
 | `propeller tip speed` | The tips are no faster than the rules allow, in cruise and in the climb |
 | `motor voltage`, `motor current`, `battery current` | The motor and the battery stay within their limits, in cruise and in the climb |
@@ -363,6 +383,8 @@ The changes hold when the design adapts. An input that changes nothing is left o
 | `landing load` | `landing_factor` |
 | `stall margin` | `stall_margin` |
 | `speed margin` | `speed_margin` |
+| `wing twist` | `wing_twist` |
+| `twist-off margin` | `twist_off_margin` |
 | `tail volume` | `tail_volume` |
 | `fin volume` | `fin_volume` |
 | `boom slope` | `boom_slope` |

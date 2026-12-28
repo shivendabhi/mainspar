@@ -4,7 +4,7 @@ A small aircraft is a loop. A heavier battery needs a larger wing, a larger wing
 
 ## Close the loop
 
-mainspar describes an aircraft by 20 numbers, such as the wing span, the airfoil thickness, the propeller diameter, the battery mass, and the cruise airspeed. Every other dimension follows from these. Given the 20 numbers, the models work out the lift, drag, power, energy, and mass, in the order in which an engineer would.
+mainspar describes an aircraft by 21 numbers, such as the wing span, the airfoil thickness, the propeller diameter, the battery mass, and the cruise airspeed. Every other dimension follows from these. Given the 21 numbers, the models work out the lift, drag, power, energy, and mass, in the order in which an engineer would.
 
 For most sets of numbers the result is not an aircraft that can fly. The lift may not equal the weight, or the battery may be too small. mainspar writes each of these conditions as a requirement. The requirements come from three places:
 
@@ -12,7 +12,7 @@ For most sets of numbers the result is not an aircraft that can fly. The lift ma
 - **Physics and the parts** demand that the lift carries the sum of the masses, that the thrust equals the drag, and that the motor and battery stay within their limits.
 - **The design rules** set the stability, the tail size, the loads, and the size of the propeller next to the body.
 
-An optimizer changes all 20 numbers together until every requirement holds and the aircraft is as light as it can be. Because the requirements close the loop, the models never have to repeat a calculation until it settles. The models also give the slope of every result with respect to every number, so the optimizer knows which way to go instead of trying values at random.
+An optimizer changes all 21 numbers together until every requirement holds and the aircraft is as light as it can be. Because the requirements close the loop, the models never have to repeat a calculation until it settles. The models also give the slope of every result with respect to every number, so the optimizer knows which way to go instead of trying values at random.
 
 One search can stop at an aircraft that is good but not the best. mainspar therefore starts from 16 different points and keeps the best answer. The points are the same every time, so the same study gives the same aircraft.
 
@@ -31,7 +31,7 @@ Every term on the right begins as a guess. The steps replace each guess with som
 1. **Can the mission close?** With guesses for the lift over drag, the efficiency, and the empty mass, the equation gives the battery share. If the battery and the empty mass leave nothing for the payload, no detail will save the design.
 2. **How fast?** A drag estimate replaces the guess for lift over drag. mainspar tries the slowest airspeed that the mission allows and five faster ones, and keeps the lightest.
 3. **What does a whole aircraft look like?** The stall speed gives the wing area, and a guessed aspect ratio gives the span. The models then size every part of this first aircraft. Its drag, losses, and masses replace the remaining guesses.
-4. **Which shape is best?** The span, airspeed, airfoil thickness, camber, taper, and tail arm are settled one after another. Each is tried at up to four values around the current one, and the best stays.
+4. **Which shape is best?** The span, airspeed, airfoil thickness, skin thickness, camber, taper, and tail arm are settled one after another. Each is tried at up to four values around the current one, and the best stays.
 5. **Does it still hold?** A longer tail arm can change the best span, so the steps go around again with values closer together. They stop when a round changes almost nothing.
 
 At every value in steps 4 and 5, mainspar sizes the rest of the aircraft again. The propeller, motor, battery, and wing chord always fit the shape. This matters most for the span. A longer wing has less induced drag, but its spar is heavier, so a comparison of drag alone would always choose too long a wing.
@@ -54,11 +54,22 @@ A search works out thousands of aircraft, so each model has to be fast. The meth
 | Airfoil drag and greatest lift | [Bora](https://github.com/chrislupp/Bora), a port of [NeuralFoil](https://github.com/peterdsharpe/NeuralFoil). It is a neural network trained on the airfoil program XFoil. A fit to wind tunnel tests corrects the greatest lift |
 | Stall | The wing stalls when the first section along its span reaches its greatest lift |
 | Body drag | Handbook formulas for a streamlined body, plus a share of drag for fittings |
-| Mass | A sum of parts. The flight loads size the wing spar, and the tail loads size the boom. Most other parts use stock sizes. Glue and landing gear are shares of the mass |
+| Mass | A sum of parts. The flight loads size [the wing](#the-wing), and the tail loads size the boom. Most other parts use stock sizes. Glue and landing gear are shares of the mass |
+| Bend and twist of the wing | A beam for bending, and a closed tube for twist |
 | Propeller | Blade strips, with the chord of the APC Thin Electric propellers |
 | Motor, speed controller, and battery | An electric circuit. Its constants follow from the mass of each part, with fits to parts that you can buy |
 
 The numbers behind the models are in `data/`, and [each one names its source](data-sources.md).
+
+### The wing
+
+The skin of the wing and its spar share the work. mainspar chooses the skin thickness together with the shape of the wing, and then sizes the spar for the loads.
+
+- **Bending.** The spar and a composite skin bend as one beam, and the spar caps carry what the skin leaves. The tips may not bend too far.
+- **Buckling.** No load that the wing is built for may wrinkle a skin on foam, or buckle a sandwich skin between two ribs. Balsa sheeting buckles early, so it counts as carrying no bending.
+- **Twist.** The skin and the web form a closed tube. The air may not twist the wing too far at the highest airspeed, and the airspeed at which the wing would twist off must be well above that.
+
+The aerodynamics work with the shape that the wing has in cruise. mainspar takes the bend and the twist out of that shape, and the result is the shape to build. The air loads therefore do not have to be worked out again for a bent wing.
 
 ### Better numbers
 
@@ -84,7 +95,7 @@ There are three possible answers:
 
 A sensitivity is the change of the takeoff mass or the score when one input changes a little and the design adapts. It comes from the slopes that the optimizer already has, so mainspar can give one for every input without sizing the aircraft again. A requirement with room to spare has no effect, and leaves its input out of the list.
 
-## What release 0.15 covers
+## What release 0.2 covers
 
 This release covers these aircraft:
 
@@ -99,6 +110,9 @@ It leaves these subjects out:
 
 - takeoff and landing distance, turns, and descent
 - loss of a motor in flight
+- flutter, fatigue, and the way that a bending wing softens a gust
+- control reversal, where a twisting wing cancels the effect of its ailerons
+- skins with stiffeners, metal structures, and 3D-printed parts
 - vertical takeoff
 - loss of battery capacity from cold, age, or high current
 - the choice of a motor, battery, or propeller from a catalogue. These parts can have any size

@@ -4,6 +4,7 @@
 //! table is not part of the fit.
 
 use mainspar::aero::{Airfoil, Flap, Sections};
+use mainspar::material::Properties;
 
 /// Name, camber, thickness ratio, and pairs of Reynolds number and greatest lift
 /// coefficient.
@@ -56,6 +57,27 @@ const NOT_IN_THE_FIT: &[Tested] = &[
     ("CAL4014L", 0.0195, 0.1000, &[(0.100e6, 1.09), (0.200e6, 1.2), (0.300e6, 1.26), (0.400e6, 1.28), (0.501e6, 1.28)]),
     ("S9000", 0.0229, 0.0901, &[(0.060e6, 1.13), (0.100e6, 1.12), (0.200e6, 1.19), (0.300e6, 1.24), (0.400e6, 1.23), (0.500e6, 1.3)]),
 ];
+
+/// A NACA 23015 with a sealed plain flap of 25% chord gains this much from 20 degrees of flap at a
+/// Reynolds number of 609,000. Read from figure 5 of NACA Technical Note 763 (Ames, 1940), between
+/// 15 and 30 degrees, where the greatest lift coefficient goes from 1.09 to 1.50. That is for a wing with an aspect
+/// ratio of 6. The test assumes that a section gains the same share.
+const FLAP_GAIN: f64 = 1.38;
+
+#[test]
+fn a_flap_adds_as_much_lift_as_in_a_test() {
+    let sections = Sections::new().unwrap();
+    let airfoil = Airfoil {
+        camber: 0.0184,
+        thickness_ratio: 0.15,
+    };
+    let [up, down] =
+        [Flap::Up, Flap::Down].map(|flap| sections.max_lift(&airfoil, flap, 609e3).unwrap());
+    let constants = Properties::parse(include_str!("../data/aerodynamics.toml")).unwrap();
+    let range = constants.estimate("max_lift.flap").unwrap();
+    let real = FLAP_GAIN / (down / up);
+    assert!(range.low < real && real < range.high, "{real}");
+}
 
 /// The error of each test, as a share of the measured greatest lift, none of them
 /// over `limit`.

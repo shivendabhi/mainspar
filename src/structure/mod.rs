@@ -3,15 +3,21 @@
 mod beam;
 mod body;
 mod boom;
+mod flex;
 mod range;
+mod section;
 mod style;
 mod surface;
 
 pub use body::{BodyConstruction, CrossSection, Formers, Plate, PlateSize, Truss};
 pub use boom::{BoomConstruction, boom_slope};
+pub use flex::WingFlex;
 pub use range::mass_range;
+pub use section::{Core, SizedSkin, SkinSupport};
 pub use style::{BodyStyle, Style, TailStyle, WingStyle};
-pub use surface::{Ribs, Skin, Spar, Strip, SurfaceConstruction, SurfaceLoads, surface_items};
+pub use surface::{
+    Ribs, Skin, Spar, SparSection, Strip, SurfaceConstruction, SurfaceLoads, surface_items,
+};
 
 use crate::Scalar;
 use crate::design::{Design, Surface, Tail};
@@ -54,20 +60,18 @@ pub fn mass_list<T: Scalar>(
 ) -> MassList<T> {
     let zero = T::from(0.0);
     let allowances = construction.allowances;
-    let limit = requirements.limit_loads(&design.wing.surface, takeoff_mass);
+    let tail_pressure = requirements
+        .limit_loads(&design.wing.surface, takeoff_mass)
+        .tail_pressure;
     let wing_position = [design.wing.x, zero, zero];
     let tail_x = design.wing.x + design.tail.arm;
 
-    let wing_loads = SurfaceLoads {
-        limit: limit.wing,
-        safety_factor: requirements.safety_factor,
-        max_tip_deflection: requirements.max_tip_deflection,
-    };
     let wing = surface_items(
         "wing",
         &design.wing.surface,
         &construction.wing,
-        wing_loads,
+        design.wing.skin,
+        wing_loads(&design.wing.surface, requirements, takeoff_mass),
         wing_position,
     );
     let mut items = finished("wing", wing, allowances);
@@ -75,7 +79,7 @@ pub fn mass_list<T: Scalar>(
     let tail = tail_items(
         &design.tail,
         construction,
-        limit.tail_pressure,
+        tail_pressure,
         requirements.safety_factor,
         tail_x,
     );
@@ -86,7 +90,7 @@ pub fn mass_list<T: Scalar>(
     items.extend(finished("body", body, allowances));
 
     if let Some(boom) = &design.body.boom {
-        let load = boom::tip_load(&design.tail, tail_mass, limit.tail_pressure, requirements);
+        let load = boom::tip_load(&design.tail, tail_mass, tail_pressure, requirements);
         let front = tail_x - boom.length;
         items.push(boom::boom_item(boom, &construction.boom, load, front));
     }
@@ -96,6 +100,19 @@ pub fn mass_list<T: Scalar>(
     }
     items.extend_from_slice(equipment);
     MassList { items }
+}
+
+fn wing_loads<T: Scalar>(
+    wing: &Surface<T>,
+    requirements: &LoadRequirements<T>,
+    takeoff_mass: T,
+) -> SurfaceLoads<T> {
+    SurfaceLoads {
+        limit: requirements.limit_loads(wing, takeoff_mass).wing,
+        safety_factor: requirements.safety_factor,
+        max_tip_deflection: requirements.max_tip_deflection,
+        bending_stiffness: requirements.wing_stiffness.bending,
+    }
 }
 
 /// The lines of a vee tail, or of a horizontal tail and its fin, with the tail at `x`.
@@ -113,9 +130,17 @@ fn tail_items<T: Scalar>(
             limit: pressure * surface.area(),
             safety_factor,
             max_tip_deflection: None,
+            bending_stiffness: T::from(1.0),
         };
         let position = [x, zero, height];
-        let parts = surface_items(name, surface, &construction.tail, loads, position);
+        let parts = surface_items(
+            name,
+            surface,
+            &construction.tail,
+            T::from(construction.tail.stock_skin()),
+            loads,
+            position,
+        );
         finished(name, parts, construction.allowances)
     };
     let Some(fin) = &tail.fin else {
@@ -160,6 +185,7 @@ mod tests {
     use super::*;
     use crate::design::{Battery, Body, Boom, Motor, Power, Propeller, Wing};
     use crate::loads::GRAVITY;
+    use crate::loads::WingStiffness;
     use crate::material::{Layup, Solid};
 
     /// Skins of 0.5 kg/m2 on flat surfaces, so that areas are easy to check.
@@ -175,6 +201,7 @@ mod tests {
             spar_joints: 0.0,
             ribs: None,
             foam_core: None,
+            sized_skin: None,
             skins: vec![Skin {
                 name: "skin",
                 layup: Layup { areal_mass: 0.5 },
@@ -188,6 +215,7 @@ mod tests {
                 x: 0.5,
                 camber: 0.0,
                 washout: 0.0,
+                skin: 0.0,
             },
             tail: Tail {
                 surface: surface(0.5, 0.2),
@@ -272,6 +300,7 @@ mod tests {
             wing_max_lift: 1.5,
             tail_max_lift: 0.75,
             max_tip_deflection: None,
+            wing_stiffness: WingStiffness::calculated(),
         }
     }
 

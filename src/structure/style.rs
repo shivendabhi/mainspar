@@ -10,9 +10,10 @@
 use serde::Deserialize;
 
 use crate::material::{Layup, Properties, PropertyError, Solid};
+use crate::structure::section::wrinkling_stress;
 use crate::structure::{
-    Allowances, BodyConstruction, BoomConstruction, Construction, CrossSection, Formers, Plate,
-    PlateSize, Ribs, Skin, Spar, Strip, SurfaceConstruction, Truss,
+    Allowances, BodyConstruction, BoomConstruction, Construction, Core, CrossSection, Formers,
+    Plate, PlateSize, Ribs, SizedSkin, Skin, SkinSupport, Spar, Strip, SurfaceConstruction, Truss,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
@@ -78,6 +79,17 @@ impl Style {
 }
 
 impl WingStyle {
+    /// Thinnest and thickest skin, all layers together. The thinnest is an assumption, one
+    /// layer of 90 g/m2 carbon for each face, or 1/16 in balsa.
+    pub(crate) fn skin_range(self) -> (f64, f64) {
+        let thinnest = match self {
+            Self::WoodRibs => 0.0016,
+            Self::CarbonSparRibs => 0.00024,
+            Self::Shell => 0.00012,
+        };
+        (thinnest, 10.0 * thinnest)
+    }
+
     fn construction(self, properties: &Properties) -> Result<SurfaceConstruction, PropertyError> {
         let film = film(properties)?;
         let ribs = Some(wood_ribs(properties)?);
@@ -88,31 +100,39 @@ impl WingStyle {
                 spar_joints: properties.get("practice.spar_joints")?,
                 ribs,
                 foam_core: None,
-                skins: vec![wood_sheeting(properties)?, film],
+                sized_skin: Some(SizedSkin {
+                    name: SHEETING,
+                    laminate: Solid::named("balsa", properties)?,
+                    shear_modulus: properties.get("balsa.shear_modulus")?,
+                    support: SkinSupport::RibsOnly,
+                    coverage: properties.get("practice.wood_sheeting_coverage")?,
+                    stock_thickness: properties.get("practice.wood_sheeting")?,
+                }),
+                skins: vec![film],
                 strips: edges,
             },
-            Self::CarbonSparRibs => {
-                let face = laminate("practice.nose_box_fabric", properties)?;
-                let core = Layup::sheet(
-                    properties.get("balsa.density")?,
-                    properties.get("practice.nose_box_core")?,
-                );
-                SurfaceConstruction {
-                    spar: Some(carbon_spar(properties)?),
-                    spar_joints: properties.get("practice.spar_joints")?,
-                    ribs,
-                    foam_core: None,
-                    skins: vec![
-                        Skin {
-                            name: "nose box",
-                            layup: face + core + face,
-                            coverage: properties.get("practice.nose_box_coverage")?,
-                        },
-                        film,
-                    ],
-                    strips: edges,
-                }
-            }
+            Self::CarbonSparRibs => SurfaceConstruction {
+                spar: Some(Spar {
+                    web_core: Some(balsa_core("practice.web_core", properties)?),
+                    ..carbon_spar(properties)?
+                }),
+                spar_joints: properties.get("practice.spar_joints")?,
+                ribs,
+                foam_core: None,
+                sized_skin: Some(SizedSkin {
+                    name: "nose box",
+                    laminate: Solid::named("carbon_laminate", properties)?,
+                    shear_modulus: properties.get("carbon_laminate.shear_modulus")?,
+                    support: SkinSupport::SandwichOnRibs {
+                        core: balsa_core("practice.nose_box_core", properties)?,
+                        spacing: properties.get("practice.rib_spacing")?,
+                    },
+                    coverage: properties.get("practice.nose_box_coverage")?,
+                    stock_thickness: properties.get("practice.nose_box_skin")?,
+                }),
+                skins: vec![film],
+                strips: edges,
+            },
             Self::Shell => shell_surface(properties)?,
         })
     }
@@ -126,6 +146,7 @@ impl TailStyle {
                 spar_joints: 0.0,
                 ribs: Some(wood_ribs(properties)?),
                 foam_core: None,
+                sized_skin: None,
                 skins: vec![wood_sheeting(properties)?, film(properties)?],
                 strips: vec![
                     // Leading edge, trailing edge, and both sides of the hinge line.
@@ -242,9 +263,11 @@ fn wing_edges(properties: &Properties) -> Result<Vec<Strip>, PropertyError> {
     ])
 }
 
+const SHEETING: &str = "sheeting";
+
 fn wood_sheeting(properties: &Properties) -> Result<Skin, PropertyError> {
     Ok(Skin {
-        name: "sheeting",
+        name: SHEETING,
         layup: Layup::sheet(
             properties.get("balsa.density")?,
             properties.get("practice.wood_sheeting")?,
@@ -271,17 +294,40 @@ fn laminate(property: &str, properties: &Properties) -> Result<Layup, PropertyEr
     ))
 }
 
+/// A sheet of balsa whose thickness `property` names.
+fn balsa_core(property: &str, properties: &Properties) -> Result<Core, PropertyError> {
+    Ok(Core {
+        density: properties.get("balsa.density")?,
+        thickness: properties.get(property)?,
+    })
+}
+
 fn shell_surface(properties: &Properties) -> Result<SurfaceConstruction, PropertyError> {
+    let laminate = Solid::named("carbon_laminate", properties)?;
+    let wrinkling_stress = wrinkling_stress(
+        properties.get("foam.wrinkling_factor")?,
+        laminate.modulus,
+        properties.get("foam.modulus")?,
+        properties.get("foam.shear_modulus")?,
+    );
+    let mut spar = carbon_spar(properties)?;
+    // Shear presses the web together along one of its fibre directions, with foam on both
+    // sides.
+    spar.web_laminate.strength = spar.web_laminate.strength.min(wrinkling_stress);
     Ok(SurfaceConstruction {
-        spar: Some(carbon_spar(properties)?),
+        spar: Some(spar),
         spar_joints: properties.get("practice.spar_joints")?,
         ribs: None,
         foam_core: Some(properties.get("foam.density")?),
-        skins: vec![Skin {
+        sized_skin: Some(SizedSkin {
             name: "skin",
-            layup: laminate("practice.shell_wing_fabric", properties)?,
+            laminate,
+            shear_modulus: properties.get("carbon_laminate.shear_modulus")?,
+            support: SkinSupport::Foam { wrinkling_stress },
             coverage: 1.0,
-        }],
+            stock_thickness: properties.get("practice.shell_skin")?,
+        }),
+        skins: vec![],
         strips: vec![Strip {
             name: "hinge closeouts",
             linear_mass: 2.0
@@ -296,10 +342,13 @@ fn wood_spar(properties: &Properties) -> Result<Spar, PropertyError> {
         caps: Solid::named("spruce", properties)?,
         minimum_cap_area: properties.get("practice.wood_cap_area")?,
         depth_ratio: 0.85,
+        // With its grain upright, this web is sheared off before it buckles.
         web_laminate: Solid {
             strength: properties.get("balsa.shear_strength")?,
             ..Solid::named("balsa", properties)?
         },
+        web_shear_modulus: properties.get("balsa.shear_modulus")?,
+        web_core: None,
         minimum_web_thickness: properties.get("practice.wood_web_thickness")?,
     })
 }
@@ -313,6 +362,23 @@ fn carbon_spar(properties: &Properties) -> Result<Spar, PropertyError> {
             strength: properties.get("carbon_laminate.shear_strength_45")?,
             ..Solid::named("carbon_laminate", properties)?
         },
+        web_shear_modulus: properties.get("carbon_laminate.shear_modulus_45")?,
+        web_core: None,
         minimum_web_thickness: properties.get("practice.web_laminate")?,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 0.5 * (50 GPa * 12 MPa * 5 MPa)^(1/3) = 72.11 MPa, in place of 150 MPa.
+    #[test]
+    fn foam_lets_the_web_of_a_shell_wrinkle() {
+        let wing = WingStyle::Shell
+            .construction(&Properties::standard())
+            .unwrap();
+        let strength = wing.spar.unwrap().web_laminate.strength;
+        assert!((strength / 72.11e6 - 1.0).abs() < 1e-3, "{strength}");
+    }
 }

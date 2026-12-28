@@ -25,6 +25,7 @@ use zephyr_vlm::core::Vec3;
 
 pub use lattice::Grid;
 pub use section::{Airfoil, Flap, SectionFlow, Sections};
+pub(crate) use section::{MOMENT_PER_CAMBER, half_thickness};
 pub use stall::{Stall, WingStall};
 
 use crate::Scalar;
