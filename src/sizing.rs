@@ -48,6 +48,8 @@ pub enum SizingError {
         low: f64,
         high: f64,
     },
+    #[error("a design cannot have a `{name}` of {value}")]
+    NotADesign { name: &'static str, value: f64 },
     #[error("the score of an aircraft must be a number above zero")]
     Score,
     #[error("the wing makes no lift in cruise")]
@@ -105,15 +107,28 @@ pub fn sweep(
         .collect()
 }
 
-/// Works one aircraft through the mission as it is, and changes nothing. Its requirements
-/// tell what it misses.
+/// Works one aircraft through the mission as it is, and changes none of its dimensions. Its
+/// requirements tell what it misses.
+///
+/// It carries the payload of the mission over the distance of the mission. Where a score
+/// leaves one of them open, it keeps its own.
 pub fn evaluate(
     brief: &Brief,
     concept: Concept,
     models: &Models,
     unknowns: &Unknowns<f64>,
 ) -> Result<Aircraft, SizingError> {
-    Problem::new(brief, concept, models)?.evaluate(unknowns)
+    let problem = Problem::new(brief, concept, models)?;
+    let mut unknowns = *unknowns;
+    let (payload_mass, distance) = brief.open();
+    if payload_mass.is_none() {
+        unknowns.payload_mass = brief.mission.payload.mass;
+    }
+    if distance.is_none() {
+        unknowns.distance = brief.mission.distance;
+    }
+    problem.check(&unknowns)?;
+    problem.evaluate(&unknowns)
 }
 
 #[cfg(test)]

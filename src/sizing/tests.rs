@@ -659,3 +659,41 @@ fn a_score_or_a_range_that_makes_no_sense_is_an_error() {
     let twice = needs(&|brief| brief.fixed.distance = Some(1e5));
     assert!(twice.contains("not among the fixed"), "{twice}");
 }
+
+/// The aircraft carries what the mission says, as far as the mission says.
+#[test]
+fn an_aircraft_is_evaluated_on_the_mission_of_the_brief() {
+    let (models, mut brief) = (models(), brief());
+    let concept = Concept::default();
+    let problem = Problem::new(&brief, concept, &models).unwrap();
+    let design = problem.unknowns(&problem.starting_points(1).unwrap()[0]);
+    let near = evaluate(&brief, concept, &models, &design).unwrap();
+    brief.mission.distance *= 2.0;
+    brief.mission.time_limit *= 2.0;
+    brief.mission.payload.mass = 3.0;
+    let far = evaluate(&brief, concept, &models, &design).unwrap();
+    assert_eq!(far.flown.distance, 200e3);
+    assert_eq!(far.flown.payload_mass, 3.0);
+    assert!(far.flown.energy_used > 1.8 * near.flown.energy_used);
+}
+
+#[test]
+fn a_design_that_cannot_exist_is_an_error() {
+    let (models, brief) = (models(), brief());
+    let concept = Concept::default();
+    let problem = Problem::new(&brief, concept, &models).unwrap();
+    let design = problem.unknowns(&problem.starting_points(1).unwrap()[0]);
+    for (name, value) in [
+        ("wing_span", -1.0),
+        ("battery_mass", 0.0),
+        ("angle", f64::NAN),
+    ] {
+        let mut wrong = design;
+        wrong[name] = value;
+        let error = evaluate(&brief, concept, &models, &wrong).unwrap_err();
+        assert!(
+            matches!(error, SizingError::NotADesign { name: found, .. } if found == name),
+            "{error}"
+        );
+    }
+}

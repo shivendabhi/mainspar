@@ -134,7 +134,7 @@ pub fn compare(
                 let aircraft = problem.aircraft(&x)?;
                 solved.push(Solved {
                     entry: entry.clone(),
-                    burden: aircraft.burden(&brief.goal),
+                    burden: aircraft.burden(),
                     aircraft,
                     x,
                 });
@@ -213,7 +213,7 @@ type Ends = [f64; 2];
 struct Solved {
     entry: Entry,
     aircraft: Aircraft,
-    /// See [`Goal::log_burden`](crate::goal::Goal::log_burden).
+    /// Its logarithm is [`Goal::log_burden`].
     burden: f64,
     /// The scaled unknowns.
     x: Vec<f64>,
@@ -252,7 +252,7 @@ impl Solved {
                 Found::Nothing { .. } => return Ok(f64::INFINITY),
             },
         };
-        Ok(problem.aircraft(&x)?.burden(&brief.goal))
+        Ok(problem.aircraft(&x)?.burden())
     }
 }
 

@@ -1,11 +1,11 @@
 //! From a set of unknowns to an aircraft and what it can do.
 
 use nalgebra::{Const, SVector, U1};
-use num_dual::{Derivative, DualSVec64};
+use num_dual::{Derivative, Dual64, DualSVec64};
 
 use crate::Scalar;
 use crate::aero::Flight;
-use crate::corrections::{Correction, Quantity, ratio};
+use crate::corrections::{Correction, CorrectionError, Quantity, ratio};
 use crate::design::Concept;
 use crate::goal::Flown;
 use crate::optimize::Values;
@@ -91,6 +91,47 @@ impl<'a> Problem<'a> {
             given,
             free,
         })
+    }
+
+    /// Whether an aircraft can have these unknowns at all. They may lie outside the ranges
+    /// that sizing keeps to.
+    pub(crate) fn check(&self, unknowns: &Unknowns<f64>) -> Result<(), SizingError> {
+        for (index, value) in unknowns.into_array().into_iter().enumerate() {
+            let low = self.variables[index].range.0;
+            if !(value.is_finite() && (low < 0.0 || value > 0.0 || value == low)) {
+                return Err(SizingError::NotADesign {
+                    name: NAMES[index],
+                    value,
+                });
+            }
+        }
+        Ok(())
+    }
+
+    /// The shaft speed in cruise at which the thrust of a design is `drag`.
+    pub(crate) fn level_shaft_speed(
+        &self,
+        design: &Unknowns<f64>,
+        drag: f64,
+    ) -> Result<f64, SizingError> {
+        const ROUNDS: usize = 20;
+        let power = self.design(&design.map(Dual64::from)).power;
+        let mut shaft_speed = design.cruise_shaft_speed;
+        for _ in 0..ROUNDS {
+            let point = self.models.power.operate(
+                &power,
+                self.concept.motors,
+                self.brief.mission.air(),
+                design.airspeed.into(),
+                Dual64::from(shaft_speed).derivative(),
+            )?;
+            let step = (drag - point.thrust.re) / point.thrust.eps;
+            shaft_speed += step;
+            if step.abs() < 1e-9 * shaft_speed {
+                return Ok(shaft_speed);
+            }
+        }
+        Err(CorrectionError::TooMuchDrag(drag).into())
     }
 
     /// Flies one aircraft through the mission.
@@ -263,7 +304,7 @@ impl<'a> Problem<'a> {
         })
     }
 
-    fn unknowns<T: Scalar>(&self, x: &[T]) -> Unknowns<T> {
+    pub(super) fn unknowns<T: Scalar>(&self, x: &[T]) -> Unknowns<T> {
         let mut x = x.iter();
         Unknowns::from_array(std::array::from_fn(|index| match self.given[index] {
             Some(value) => T::from(value),

@@ -241,14 +241,16 @@ weighed = study.corrected(concept, best, {"wing": 0.38, "drag": 2.7}, source="wo
 second = weighed.size(concept)
 ```
 
-The numbers belong to the aircraft that you give, which is `best` here. The second aircraft is a little different, so its wing has a different mass. You can correct:
+The numbers belong to the aircraft that you give, which is `best` here. The second aircraft is a little different, so its wing has a different mass. Get better numbers for that aircraft too, and correct again. The further an aircraft is from the ones that you checked, the less a correction says about it, so away from them a correction changes by a factor of 1.5 at most.
+
+You can correct:
 
 - `"drag"` of the whole aircraft in cruise, in newtons
 - `"stall lift"`, the most that the aircraft can lift at the stall speed, in newtons
-- `"energy"` that the flight takes out of the battery, in joules
+- `"energy"` that the flight takes out of the battery, in joules, with the propeller at the speed that holds the airspeed
 - the mass of any part, such as `"wing skin"`, or of a whole component, such as `"wing"`
 
-If a program can work out the better numbers, `refine` goes around until the aircraft stays the same:
+If a program can work out the better numbers, `refine` goes around until the takeoff mass or the score stays the same:
 
 ```python
 def better(design):

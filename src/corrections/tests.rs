@@ -1,8 +1,9 @@
 use super::*;
+use crate::design::Lift;
 use crate::fixtures::{brief, models};
+use crate::goal::Score;
 use crate::material::Bound;
 use crate::parallel::try_in_parallel;
-use crate::sizing::evaluate;
 
 fn solved(outcome: &Outcome) -> &Aircraft {
     match outcome {
@@ -13,6 +14,11 @@ fn solved(outcome: &Outcome) -> &Aircraft {
 
 fn sized(brief: &Brief, models: &Models) -> Aircraft {
     solved(&size(brief, Concept::default(), models, 4).unwrap()).clone()
+}
+
+/// A design in the middle of the usual ranges.
+fn middle(brief: &Brief) -> Unknowns<f64> {
+    Unknowns::of(brief, Lift::Plain).map(|variable| 0.5 * (variable.usual.0 + variable.usual.1))
 }
 
 fn mass(part: &str) -> Quantity {
@@ -80,10 +86,16 @@ impl World {
     fn measure(&self, design: &Unknowns<f64>) -> Result<Vec<BetterNumber>, SizingError> {
         let aircraft = self.fly(design)?;
         let performance = &aircraft.performance;
+        let drag = performance.drag.total();
+        let problem = Problem::new(&self.brief, Concept::default(), &self.models)?;
+        let level = Unknowns {
+            cruise_shaft_speed: problem.level_shaft_speed(design, drag)?,
+            ..*design
+        };
         let mut numbers = vec![
-            number(Quantity::Drag, performance.drag.total()),
+            number(Quantity::Drag, drag),
             number(Quantity::StallLift, performance.stall.lift()),
-            number(Quantity::Energy, performance.energy_used),
+            number(Quantity::Energy, self.fly(&level)?.performance.energy_used),
         ];
         for part in [
             "wing",
@@ -189,11 +201,7 @@ fn a_heavier_body_makes_the_whole_aircraft_heavier() {
 #[test]
 fn a_weighed_part_no_longer_depends_on_the_models() {
     let (concept, models) = (Concept::default(), models());
-    let design = Unknowns::from_array(
-        Unknowns::of(&brief(), concept.lift)
-            .into_array()
-            .map(|variable| 0.5 * (variable.usual.0 + variable.usual.1)),
-    );
+    let design = middle(&brief());
     let wing_masses = |brief: &Brief| {
         [Bound::Low, Bound::High].map(|bound| {
             let properties = brief.properties.shifted("allowance.as_built", bound, 1.0);
@@ -221,11 +229,7 @@ fn a_weighed_part_no_longer_depends_on_the_models() {
 #[test]
 fn wrong_corrections_are_errors() {
     let (concept, models) = (Concept::default(), models());
-    let design = Unknowns::from_array(
-        Unknowns::of(&brief(), concept.lift)
-            .into_array()
-            .map(|variable| 0.5 * (variable.usual.0 + variable.usual.1)),
-    );
+    let design = middle(&brief());
     let error = |numbers: Vec<BetterNumber>| {
         let mut brief = brief();
         brief.correct(concept, &design, numbers);
@@ -251,4 +255,72 @@ fn wrong_corrections_are_errors() {
         error(vec![number(Quantity::Drag, -1.0)]),
         CorrectionError::NotPositive(-1.0)
     );
+}
+
+/// The energy of level flight follows from the drag, so giving both says no more than giving
+/// the drag.
+#[test]
+fn more_drag_does_not_count_twice_in_the_energy() {
+    let (brief, models, concept) = (brief(), models(), Concept::default());
+    let mut design = middle(&brief);
+    let problem = Problem::new(&brief, concept, &models).unwrap();
+    let drag = 1.2 * problem.evaluate(&design).unwrap().performance.drag.total();
+    design.cruise_shaft_speed = problem.level_shaft_speed(&design, drag).unwrap();
+    let level = problem.evaluate(&design).unwrap().performance;
+    assert!((level.cruise_power.thrust / drag - 1.0).abs() < 1e-9);
+
+    // The design was still trimmed for less drag when it was checked.
+    let mut checked = design;
+    checked.cruise_shaft_speed *= 0.95;
+    let mut corrected = brief.clone();
+    let numbers = vec![
+        number(Quantity::Drag, drag),
+        number(Quantity::Energy, level.energy_used),
+    ];
+    corrected.correct(concept, &checked, numbers);
+    let again = evaluate(&corrected, concept, &models, &design).unwrap();
+    let energy = again.performance.energy_used;
+    assert!((energy / level.energy_used - 1.0).abs() < 1e-9);
+}
+
+/// Two designs that lie close together, with the scatter of real measurements, say little
+/// about an aircraft with a third of the span.
+#[test]
+fn a_correction_stays_near_what_the_checked_designs_show() {
+    let (mut brief, models, concept) = (brief(), models(), Concept::default());
+    let design = middle(&brief);
+    let calculated = |design: &Unknowns<f64>| {
+        let plain = crate::fixtures::brief();
+        let aircraft = evaluate(&plain, concept, &models, design).unwrap();
+        aircraft.performance.drag.total()
+    };
+    let mut near = design;
+    near.wing_span *= 0.95;
+    for (design, ratio) in [(near, 1.04), (design, 1.10)] {
+        let numbers = vec![number(Quantity::Drag, ratio * calculated(&design))];
+        brief.correct(concept, &design, numbers);
+    }
+    let mut far = design;
+    far.wing_span /= 3.0;
+    let aircraft = evaluate(&brief, concept, &models, &far).unwrap();
+    let ratio = aircraft.performance.drag.total() / calculated(&far);
+    assert!(ratio > 1.10 / 1.5 && ratio < 1.10, "{ratio}");
+}
+
+/// A score can open the distance, and the one in the mission then means nothing.
+#[test]
+fn a_check_uses_the_distance_that_the_design_flew() {
+    let (models, concept) = (models(), Concept::default());
+    let mut score = Score::new(|flown| flown.distance);
+    score.distance = Some((20e3, 500e3));
+    let mut brief = Brief {
+        goal: Goal::Highest(score),
+        ..brief()
+    };
+    let design = middle(&brief);
+    brief.mission.distance = 1.0;
+    let energy = evaluate(&brief, concept, &models, &design).unwrap();
+    let numbers = vec![number(Quantity::Drag, energy.performance.drag.total())];
+    brief.correct(concept, &design, numbers);
+    evaluate(&brief, concept, &models, &design).unwrap();
 }

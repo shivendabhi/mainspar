@@ -142,16 +142,16 @@ pub fn sensitivities(
         Ok(Some(moved.log_burden + paid.sum::<f64>()))
     };
     let here = log_burden(brief, models)?.expect("the brief is the one of the aircraft");
-    let burden = nominal.burden(&brief.goal);
+    let merit = brief.goal.merit(&nominal.flown);
     // From two values of a number on either side, and the burdens there.
     let slope = |value: f64, ends: [(f64, Option<f64>); 2]| {
         let [low, high] = ends.map(|(at, burden)| burden.map_or((value, here), |b| (at, b)));
         let rise = if low.0 == high.0 {
             0.0
         } else {
-            burden * (high.1 - low.1) / (high.0 - low.0)
+            (high.1 - low.1) / (high.0 - low.0)
         };
-        brief.goal.merit_change(burden, rise)
+        brief.goal.merit_change(merit, rise)
     };
 
     const STEP: f64 = 1e-4;

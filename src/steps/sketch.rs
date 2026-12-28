@@ -5,6 +5,7 @@ use std::f64::consts::PI;
 
 use crate::design::Battery;
 use crate::loads::GRAVITY;
+use crate::mission::{BriefError, check_all, is_positive, is_zero_or_more};
 use crate::sizing::{Brief, Models, Unknowns};
 
 /// What an engineer assumes before there is an aircraft. The defaults are assumptions for
@@ -66,12 +67,36 @@ pub struct Sketch {
 }
 
 impl Guesses {
+    pub(super) fn check(&self) -> Result<(), BriefError> {
+        let above_zero = [
+            self.lift_to_drag,
+            self.efficiency,
+            self.max_lift,
+            self.zero_lift_drag,
+            self.span_efficiency,
+            self.aspect_ratio,
+            self.wing_thickness,
+            self.wing_taper,
+            self.tail_arm,
+        ];
+        check_all([
+            (
+                above_zero.into_iter().all(is_positive),
+                "guesses above zero, apart from the empty share and the camber",
+            ),
+            (
+                is_zero_or_more(self.empty_share) && is_zero_or_more(self.wing_camber),
+                "guesses of zero or more for the empty share and the camber",
+            ),
+        ])
+    }
+
     /// The range equation with the guess for lift over drag at the slowest airspeed that is
     /// possible, and with a drag estimate at that airspeed and faster ones.
     pub(super) fn sketches(&self, brief: &Brief, models: &Models) -> (Sketch, Vec<Sketch>) {
         /// Shares of the slowest airspeed.
         const FASTER: [f64; 6] = [1.0, 1.1, 1.2, 1.3, 1.4, 1.5];
-        let mission = &brief.mission;
+        let mission = brief.middle_mission();
         let slowest = mission
             .slowest_cruise(mission.distance)
             .max(brief.lowest_airspeed());
@@ -97,7 +122,10 @@ impl Guesses {
             .iter()
             .filter_map(|sketch| Some((sketch.takeoff_mass?, sketch.airspeed)));
         let (mass, airspeed) = closed.min_by(|a, b| a.0.total_cmp(&b.0))?;
-        let span = (self.wing_area(brief, mass) * self.aspect_ratio).sqrt();
+        let widest = brief.mission.max_wing_span.unwrap_or(f64::INFINITY);
+        let span = (self.wing_area(brief, mass) * self.aspect_ratio)
+            .sqrt()
+            .min(widest);
         Some(Unknowns {
             airspeed: Some(airspeed),
             wing_span: Some(span),
@@ -114,7 +142,7 @@ impl Guesses {
     /// Without wind, avionics, and climb, the share of the battery is
     /// `distance * g / (energy per kilogram * efficiency * lift_to_drag)`, as Breguet has it.
     fn sketch(&self, brief: &Brief, models: &Models, airspeed: f64, lift_to_drag: f64) -> Sketch {
-        let (mission, avionics) = (&brief.mission, &brief.avionics);
+        let (mission, avionics) = (brief.middle_mission(), &brief.avionics);
         let kilogram = Battery {
             mass: 1.0,
             voltage: brief.battery_voltage,

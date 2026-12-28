@@ -32,7 +32,8 @@ pub enum Quantity {
     Drag,
     /// The most that the aircraft can lift at the stall speed, in newtons.
     StallLift,
-    /// What the flight takes out of the battery, in joules.
+    /// What the flight takes out of the battery, in joules, with the propeller at the speed
+    /// that holds the airspeed.
     Energy,
 }
 
@@ -55,6 +56,8 @@ pub enum CorrectionError {
     NoSuchDimension(String),
     #[error("a better number must be above zero, and not {0}")]
     NotPositive(f64),
+    #[error("the propeller of the design cannot hold it against a drag of {0:.3} N")]
+    TooMuchDrag(f64),
 }
 
 /// The designs that have better numbers.
@@ -69,6 +72,9 @@ struct Check {
     concept: Concept,
     unknowns: Unknowns<f64>,
     numbers: Vec<BetterNumber>,
+    /// The models to compare the numbers with, when they are not those of the sizing. See
+    /// [`Corrections::shift`].
+    models: Option<Arc<(Properties, Models)>>,
 }
 
 impl Corrections {
@@ -76,7 +82,7 @@ impl Corrections {
     ///
     /// The design is an aircraft from sizing, or one near it. The models then agree exactly
     /// with the numbers of the last design. The designs before it tell how a correction
-    /// changes with the dimensions. To say how it changes with the wing span, for example,
+    /// changes with the dimensions, by a factor of 1.5 at most. To say how it changes with the wing span, for example,
     /// first give numbers for the same aircraft with a shorter wing.
     ///
     /// A correction also applies to other concepts, unless they do not have the part.
@@ -87,16 +93,20 @@ impl Corrections {
         design: &Unknowns<f64>,
         numbers: Vec<BetterNumber>,
     ) {
-        let uncorrected = Brief {
+        let mut uncorrected = Brief {
             corrections: Self::default(),
             goal: Goal::Lightest,
             ..brief.clone()
         };
+        // The numbers belong to the design as it flew, also where a score opens the mission.
+        uncorrected.mission.payload.mass = design.payload_mass;
+        uncorrected.mission.distance = design.distance;
         self.0.push(Check {
             brief: Arc::new(uncorrected),
             concept,
             unknowns: *design,
             numbers,
+            models: None,
         });
     }
 }
@@ -119,14 +129,15 @@ impl Brief {
 /// What [`refine`] finds.
 #[derive(Debug, Clone)]
 pub struct Refined {
-    /// The aircraft of each round. The first one has no corrections.
+    /// The aircraft of each round. The first one has only the corrections that the
+    /// brief came with.
     pub rounds: Vec<Outcome>,
     /// The brief with every correction.
     pub brief: Brief,
 }
 
 /// Sizes an aircraft, corrects the models with better numbers for it, and sizes again, until
-/// the aircraft stays the same or `rounds` are over.
+/// its takeoff mass or score stays the same or `rounds` are over.
 ///
 /// `numbers` gives the better numbers for a design. Each round asks for them once for the
 /// aircraft, and once for a slightly different value of each dimension in `along`, such as
@@ -209,7 +220,37 @@ pub(crate) struct Correction {
     slopes: DVector<f64>,
 }
 
+/// Largest change of the logarithm of a correction away from the last design, which is a
+/// factor of 1.5. An assumption. Slopes from designs that lie close together say little about
+/// an aircraft far from them.
+const REACH: f64 = 0.4;
+
 impl Corrections {
+    /// Moves a constant that is not common to all concepts. `properties` and `models` still
+    /// have the old value. A design of a concept that `affects` leaves out keeps it, because
+    /// an error in one airfoil says nothing about a design with another.
+    pub(crate) fn shift(
+        &mut self,
+        properties: &Properties,
+        models: &Models,
+        affects: impl Fn(Concept) -> bool,
+        shift: impl Fn(&mut Properties, &mut Models) -> Result<(), SizingError>,
+    ) -> Result<(), SizingError> {
+        for check in &mut self.0 {
+            match (&mut check.models, affects(check.concept)) {
+                (None, true) | (Some(_), false) => {}
+                (None, false) => {
+                    check.models = Some(Arc::new((properties.clone(), models.clone())));
+                }
+                (Some(own), true) => {
+                    let (properties, models) = Arc::make_mut(own);
+                    shift(properties, models)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Works out what `models` say about each design, and fits a correction to every
     /// quantity.
     pub(crate) fn fit(
@@ -217,16 +258,60 @@ impl Corrections {
         properties: &Properties,
         models: &Models,
     ) -> Result<Vec<Correction>, SizingError> {
+        let mut fitted = self.fit_some(properties, models, None)?;
+        let energy = self.fit_some(properties, models, Some(&fitted))?;
+        fitted.extend(energy);
+        for whole in &fitted {
+            for part in &fitted {
+                if let (Quantity::Mass(whole), Quantity::Mass(part)) =
+                    (&whole.quantity, &part.quantity)
+                    && whole != part
+                    && covers(whole, part)
+                {
+                    return Err(CorrectionError::Overlap(whole.clone()).into());
+                }
+            }
+        }
+        Ok(fitted)
+    }
+
+    /// Fits every quantity but the energy, or only the energy when the others are there. The
+    /// energy depends on the drag. A better number for it belongs to level flight, where the
+    /// thrust is the better drag, and the models must work it out for the same thrust.
+    /// Otherwise more drag would count twice.
+    fn fit_some(
+        &self,
+        properties: &Properties,
+        models: &Models,
+        others: Option<&[Correction]>,
+    ) -> Result<Vec<Correction>, SizingError> {
         let mut known: Vec<(&BetterNumber, Vec<Point>)> = Vec::new();
         for check in &self.0 {
+            let wanted =
+                |number: &&BetterNumber| (number.quantity == Quantity::Energy) == others.is_some();
+            if !check.numbers.iter().any(|number| wanted(&number)) {
+                continue;
+            }
+            let (properties, models) = match check.models.as_deref() {
+                Some((properties, models)) => (properties, models),
+                None => (properties, models),
+            };
             let brief = Brief {
                 properties: properties.clone(),
                 ..(*check.brief).clone()
             };
             let problem = Problem::new(&brief, check.concept, models)?;
-            let aircraft = problem.evaluate(&check.unknowns)?;
-            let x = DVector::from_vec(problem.scaled(&check.unknowns));
-            for number in &check.numbers {
+            let mut design = check.unknowns;
+            problem.check(&design)?;
+            let x = DVector::from_vec(problem.scaled(&design));
+            let mut aircraft = problem.evaluate(&design)?;
+            if let Some(others) = others {
+                let drag = aircraft.performance.drag.total()
+                    * ratio(others, &Quantity::Drag, x.as_slice());
+                design.cruise_shaft_speed = problem.level_shaft_speed(&design, drag)?;
+                aircraft = problem.evaluate(&design)?;
+            }
+            for number in check.numbers.iter().filter(wanted) {
                 if !(number.value.is_finite() && number.value > 0.0) {
                     return Err(CorrectionError::NotPositive(number.value).into());
                 }
@@ -244,17 +329,6 @@ impl Corrections {
                         points.push(point);
                     }
                     None => known.push((number, vec![point])),
-                }
-            }
-        }
-        for (whole, _) in &known {
-            for (part, _) in &known {
-                if let (Quantity::Mass(whole), Quantity::Mass(part)) =
-                    (&whole.quantity, &part.quantity)
-                    && whole != part
-                    && covers(whole, part)
-                {
-                    return Err(CorrectionError::Overlap(whole.clone()).into());
                 }
             }
         }
@@ -330,8 +404,11 @@ fn covers(part: &str, name: &str) -> bool {
 impl Correction {
     fn ratio<T: Scalar>(&self, x: &[T]) -> T {
         let steps = x.iter().zip(&self.last.x).map(|(x, at)| *x - *at);
-        let change = steps.zip(&self.slopes).map(|(step, slope)| step * *slope);
-        (change.fold(T::from(0.0), |sum, term| sum + term) + self.last.log_ratio).exp()
+        let change = steps
+            .zip(&self.slopes)
+            .map(|(step, slope)| step * *slope)
+            .fold(T::from(0.0), |sum, term| sum + term);
+        ((change / REACH).tanh() * REACH + self.last.log_ratio).exp()
     }
 }
 

@@ -80,9 +80,15 @@ macro_rules! flown {
                 let here = self.values();
                 let mut result = T::from(formula(&here));
                 $({
-                    let step = STEP * if here.$field == 0.0 { 1.0 } else { here.$field };
                     let at = |$field| formula(&Flown { $field, ..here });
-                    let slope = (at(here.$field + step) - at(here.$field - step)) / (2.0 * step);
+                    // Nothing here is ever below zero, and a formula need not have a value
+                    // there.
+                    let (low, high) = if here.$field == 0.0 {
+                        (0.0, STEP)
+                    } else {
+                        (here.$field * (1.0 - STEP), here.$field * (1.0 + STEP))
+                    };
+                    let slope = (at(high) - at(low)) / (high - low);
                     result += (self.$field - here.$field) * slope;
                 })*
                 result
@@ -145,11 +151,11 @@ impl Goal {
         }
     }
 
-    /// Change of the merit for a small change of the burden.
-    pub(crate) fn merit_change(&self, burden: f64, change: f64) -> f64 {
+    /// Change of the merit for a small change of the logarithm of the burden.
+    pub(crate) fn merit_change(&self, merit: f64, change: f64) -> f64 {
         match self {
-            Self::Lightest => change,
-            Self::Highest(_) => -change / (burden * burden),
+            Self::Lightest => merit * change,
+            Self::Highest(_) => -merit * change,
         }
     }
 
@@ -191,5 +197,45 @@ mod tests {
         assert!((burden.re + score.ln()).abs() < 1e-12);
         let slope = -(0.1 / 2.0 + 3e3 / 100e3 - 1e5 / 1.5e6);
         assert!((burden.eps - slope).abs() < 1e-8, "{}", burden.eps);
+    }
+
+    /// A formula need not have a value below zero.
+    #[test]
+    fn a_score_can_rate_an_aircraft_without_a_payload() {
+        let goal = Goal::Highest(Score::new(|flown| {
+            assert!(flown.payload_mass >= 0.0);
+            (1.0 + flown.payload_mass) / flown.takeoff_mass
+        }));
+        let numbers = [7.0, 0.0, 100e3, 3600.0, 30.0, 1.5e6, 2e6, 2.6, 0.7];
+        let [
+            takeoff_mass,
+            payload_mass,
+            distance,
+            flight_time,
+            airspeed,
+            energy_used,
+            stored_energy,
+            wing_span,
+            wing_area,
+        ] = numbers.map(Dual64::from);
+        let flown = Flown {
+            takeoff_mass,
+            payload_mass: payload_mass.derivative(),
+            distance,
+            flight_time,
+            airspeed,
+            energy_used,
+            stored_energy,
+            wing_span,
+            wing_area,
+        };
+        assert!((goal.log_burden(&flown).eps + 1.0).abs() < 1e-5);
+    }
+
+    /// The unit of a score does not matter.
+    #[test]
+    fn the_change_of_a_very_large_score_is_a_number() {
+        let goal = Goal::Highest(Score::new(|flown| 1e200 / flown.takeoff_mass));
+        assert_eq!(goal.merit_change(1e200, 0.5), -0.5e200);
     }
 }

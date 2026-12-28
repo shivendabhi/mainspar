@@ -3,7 +3,7 @@
 use crate::Scalar;
 use crate::aero::{Drag, Flight, Stall};
 use crate::design::Design;
-use crate::goal::{Flown, Goal};
+use crate::goal::Flown;
 use crate::loads::GRAVITY;
 use crate::mass::MassList;
 use crate::power::OperatingPoint;
@@ -33,8 +33,8 @@ pub struct Aircraft<T = f64> {
 
 impl Aircraft {
     /// See [`Goal::log_burden`].
-    pub(crate) fn burden(&self, goal: &Goal) -> f64 {
-        goal.convert(goal.merit(&self.flown))
+    pub(crate) fn burden(&self) -> f64 {
+        self.log_burden.exp()
     }
 }
 

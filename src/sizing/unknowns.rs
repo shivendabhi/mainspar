@@ -43,6 +43,10 @@ macro_rules! unknowns {
                 }
             }
 
+            pub(crate) fn map<U>(self, change: impl Fn(T) -> U) -> Unknowns<U> {
+                Unknowns { $($field: change(self.$field)),* }
+            }
+
             pub(crate) fn into_array(self) -> [T; COUNT] {
                 [$(self.$field),*]
             }

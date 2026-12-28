@@ -2,10 +2,13 @@
 
 use super::sensitivity::NUMBERS;
 use super::*;
+use crate::corrections::{BetterNumber, Quantity};
 use crate::design::{Lift, Motors, TailShape};
 use crate::fixtures::{brief, models};
 use crate::goal::Score;
+use crate::mass::SourceId;
 use crate::parallel::in_parallel;
+use crate::sizing::{Unknowns, evaluate};
 
 fn entry(name: &str, lift: Lift, motors: Motors) -> Entry {
     Entry {
@@ -262,7 +265,7 @@ fn solve(brief: &Brief, models: &Models, entry: Entry) -> Solved {
     };
     let aircraft = problem.aircraft(&x).unwrap();
     Solved {
-        burden: aircraft.burden(&brief.goal),
+        burden: aircraft.burden(),
         entry,
         aircraft,
         x,
@@ -434,4 +437,43 @@ fn a_score_ranks_concepts_and_has_sensitivities() {
     let expected = slope("battery.energy_per_mass");
     println!("{expected:.5} h for 1 Wh/kg, again {again:.5}");
     assert!((expected / again - 1.0).abs() < 0.02);
+}
+
+/// Numbers for an aircraft with one airfoil say nothing about the error of another airfoil.
+#[test]
+fn a_check_of_one_airfoil_leaves_the_doubt_about_another() {
+    let (brief, models) = (brief(), models());
+    let [plain, flaps] = [Lift::Plain, Lift::Flapped].map(|lift| Concept {
+        lift,
+        ..Concept::default()
+    });
+    let design = Unknowns::of(&brief, Lift::Flapped)
+        .map(|variable| 0.5 * (variable.usual.0 + variable.usual.1));
+    let lift = |brief: &Brief, models: &Models, concept| {
+        let aircraft = evaluate(brief, concept, models, &design).unwrap();
+        aircraft.performance.stall.lift()
+    };
+    let mut checked = brief.clone();
+    let better = BetterNumber {
+        quantity: Quantity::StallLift,
+        value: lift(&brief, &models, plain),
+        source: SourceId("a wind tunnel".to_owned()),
+    };
+    checked.correct(plain, &design, vec![better]);
+    let moved = |brief: &Brief, of: Concept, label: &str| {
+        let inputs = Input::all(brief, &models, &[plain, flaps]);
+        let input = inputs.iter().find(|input| input.label() == label).unwrap();
+        let (mut brief, mut models) = (brief.clone(), models.clone());
+        let before = lift(&brief, &models, of);
+        input
+            .shift(Bound::High, 1.0, &mut brief, &mut models)
+            .unwrap();
+        lift(&brief, &models, of) / before - 1.0
+    };
+    let of_plain = "max_lift.section of plain wings";
+    let of_flaps = "max_lift.section of wings with flaps";
+    assert!(moved(&checked, plain, of_plain).abs() < 1e-9);
+    let doubt = moved(&checked, flaps, of_flaps);
+    assert!(doubt > 0.01);
+    assert!((doubt - moved(&brief, flaps, of_flaps)).abs() < 1e-9);
 }

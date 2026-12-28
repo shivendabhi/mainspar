@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use crate::design::{Concept, Lift, Motors, TailShape};
-use crate::material::{Bound, Property};
+use crate::material::{Bound, Properties, Property};
 use crate::sizing::{Brief, Models, Problem, SizingError};
 
 /// Inputs whose error is that of one airfoil. Concepts with the same kind of wing have
@@ -101,7 +101,8 @@ impl Input {
             .expect("the input came from these constants")
     }
 
-    /// Moves the input by a `share` of the way to an end of its range.
+    /// Moves the input by a `share` of the way to an end of its range, in the concepts that
+    /// it affects.
     pub fn shift(
         &self,
         bound: Bound,
@@ -110,14 +111,19 @@ impl Input {
         models: &mut Models,
     ) -> Result<(), SizingError> {
         let name = &self.name;
-        match self.model {
-            Model::Structure => brief.properties = brief.properties.shifted(name, bound, share)?,
-            Model::Aerodynamics => {
-                models.aerodynamics = models.aerodynamics.shifted(name, bound, share)?;
+        let shift = |properties: &mut Properties, models: &mut Models| -> Result<(), SizingError> {
+            match self.model {
+                Model::Structure => *properties = properties.shifted(name, bound, share)?,
+                Model::Aerodynamics => {
+                    models.aerodynamics = models.aerodynamics.shifted(name, bound, share)?;
+                }
+                Model::Power => models.power = models.power.shifted(name, bound, share)?,
             }
-            Model::Power => models.power = models.power.shifted(name, bound, share)?,
-        }
-        Ok(())
+            Ok(())
+        };
+        let affects = |concept| self.affects.includes(concept);
+        (brief.corrections).shift(&brief.properties, models, affects, shift)?;
+        shift(&mut brief.properties, models)
     }
 
     /// The brief and the models with the input at one end of its range, or `None` when that

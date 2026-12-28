@@ -418,7 +418,7 @@ class Steps:
     """What the optimizer finds when it solves everything together."""
     gap: float | None
     """How much heavier the last aircraft is than ``together``, as a share. With a score, how
-    much lower its score is. It is ``None`` when either is missing."""
+    much higher the score of ``together`` is. It is ``None`` when either is missing."""
 
     @property
     def last(self) -> Aircraft | None:
@@ -501,7 +501,10 @@ class Study:
     def evaluate(
         self, concept: Concept, design: Aircraft | Mapping[str, float]
     ) -> Aircraft:
-        """Works one aircraft through the mission as it is, and changes nothing.
+        """Works one aircraft through the mission as it is, and changes none of its dimensions.
+
+        It carries the payload of the mission over the distance of the mission. Where the
+        score leaves one of them open, it keeps its own.
 
         ``design`` is an aircraft, or a value for each name in ``Aircraft.unknowns``. The
         requirements tell what the aircraft misses.
@@ -564,11 +567,12 @@ class Study:
         """The same study, with the models corrected by better numbers for one design.
 
         The keys of ``numbers`` are ``"drag"`` in cruise, ``"stall lift"``, ``"energy"`` for
-        the flight, and any part of the mass list. ``"wing"`` stands for all the lines that
+        the flight with the propeller at the speed that holds the airspeed, and any part of the
+        mass list. ``"wing"`` stands for all the lines that
         start with that word.
 
         The models then agree exactly with the numbers of the last design. The designs before
-        it tell how a correction changes with the dimensions.
+        it tell how a correction changes with the dimensions, by a factor of 1.5 at most.
         """
         correction = Correction(
             study=replace(self, corrections=(), score=None),
@@ -588,8 +592,8 @@ class Study:
         rounds: int = 6,
         source: str = "",
     ) -> tuple[list[Aircraft | NoAircraft], Study]:
-        """Sizes, corrects the models with better numbers, and sizes again, until the aircraft
-        stays the same.
+        """Sizes, corrects the models with better numbers, and sizes again, until the takeoff
+        mass or the score stays the same.
 
         ``numbers`` takes the unknowns of a design and returns better numbers for it, as
         :meth:`corrected` takes them. Each round calls it once for the aircraft, and once for a

@@ -49,6 +49,19 @@ impl Brief {
         }
     }
 
+    /// The mission, with the middle of each range that a score leaves open.
+    pub(crate) fn middle_mission(&self) -> Mission {
+        let (payload_mass, distance) = self.open();
+        let mut mission = self.mission;
+        if let Some((low, high)) = payload_mass {
+            mission.payload.mass = 0.5 * (low + high);
+        }
+        if let Some((low, high)) = distance {
+            mission.distance = (low * high).sqrt();
+        }
+        mission
+    }
+
     /// Lowest cruise airspeed that keeps away from the stall.
     pub(crate) fn lowest_airspeed(&self) -> f64 {
         self.rules.stall_margin * self.mission.stall_speed
@@ -84,6 +97,10 @@ impl Brief {
             (self.lowest_airspeed() - farthest.headwind) * farthest.climb_time()
                 <= farthest.distance,
             "a distance at least as long as the climb covers at the lowest cruise airspeed",
+        )])?;
+        check_all([(
+            (self.fixed.airspeed).is_none_or(|airspeed| airspeed > farthest.headwind),
+            "a fixed airspeed above the headwind",
         )])?;
         self.rules.check()?;
         let avionics = &self.avionics;

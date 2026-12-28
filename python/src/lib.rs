@@ -50,6 +50,7 @@ impl From<SizingError> for Stop {
             SizingError::Brief(_)
             | SizingError::Correction(_)
             | SizingError::FixedOutOfRange { .. }
+            | SizingError::NotADesign { .. }
             | SizingError::Score => PyValueError::new_err(message),
             _ => PyRuntimeError::new_err(message),
         })

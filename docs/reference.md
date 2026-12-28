@@ -81,7 +81,7 @@ These are the methods of a study:
 |---|---|
 | `solve()` | A [`Result`](#result), with every concept |
 | `size(concept)` | An [`Aircraft`](#aircraft), or a `NoAircraft` with the requirements in the way in `limiting` |
-| `evaluate(concept, design)` | The `Aircraft` with the unknowns `design`, whether it meets the requirements or not |
+| `evaluate(concept, design)` | The `Aircraft` with the unknowns `design` on the mission of the study, whether it meets the requirements or not |
 | `steps(concept, guesses)` | [`Steps`](#steps) |
 | `sensitivities(concept, aircraft)` | A list of [`Sensitivity`](#sensitivity). It is `None` when the mass or the score does not change smoothly |
 | `corrected(concept, design, numbers, source)` | A new study with better numbers for one design |
@@ -268,7 +268,7 @@ A number that changes nothing is left out. The altitude, the temperature, and th
 | `decisions` | The decisions in order. Each has a `name`, its `trials`, the place `chosen` among them, and the best `aircraft` |
 | `last` | The aircraft that the steps arrive at |
 | `together` | The aircraft from solving everything together |
-| `gap` | How much heavier `last` is than `together`, as a share. With a score, how much lower its score is |
+| `gap` | How much heavier `last` is than `together`, as a share. With a score, how much higher the score of `together` is |
 
 A `Sketch` has an `airspeed`, `lift_to_drag`, `battery_share`, and `takeoff_mass`. The takeoff mass is `None` when the mission does not close.
 

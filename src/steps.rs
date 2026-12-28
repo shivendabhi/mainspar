@@ -83,7 +83,8 @@ impl Steps {
     }
 
     /// How much heavier the last aircraft is than the one from solving everything together,
-    /// as a share. With a score, how much lower its score is. It is `None` when either is missing.
+    /// as a share. With a score, how much higher the score from solving everything together
+    /// is than the last one. It is `None` when either is missing.
     pub fn gap(&self) -> Option<f64> {
         match (self.last(), &self.together) {
             (Some(last), Outcome::Solved(together)) => {
@@ -109,6 +110,7 @@ pub fn walk(
     guesses: &Guesses,
     starts: usize,
 ) -> Result<Steps, SizingError> {
+    guesses.check()?;
     let together = size(brief, concept, models, starts)?;
     let (closure, airspeeds) = guesses.sketches(brief, models);
     let mut steps = Steps {

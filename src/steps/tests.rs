@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::fixtures::{brief, models};
+use crate::goal::{Goal, Score};
 
 fn poor_guesses() -> [Guesses; 2] {
     [
@@ -108,4 +109,37 @@ fn a_mission_that_no_sketch_closes_ends_the_steps() {
     assert_eq!(steps.closure.takeoff_mass, None);
     assert_eq!(steps.first, None);
     assert!(steps.last().is_none() && steps.gap().is_none());
+}
+
+/// The first shape keeps to the span limit, and a score that opens the distance does not use
+/// the one in the mission.
+#[test]
+fn the_sketches_keep_to_the_brief() {
+    let models = models();
+    let guesses = Guesses::default();
+    let mut narrow = brief();
+    narrow.mission.max_wing_span = Some(1.5);
+    let (_, sketches) = guesses.sketches(&narrow, &models);
+    let shape = guesses.first_shape(&narrow, &sketches).unwrap();
+    assert_eq!(shape.wing_span, Some(1.5));
+
+    let mut score = Score::new(|flown| flown.distance);
+    score.distance = Some((50e3, 200e3));
+    let mut open = Brief {
+        goal: Goal::Highest(score),
+        ..brief()
+    };
+    let (closure, _) = guesses.sketches(&open, &models);
+    open.mission.distance = 1.0;
+    assert_eq!(guesses.sketches(&open, &models).0, closure);
+}
+
+#[test]
+fn impossible_guesses_are_errors() {
+    let guesses = Guesses {
+        efficiency: -1.0,
+        ..Guesses::default()
+    };
+    let error = walk(&brief(), Concept::default(), &models(), &guesses, 1).unwrap_err();
+    assert!(error.to_string().contains("guesses above zero"), "{error}");
 }
