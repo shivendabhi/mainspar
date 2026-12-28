@@ -5,12 +5,12 @@ use num_dual::{Derivative, DualSVec64};
 
 use crate::Scalar;
 use crate::aero::Flight;
+use crate::corrections::{Correction, Quantity, ratio};
 use crate::design::Concept;
 use crate::goal::Flown;
 use crate::optimize::Values;
 use crate::sizing::geometry::CLEARANCE;
 use crate::sizing::unknowns::{COUNT, NAMES, Unknowns, Variable};
-use crate::sizing::weighing::Weighed;
 use crate::sizing::{Aircraft, Brief, Models, Performance, SizingError};
 use crate::structure::Construction;
 
@@ -27,6 +27,7 @@ pub(crate) struct Problem<'a> {
     pub(super) flap_hardware: f64,
     /// Width and height of the body, around the payload.
     pub(super) section: [f64; 2],
+    pub(super) corrections: Vec<Correction>,
     pub(super) variables: [Variable; COUNT],
     /// The unknowns that the brief gives.
     given: [Option<f64>; COUNT],
@@ -77,6 +78,7 @@ impl<'a> Problem<'a> {
             brief,
             concept,
             models,
+            corrections: brief.corrections.fit(properties, models)?,
             pod_share: properties.get("allowance.motor_pods")?,
             flap_hardware: properties.get("allowance.flap_hardware")?,
             section: construction.body.cross_section.around(width, height),
@@ -96,7 +98,7 @@ impl<'a> Problem<'a> {
     /// Nothing iterates here. The unknowns include the angles and the shaft speeds, and the
     /// requirements say by how much they do not fit together yet. The optimizer closes that
     /// gap while it improves the design.
-    pub(super) fn evaluate<T: Scalar>(
+    pub(crate) fn evaluate<T: Scalar>(
         &self,
         unknowns: &Unknowns<T>,
     ) -> Result<Aircraft<T>, SizingError> {
@@ -104,6 +106,8 @@ impl<'a> Problem<'a> {
         let aerodynamics = &self.models.aerodynamics;
         let airspeed = unknowns.airspeed;
         let design = self.design(unknowns);
+        let x = self.scaled(unknowns);
+        let correction = |quantity| ratio(&self.corrections, quantity, &x);
 
         // Lift and trim. In level flight the lift is the weight, and in trim the centre of
         // gravity is where the lift acts.
@@ -125,6 +129,7 @@ impl<'a> Problem<'a> {
             mission.stall_speed,
             centre,
         )?;
+        let stall = stall.scaled(correction(&Quantity::StallLift));
 
         // Power, at one shaft speed in cruise and another in the climb.
         let run = |shaft_speed: T| {
@@ -142,7 +147,7 @@ impl<'a> Problem<'a> {
         let flight_time = mission.flight_time(unknowns.distance, airspeed);
         let performance = Performance {
             lift: forces.lift,
-            drag: forces.drag,
+            drag: forces.drag.scaled(correction(&Quantity::Drag)),
             static_margin: (forces.neutral_point - centre) / design.wing.surface.mean_chord(),
             stall,
             cruise_shaft_speed: unknowns.cruise_shaft_speed,
@@ -155,22 +160,19 @@ impl<'a> Problem<'a> {
                 cruise_power.chemical_power,
                 climb_power.chemical_power,
                 self.brief.avionics.power,
-            ),
+            ) * correction(&Quantity::Energy),
             stored_energy: self.models.power.stored_energy(&design.power.battery),
         };
 
         // Mass. The loads follow from the takeoff mass, and the parts must add up to it.
         let loads = self.brief.rules.loads(mission, airspeed);
-        let Weighed {
-            masses,
-            calculated,
-            battery_x,
-        } = self.weigh(
+        let (masses, battery_x) = self.weigh(
             &design,
             unknowns.payload_mass,
             &loads,
             performance.takeoff_mass(),
             centre,
+            &x,
         );
 
         let requirements = self.requirements(
@@ -202,7 +204,6 @@ impl<'a> Problem<'a> {
             unknowns: *unknowns,
             design,
             masses,
-            calculated,
             cruise,
             performance,
             requirements,
@@ -267,6 +268,15 @@ impl<'a> Problem<'a> {
             Some(value) => T::from(value),
             None => self.variables[index].unscaled(*x.next().expect("a value for each unknown")),
         }))
+    }
+
+    /// Every unknown as the optimizer sees it, the ones that the brief gives included.
+    pub(crate) fn scaled<T: Scalar>(&self, unknowns: &Unknowns<T>) -> Vec<T> {
+        let unknowns = unknowns.into_array();
+        let pairs = self.variables.iter().zip(unknowns);
+        pairs
+            .map(|(variable, value)| variable.scaled(value))
+            .collect()
     }
 
     /// The `x` nearest to an aircraft of another brief.

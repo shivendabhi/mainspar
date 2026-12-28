@@ -1,13 +1,13 @@
 //! The mission that the unit tests share.
 
 use crate::aero::{Aerodynamics, Grid};
+use crate::corrections::Corrections;
 use crate::goal::Goal;
 use crate::material::Properties;
 use crate::mission::{Mission, Payload, Rules};
 use crate::power::PowerModel;
 use crate::sizing::{Avionics, Brief, Models, Unknowns};
 use crate::structure::{BodyStyle, Style, TailStyle, WingStyle};
-use crate::updates::MassUpdates;
 
 /// 2 kg over 100 km in an hour, against a wind of 5 m/s.
 pub(crate) fn brief() -> Brief {
@@ -45,7 +45,7 @@ pub(crate) fn brief() -> Brief {
         },
         battery_voltage: 25.2,
         fixed: Unknowns::default(),
-        updates: MassUpdates::default(),
+        corrections: Corrections::default(),
     }
 }
 

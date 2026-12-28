@@ -23,6 +23,7 @@ pub(crate) use search::Found;
 pub use unknowns::Unknowns;
 
 use crate::aero::{AeroError, Aerodynamics};
+use crate::corrections::CorrectionError;
 use crate::design::Concept;
 use crate::material::PropertyError;
 use crate::mission::BriefError;
@@ -38,6 +39,8 @@ pub enum SizingError {
     Property(#[from] PropertyError),
     #[error(transparent)]
     Brief(#[from] BriefError),
+    #[error(transparent)]
+    Correction(#[from] CorrectionError),
     #[error("`{name}` can be fixed from {low} to {high}, and not at {value}")]
     FixedOutOfRange {
         name: &'static str,

@@ -100,6 +100,17 @@ impl<T: Scalar> Drag<T> {
     pub fn total(&self) -> T {
         self.induced + self.surfaces + self.body + self.fittings + self.flap_gaps + self.pods
     }
+
+    pub(crate) fn scaled(self, factor: T) -> Self {
+        Self {
+            induced: self.induced * factor,
+            surfaces: self.surfaces * factor,
+            body: self.body * factor,
+            fittings: self.fittings * factor,
+            flap_gaps: self.flap_gaps * factor,
+            pods: self.pods * factor,
+        }
+    }
 }
 
 /// The aerodynamic model. Making one loads the airfoil network, so reuse it.

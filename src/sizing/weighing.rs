@@ -1,6 +1,7 @@
 //! What is on board, what it weighs, and where it sits.
 
 use crate::Scalar;
+use crate::corrections::correct_masses;
 use crate::design::{Design, Lift, Motors};
 use crate::loads::LoadRequirements;
 use crate::mass::{Basis, MassItem, MassList, SourceId};
@@ -9,17 +10,9 @@ use crate::sizing::geometry::{AVIONICS_LENGTH, NOSE_LENGTH};
 use crate::sizing::problem::Problem;
 use crate::structure::mass_list;
 
-pub(super) struct Weighed<T> {
-    /// With the known masses in place.
-    pub masses: MassList<T>,
-    pub calculated: MassList<T>,
-    /// Where the battery balances the aircraft.
-    pub battery_x: T,
-}
-
 impl Problem<'_> {
-    /// Adds up the parts, and moves the battery until the centre of gravity is at
-    /// `centre`.
+    /// Every part, and where the battery sits so that the centre of gravity is at `centre`.
+    /// `x` is what the corrections of the masses depend on.
     pub(super) fn weigh<T: Scalar>(
         &self,
         design: &Design<T>,
@@ -27,18 +20,14 @@ impl Problem<'_> {
         loads: &LoadRequirements<T>,
         takeoff_mass: T,
         centre: T,
-    ) -> Weighed<T> {
+        x: &[T],
+    ) -> (MassList<T>, T) {
         let equipment = self.equipment(design, payload_mass);
-        let mut calculated = mass_list(design, &self.construction, loads, takeoff_mass, &equipment);
-        let mut masses = self.brief.updates.apply(calculated.clone());
+        let mut masses = mass_list(design, &self.construction, loads, takeoff_mass, &equipment);
+        correct_masses(&self.corrections, &mut masses, x);
         let battery_x = masses.x_that_balances(BATTERY, centre);
         masses.place(BATTERY, battery_x);
-        calculated.place(BATTERY, battery_x);
-        Weighed {
-            masses,
-            calculated,
-            battery_x,
-        }
+        (masses, battery_x)
     }
 
     /// Everything that is not airframe.

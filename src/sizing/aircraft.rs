@@ -19,10 +19,8 @@ pub struct Aircraft<T = f64> {
     pub flown: Flown<T>,
     /// See [`Goal::log_burden`].
     pub(crate) log_burden: T,
-    /// The parts, with the known masses in place. They add up to the takeoff mass.
+    /// The parts, with better masses in place. They add up to the takeoff mass.
     pub masses: MassList<T>,
-    /// The parts without known masses, for [`MassUpdates::new`](crate::updates::MassUpdates::new).
-    pub calculated: MassList<T>,
     pub cruise: Flight<T>,
     pub performance: Performance<T>,
     pub requirements: Vec<Requirement<T>>,

@@ -9,12 +9,10 @@ use crate::aero::Grid;
 use crate::design::{Lift, Motors, TailShape};
 use crate::fixtures::{brief, models};
 use crate::goal::{Goal, Score};
-use crate::mass::SourceId;
 use crate::mission::Mission;
 use crate::optimize::{Values, minimize};
 use crate::parallel::in_parallel;
 use crate::structure::{BodyStyle, Style, TailStyle, WingStyle};
-use crate::updates::{KnownMass, MassUpdates};
 
 fn lightest(brief: &Brief, starts: usize) -> Aircraft {
     match size(brief, Concept::default(), &models(), starts).unwrap() {
@@ -198,34 +196,6 @@ fn headwind_and_known_masses_make_the_whole_aircraft_heavier() {
     };
     let plain = lightest(&brief(), 4);
     assert!(lightest(&calm, 4).masses.total() < 0.98 * plain.masses.total());
-
-    // A body that weighs 0.2 kg more than calculated.
-    let body: f64 = plain
-        .masses
-        .items
-        .iter()
-        .filter(|item| item.name.0.starts_with("body"))
-        .map(|item| item.mass)
-        .sum();
-    let with_body = |sized: &Aircraft, mass: f64| {
-        let known = KnownMass {
-            part: "body".to_owned(),
-            mass,
-            source: SourceId("a scale".to_owned()),
-        };
-        let updates = MassUpdates::new(&sized.calculated, vec![known]).unwrap();
-        lightest(&Brief { updates, ..brief() }, 4)
-    };
-    let updated = with_body(&plain, body + 0.2);
-    assert!(plain.requirements.iter().all(|r| r.excess < 1e-6));
-    let growth = updated.masses.total() - plain.masses.total();
-    println!("0.2 kg more body makes the aircraft {growth:.3} kg heavier");
-    assert!(growth > 0.25);
-
-    // A second weighing starts from the aircraft that the first one gave.
-    let again = with_body(&updated, body + 0.2);
-    let change = again.masses.total() / updated.masses.total() - 1.0;
-    assert!(change.abs() < 0.01, "{change}");
 }
 
 #[test]

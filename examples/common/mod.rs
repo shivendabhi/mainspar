@@ -1,13 +1,13 @@
 //! The mission of the examples. 2 kg over 100 km in an hour, against a wind of 5 m/s.
 
 use mainspar::aero::{Aerodynamics, Grid};
+use mainspar::corrections::Corrections;
 use mainspar::goal::Goal;
 use mainspar::material::Properties;
 use mainspar::mission::{Mission, Payload, Rules};
 use mainspar::power::PowerModel;
 use mainspar::sizing::{Avionics, Brief, Models, Unknowns};
 use mainspar::structure::{BodyStyle, Style, TailStyle, WingStyle};
-use mainspar::updates::MassUpdates;
 
 pub fn brief() -> Brief {
     Brief {
@@ -44,7 +44,7 @@ pub fn brief() -> Brief {
         },
         battery_voltage: 25.2,
         fixed: Unknowns::default(),
-        updates: MassUpdates::default(),
+        corrections: Corrections::default(),
     }
 }
 

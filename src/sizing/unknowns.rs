@@ -143,7 +143,7 @@ impl Variable {
         }
     }
 
-    pub fn scaled(&self, value: f64) -> f64 {
+    pub fn scaled<T: Scalar>(&self, value: T) -> T {
         match self.scale {
             Scale::Ratio => value.ln(),
             Scale::Linear(unit) => value / unit,

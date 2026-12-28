@@ -9,6 +9,7 @@
 //!
 //! ```no_run
 //! use mainspar::aero::{Aerodynamics, Grid};
+//! use mainspar::corrections::Corrections;
 //! use mainspar::design::Concept;
 //! use mainspar::goal::Goal;
 //! use mainspar::material::Properties;
@@ -16,7 +17,6 @@
 //! use mainspar::power::PowerModel;
 //! use mainspar::sizing::{Avionics, Brief, Models, Outcome, Unknowns, size};
 //! use mainspar::structure::{BodyStyle, Style, TailStyle, WingStyle};
-//! use mainspar::updates::MassUpdates;
 //!
 //! # fn main() -> Result<(), Box<dyn std::error::Error>> {
 //! let brief = Brief {
@@ -53,7 +53,7 @@
 //!     },
 //!     battery_voltage: 25.2,
 //!     fixed: Unknowns::default(),
-//!     updates: MassUpdates::default(),
+//!     corrections: Corrections::default(),
 //! };
 //! let models = Models {
 //!     aerodynamics: Aerodynamics::new(Grid::COARSE)?,
@@ -68,6 +68,7 @@
 //! ```
 
 pub mod aero;
+pub mod corrections;
 pub mod design;
 #[cfg(test)]
 mod fixtures;
@@ -83,7 +84,6 @@ pub mod sizing;
 pub mod steps;
 pub mod structure;
 pub mod study;
-pub mod updates;
 
 use num_dual::DualNum;
 

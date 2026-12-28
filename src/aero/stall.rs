@@ -38,6 +38,18 @@ impl<T: Scalar> Stall<T> {
     pub fn lift(&self) -> T {
         self.wing.lift + self.tail_lift
     }
+
+    /// More lift at the same angle. The aircraft stays in trim.
+    pub(crate) fn scaled(self, factor: T) -> Self {
+        Self {
+            wing: WingStall {
+                angle: self.wing.angle,
+                lift: self.wing.lift * factor,
+                moment: self.wing.moment * factor,
+            },
+            tail_lift: self.tail_lift * factor,
+        }
+    }
 }
 
 /// How much lift every strip has left, and what the gradients of that need.

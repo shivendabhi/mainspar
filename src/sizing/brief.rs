@@ -2,13 +2,13 @@
 
 use serde::Deserialize;
 
+use crate::corrections::Corrections;
 use crate::design::{Concept, TailShape};
 use crate::goal::{Goal, Range};
 use crate::material::Properties;
 use crate::mission::{BriefError, Mission, Rules, check_all, is_positive, is_zero_or_more};
 use crate::sizing::Unknowns;
 use crate::structure::Style;
-use crate::updates::MassUpdates;
 
 /// What to size an aircraft for, and how it is built.
 #[derive(Debug, Clone)]
@@ -25,8 +25,8 @@ pub struct Brief {
     pub battery_voltage: f64,
     /// Numbers that sizing must keep, such as a wing span. It finds the others around them.
     pub fixed: Unknowns<Option<f64>>,
-    /// Known masses. They replace calculated ones at every step of the sizing.
-    pub updates: MassUpdates,
+    /// Better numbers than the models have. [`Brief::correct`] adds them.
+    pub corrections: Corrections,
 }
 
 /// Autopilot, radio, servos, and wiring.
