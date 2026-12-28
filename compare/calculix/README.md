@@ -28,6 +28,6 @@ For bending, the lift acts on the web. For twist, a pair of forces turns the tip
 | `carbon-spar-ribs` | 0.98 | 1.01 |
 | `wood-ribs` | 0.99 | 1.02 |
 
-A shell wing resists twist better than the formula says. The formula is for an empty tube, but the foam ties the upper skin to the lower one. The clamped root adds a smaller part. With elements of half the size, the number is 1.20.
+A shell wing resists twist better than the formula says. The formula is for an empty tube, but the foam ties the upper skin to the lower one. The clamped root adds a smaller part. With smaller elements, the number is 1.20.
 
 Balsa sheeting buckles early, so neither program counts it in bending.
