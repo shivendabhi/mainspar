@@ -54,11 +54,22 @@ A search works out thousands of aircraft, so each model has to be fast. The meth
 | Airfoil drag and greatest lift | [Bora](https://github.com/chrislupp/Bora), a port of [NeuralFoil](https://github.com/peterdsharpe/NeuralFoil). It is a neural network trained on the airfoil program XFoil. A fit to wind tunnel tests corrects the greatest lift |
 | Stall | The wing stalls when the first section along its span reaches its greatest lift |
 | Body drag | Handbook formulas for a streamlined body, plus a share of drag for fittings |
-| Mass | A sum of parts. The spar and a composite skin bend as one beam. The spar caps carry what the skin leaves of the flight loads. No load that the wing is built for may wrinkle a skin on foam, or buckle a sandwich skin between two ribs. Balsa sheeting buckles early, so it counts as carrying no bending. The skin and the web are also a closed tube, which keeps the air from twisting the wing too far. The tail loads size the boom. Most other parts use stock sizes. Glue and landing gear are shares of the mass |
+| Mass | A sum of parts. The flight loads size [the wing](#the-wing), and the tail loads size the boom. Most other parts use stock sizes. Glue and landing gear are shares of the mass |
+| Bend and twist of the wing | A beam for bending, and a closed tube for twist |
 | Propeller | Blade strips, with the chord of the APC Thin Electric propellers |
 | Motor, speed controller, and battery | An electric circuit. Its constants follow from the mass of each part, with fits to parts that you can buy |
 
 The numbers behind the models are in `data/`, and [each one names its source](data-sources.md).
+
+### The wing
+
+The skin of the wing and its spar share the work. mainspar chooses the skin thickness together with the shape of the wing, and then sizes the spar for the loads.
+
+- **Bending.** The spar and a composite skin bend as one beam, and the spar caps carry what the skin leaves. The tips may not bend too far.
+- **Buckling.** No load that the wing is built for may wrinkle a skin on foam, or buckle a sandwich skin between two ribs. Balsa sheeting buckles early, so it counts as carrying no bending.
+- **Twist.** The skin and the web form a closed tube. The air may not twist the wing too far at the highest airspeed, and the airspeed at which the wing would twist off must be well above that.
+
+The aerodynamics work with the shape that the wing has in cruise. mainspar takes the bend and the twist out of that shape, and the result is the shape to build. The air loads therefore do not have to be worked out again for a bent wing.
 
 ### Better numbers
 
@@ -84,7 +95,7 @@ There are three possible answers:
 
 A sensitivity is the change of the takeoff mass or the score when one input changes a little and the design adapts. It comes from the slopes that the optimizer already has, so mainspar can give one for every input without sizing the aircraft again. A requirement with room to spare has no effect, and leaves its input out of the list.
 
-## What release 0.15 covers
+## What release 0.2 covers
 
 This release covers these aircraft:
 
@@ -99,6 +110,7 @@ It leaves these subjects out:
 
 - takeoff and landing distance, turns, and descent
 - loss of a motor in flight
+- flutter, fatigue, and the way that a bending wing softens a gust
 - vertical takeoff
 - loss of battery capacity from cold, age, or high current
 - the choice of a motor, battery, or propeller from a catalogue. These parts can have any size
