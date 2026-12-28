@@ -1,12 +1,19 @@
 # Size aircraft for your mission
 
-This guide shows how to describe a mission, compare concepts, and run your own studies. It uses Python. The Rust library does the same, and [Use mainspar from Rust](#use-mainspar-from-rust) shows where to start.
+This guide builds one study in Python and then puts questions to it. Read the first two sections in order. After that, go to the question you have:
 
-Before you start, [install the Python package](../python/README.md).
+- [What is the best aircraft of one concept?](#size-one-concept)
+- [Why does it look like that?](#arrive-at-an-aircraft-step-by-step)
+- [What if I change a dimension or the mission?](#try-other-values)
+- [What if the lightest aircraft is not what I want?](#size-for-a-score)
+- [Which inputs matter most?](#find-out-what-matters)
+- [What if I have a measurement?](#use-better-numbers)
+
+[Install the Python package](../python/README.md) first. To work in Rust instead, see [Use mainspar from Rust](#use-mainspar-from-rust).
 
 ## Describe the mission
 
-Save this script as `my_study.py`, and change its numbers:
+A `Study` holds everything that mainspar needs to know. Save this as `my_study.py`, and change the numbers to your own:
 
 ```python
 from mainspar import Avionics, Concept, Mission, Rules, Study, Style
@@ -35,174 +42,167 @@ study = Study(
     battery_voltage=16.8,
     rules=Rules(static_margin=0.08, gust_speed=7.5),
 )
+```
 
+Every quantity is in SI units, so the distance is in metres and the time limit is in seconds. The [reference](reference.md#study) describes each input. These have the largest effect, or are the ones that people get wrong:
+
+- **`stall_speed`** is the fastest stall you accept, and it sets the size of the wing. Choose it for the way you launch and land.
+- **`time_limit` and `headwind`** set the slowest cruise that still arrives in time. Drag grows with the square of the airspeed, so a tight limit costs a lot of battery.
+- **`payload_size`** is the box that the body must fit around. Its length lies along the body.
+- **`avionics`** covers the autopilot, radio, servos, and wiring. mainspar does not estimate them, so add up your own parts.
+- **`battery_voltage`** is the voltage of the full pack. A full lithium-ion cell has 4.2 V, so four cells in series have 16.8 V.
+
+`rules` holds the design margins, such as the safety factor. Leave it out to use the [defaults](reference.md#rules).
+
+If an input makes no sense, the study raises a `ValueError` that says what it needs. A temperature in degrees Celsius gives this message:
+
+```
+ValueError: the brief needs a temperature from 200 to 340 K
+```
+
+## Compare the concepts
+
+`solve` sizes the best aircraft of each concept and compares them. Add these lines to the script and run it. With three concepts it takes one to three minutes, and Ctrl+C has no effect until it ends.
+
+```python
 result = study.solve()
 print("Winner:", result.winner)
 
 for contender in result.ranked:
-    print(f"\n{contender.name}")
-    aircraft, mass = contender.aircraft, contender.merit
-    print(f"  takeoff mass {mass.value:.2f} kg")
-    print(f"  range        {mass.low:.2f} to {mass.high:.2f} kg")
-    print(f"  wing         {aircraft.flown.wing_span:.2f} m span, {aircraft.flown.wing_area:.2f} m2")
-    print(f"  airspeed     {aircraft.flown.airspeed:.1f} m/s")
-    print(f"  battery      {aircraft.masses['battery']:.2f} kg")
-    print(f"  controlled by {', '.join(aircraft.controlling)}")
+    mass, flown = contender.merit, contender.aircraft.flown
+    print(
+        f"{contender.name:18}{mass.value:.2f} kg, {mass.low:.2f} to {mass.high:.2f}"
+        f"  span {flown.wing_span:.2f} m  battery {contender.aircraft.masses['battery']:.2f} kg"
+    )
+```
 
+```
+Winner: None
+Flaps and V tail  2.34 kg, 1.95 to 3.35  span 1.64 m  battery 0.37 kg
+Flaps             2.35 kg, 1.95 to 3.41  span 1.66 m  battery 0.38 kg
+Plain wing        2.37 kg, 1.93 to 3.59  span 1.80 m  battery 0.40 kg
+```
+
+The three masses differ by 30 g, while the range of each is more than a kilogram wide. The range covers what nobody knows at this stage, such as how much glue you will use and how much drag the fittings add. A `winner` of `None` with several concepts in `ranked` means a tie. Choose between them for another reason, such as which one you can build best.
+
+You can also try to break the tie. `drivers` lists the inputs that move a concept against the best one, with the strongest first:
+
+```python
+for driver in result.ranked[-1].drivers[:3]:
+    print(f"{driver.input:45}{driver.at_low:+.3f} to {driver.at_high:+.3f} kg")
+```
+
+```
+allowance.as_built                           -0.050 to +0.210 kg
+max_lift.section of plain wings              +0.128 to -0.095 kg
+max_lift.section of wings with flaps         -0.092 to +0.071 kg
+```
+
+The two numbers say how far the plain wing falls behind, or catches up, when the input is at the low and the high end of its range. `allowance.as_built` is how much heavier parts come out than calculated. If you know that you build light, the plain wing closes the gap. An input at the top of this list is the one to measure first.
+
+### When a concept cannot fly the mission
+
+A mission can ask for too much. The concept then appears in `result.failed`, with the requirements in its way:
+
+```python
 for failure in result.failed:
-    print(f"\n{failure.name} does not fly the mission")
+    print(failure.name, "does not fly the mission")
     for requirement in failure.limiting:
         print(f"  misses {requirement.name} by {requirement.excess:.1%}")
     for change in failure.flies_with:
         print(f"  flies with {change}")
 ```
 
-All quantities are in SI units: metres, kilograms, seconds, watts, volts, and kelvin. The [reference](reference.md) explains each input.
-
-These inputs need the most care:
-
-- **`payload_size`** is the box that the body must fit around. The length lies along the body.
-- **`time_limit`** and **`headwind`** set the lowest cruise airspeed. It is the distance divided by the time limit, plus the headwind.
-- **`stall_speed`** is the highest stall speed that you accept. It sets the size of the wing, so choose it for the way you launch and land.
-- **`avionics`** covers the autopilot, radio, servos, and wiring. mainspar does not estimate them.
-- **`battery_voltage`** is the voltage of the full pack. A full lithium-ion cell has 4.2 V, so a pack of four cells in series has 16.8 V.
-- **`rules`** holds the margins of the design, such as the safety factor. You can leave it out to keep the [defaults](reference.md#rules).
-
-Run the script:
+The same study over 200 km in two hours prints this for the plain wing:
 
 ```
-python my_study.py
-```
-
-A study of three or four concepts takes one to three minutes. Ctrl+C has no effect until it ends. If an input is not valid, `solve` raises a `ValueError` that names it. For example, a temperature in degrees Celsius gives this message:
-
-```
-ValueError: the brief needs a temperature from 200 to 340 K
-```
-
-## Read the result
-
-The script prints this result:
-
-```
-Winner: None
-
-Flaps and V tail
-  takeoff mass 2.34 kg
-  range        1.95 to 3.35 kg
-  wing         1.64 m span, 0.34 m2
-  airspeed     18.8 m/s
-  battery      0.37 kg
-  controlled by stall speed, arrival in time, climb rate, battery energy, battery behind the nose, battery in front of the payload, body length, tail size, boom stiffness, propeller around the body, motor voltage in the climb, motor current in the climb
-
-Flaps
-  takeoff mass 2.35 kg
-  range        1.95 to 3.41 kg
-  wing         1.66 m span, 0.35 m2
-  airspeed     18.8 m/s
-  battery      0.38 kg
-  controlled by stall speed, arrival in time, climb rate, battery energy, battery behind the nose, body length, static margin, tail size, boom stiffness, propeller around the body, motor voltage in the climb, motor current in the climb
-
-Plain wing
-  takeoff mass 2.37 kg
-  range        1.93 to 3.59 kg
-  wing         1.80 m span, 0.40 m2
-  airspeed     18.8 m/s
-  battery      0.40 kg
-  controlled by stall speed, arrival in time, climb rate, battery energy, battery behind the nose, body length, static margin, tail size, boom stiffness, propeller around the body, motor voltage in the climb, motor current in the climb
-```
-
-**The takeoff mass** has a best estimate and a 90% range. The range covers what is not known at this stage, such as how heavily you build and how much drag the fittings add.
-
-**The winner** is `None` here, because the three concepts tie. `contender.ties` is `True` for each of them. The result cannot tell you which one is lightest, so choose by cost, ease of building, or what you know already.
-
-**The controlling requirements** have no room left. The [reference](reference.md#requirements) explains each of them. If you relax one of them, the aircraft can get lighter. [See what matters](#see-what-matters) shows by how much.
-
-**To settle a tie,** look at the first entries of `contender.drivers`. They show which measurement tells you the most about the order, such as a test of your propeller.
-
-### When a concept does not fly the mission
-
-The mission may ask for too much. With a distance of 200 km and a time limit of two hours, the same script prints this result:
-
-```
-Winner: None
-
 Plain wing does not fly the mission
   misses arrival in time by 12.0%
   flies with fittings.share at its low end
-
-Flaps does not fly the mission
-  misses arrival in time by 7.2%
-  flies with fittings.share at its low end
-  flies with surface.section_drag at its low end
-
-Flaps and V tail does not fly the mission
-  misses arrival in time by 6.8%
-  flies with fittings.share at its low end
-  flies with surface.section_drag at its low end
 ```
 
-`limiting` holds the requirements in the way, and how far the closest aircraft misses each of them. Relax one of these requirements first.
-
-`flies_with` lists the uncertain inputs that would let the concept fly. In this example, each concept could fly the mission if its fittings had as little drag as the low end of the range. When `flies_with` is empty and `limiting` is not, no single input makes the concept fly.
+No aircraft with a plain wing can be fast enough with the battery that it can carry. The closest one is 12% too slow, so a longer time limit is the first thing to ask for. The last line says that the concept would fly if its fittings had as little drag as the low end of their range.
 
 ## Size one concept
 
-`size` finds the best aircraft of one concept, without ranges. It takes a few seconds.
+`size` finds the best aircraft of one concept in a few seconds. It gives no ranges.
 
 ```python
 concept = Concept("Flaps", flaps=True, motors=1)
-aircraft = study.size(concept)
+best = study.size(concept)
 ```
 
-The result is an `Aircraft`, or a `NoAircraft` when the concept does not fly the mission. The aircraft holds everything that the models worked out: the dimensions, the mass and place of each part, the drag by source, the power and its losses, and every requirement. The [reference](reference.md#aircraft) lists the fields.
+`best` holds everything that the models worked out, so you can take any number from it:
 
-Look at `aircraft.at_model_limit` too. It names the numbers that stopped at the edge of what the models cover. A better aircraft may lie past that edge, but mainspar does not look there.
+```python
+print(best.takeoff_mass, best.unknowns["wing_span"])
+print(best.masses["wing spar"], best.performance.drag.induced)
+print(best.controlling)
+```
+
+`controlling` names the requirements with no room left. They shape the aircraft, and you can often make it lighter by relaxing one of them. Look at `best.at_model_limit` too. It names dimensions that stopped at the edge of what the models cover, where a better aircraft may lie outside.
+
+The [reference](reference.md#aircraft) lists every field. If no aircraft flies the mission, you get a `NoAircraft`, with the reasons in `limiting`.
 
 ## Arrive at an aircraft step by step
 
-`steps` goes from the range equation to the aircraft one decision at a time, and keeps a record. It takes about a minute. [How mainspar works](how-it-works.md#arrive-at-an-aircraft-step-by-step) explains the steps.
+`size` gives you an answer but no argument for it. `steps` starts from the range equation, settles one dimension after another, and records every value that it tried. It takes a minute or two.
 
 ```python
-steps = study.steps(concept, guesses={"lift_to_drag": 14.0})
+steps = study.steps(concept)
 
 for decision in steps.decisions:
     print(decision.name)
     for trial in decision.trials:
-        if trial.aircraft is not None:
-            print(f"  {trial.value:.3f}  {trial.aircraft.takeoff_mass:.3f} kg")
+        mark = "*" if trial.aircraft is decision.aircraft else " "
+        mass = f"{trial.aircraft.takeoff_mass:.3f} kg" if trial.aircraft else "no aircraft"
+        print(f" {mark} {trial.value:.3f}  {mass}")
 
-print(steps.gap)
+print(f"{steps.gap:.2%} heavier than solving everything together")
 ```
 
-Each trial holds a whole aircraft, so you can show why a value is better: less drag, a lighter spar, or a smaller battery. `steps.gap` compares the last aircraft with the one from solving everything together.
+Each trial is a whole aircraft, so you can show the reason for a decision and not only its result. Compare `performance.drag`, `masses`, or `controlling` between two trials to see what a longer span or a thinner airfoil bought.
 
-If `steps.first` is `None`, the mission does not close with the guesses. Start again from [other guesses](reference.md#steps), or with an easier mission.
+The steps begin with [guesses](reference.md#steps), such as a lift over drag of 12. If you know better, pass your own, as in `guesses={"lift_to_drag": 14.0}`. If `steps.first` is `None`, the mission does not close with the guesses, and better ones may help.
 
-## Fix a dimension
+[How mainspar works](how-it-works.md#one-decision-at-a-time) explains what each step does.
 
-Put any number that sizing finds in `fixed`, and mainspar sizes the rest around it. The names are those in `aircraft.unknowns`.
+## Try other values
+
+To overrule a dimension, put it in `fixed`. mainspar keeps it and sizes the rest of the aircraft around it. `sweep` does this for a list of studies:
 
 ```python
 from dataclasses import replace
 
 from mainspar import sweep
 
-studies = [replace(study, fixed={"wing_span": span}) for span in (1.4, 1.6, 1.8, 2.0)]
-aircraft = sweep(studies, concept)
+spans = (1.4, 1.6, 1.8, 2.0)
+aircraft = sweep([replace(study, fixed={"wing_span": span}) for span in spans], concept)
+for span, one in zip(spans, aircraft):
+    print(f"{span} m  {one.takeoff_mass:.3f} kg")
 ```
 
-`sweep` sizes one aircraft for each study. The studies can differ in any number, such as the distance or the stall speed. Put them in an order in which the aircraft changes little by little.
+```
+1.4 m  2.367 kg
+1.6 m  2.355 kg
+1.8 m  2.357 kg
+2.0 m  2.367 kg
+```
 
-To see what an aircraft does with other dimensions, without sizing it again, use `evaluate`. Its requirements tell what the aircraft misses.
+You can fix any name in `best.unknowns` except `payload_mass` and `distance`, which belong to the mission. The studies can also differ in the mission, the style, or the rules, which gives you a trade study over distance or stall speed. `sweep` starts each search from the aircraft before it, so put similar studies next to each other.
+
+`evaluate` answers a different question. It changes a dimension and nothing else, and its requirements tell what the aircraft then misses:
 
 ```python
-longer = study.evaluate(concept, aircraft[1].unknowns | {"wing_span": 1.7})
+stretched = study.evaluate(concept, best.unknowns | {"wing_span": 1.9})
+for requirement in stretched.requirements:
+    if requirement.excess > 1e-3:
+        print(requirement.name, f"{requirement.excess:.1%}")
 ```
 
-## Choose what is best
+## Size for a score
 
-Without a score, mainspar looks for the least takeoff mass. For anything else, write a formula. This study looks for the longest flight at up to 3 kg:
+The best aircraft is the lightest one, unless you say otherwise. A `Score` is a formula of your own, where more is better. This study looks for the longest flight with a takeoff mass of up to 3 kg:
 
 ```python
 from mainspar import Score
@@ -212,45 +212,57 @@ longest = replace(
     mission=replace(study.mission, max_takeoff_mass=3.0, time_limit=24 * 3600),
     score=Score(lambda flown: flown.flight_time, distance=(10e3, 500e3)),
 )
+endurance = longest.size(concept)
 ```
 
-- **The formula** takes a [`Flown`](reference.md#flown) and gives a number above zero. More is better. It must change smoothly, so use the distance and not the number of whole laps.
-- **`distance`** and **`payload_mass`** in a score open a range for the search. Without them, the values in the mission hold.
-- **A limit** keeps the aircraft from growing without end. Use `max_takeoff_mass` or `max_wing_span` in the mission.
+The formula takes a [`Flown`](reference.md#flown), which holds the masses, distance, time, energy, and wing size of an aircraft. Three things make a score work:
 
-Every method takes the score into account, and `contender.merit` is then the score.
+- **Open what the score should choose.** `distance` and `payload_mass` in the `Score` are ranges to search. Without them, the aircraft flies the values in the mission.
+- **Set a limit.** More battery always flies longer, so a score like this one needs `max_takeoff_mass` or `max_wing_span`.
+- **Keep the formula smooth and above zero.** The search follows its slope. Use the distance and not the number of whole laps.
 
-## See what matters
+Every other method uses the score too. `contender.merit` is then the score instead of the takeoff mass.
 
-`sensitivities` gives the change of the takeoff mass or the score with each number that went in. The design adapts to the change.
+## Find out what matters
+
+`sensitivities` tells how much the result changes when one input changes and the design adapts to it:
 
 ```python
-best = study.size(concept)
-for sensitivity in study.sensitivities(concept, best)[:10]:
-    print(f"{sensitivity.per_percent:+.4f} kg for 1% more {sensitivity.name}")
+for sensitivity in study.sensitivities(concept, best)[:5]:
+    print(f"{sensitivity.per_percent * 1000:+5.1f} g for 1% more {sensitivity.name}")
 ```
 
-The list covers the numbers of the mission and the rules, and the uncertain inputs of the models, such as `battery.energy_per_mass`. The largest change comes first. A comparison gives the same list in `contender.sensitivities`.
+```
+-16.3 g for 1% more stall speed
++12.1 g for 1% more payload mass
+ +9.4 g for 1% more allowance.as_built
+ -8.6 g for 1% more max_lift.wing
+ -8.6 g for 1% more max_lift.section
+```
+
+The list covers the mission, the avionics, the rules, and the uncertain inputs of the models. Use it to decide which requirement to argue about, and which part or measurement to spend time on. The numbers hold for small changes. For a large one, size the aircraft again.
 
 ## Use better numbers
 
-When you weigh a part, measure the drag, or run a more exact program, give the number to mainspar. The models then agree with it, and the rest of the aircraft adapts.
+When you have weighed a part, measured the drag, or run a slower and more exact program, give mainspar the number. It corrects its model to agree, and the rest of the aircraft adapts.
 
 ```python
-weighed = study.corrected(concept, best, {"wing": 0.38, "drag": 2.7}, source="workshop")
-second = weighed.size(concept)
+corrected = study.corrected(concept, best, {"wing": 0.38, "drag": 2.7}, source="workshop")
+second = corrected.size(concept)
 ```
 
-The numbers belong to the aircraft that you give, which is `best` here. The second aircraft is a little different, so its wing has a different mass. Get better numbers for that aircraft too, and correct again. The further an aircraft is from the ones that you checked, the less a correction says about it, so away from them a correction changes by a factor of 1.5 at most.
+The numbers belong to the aircraft that you pass, here `best`. You can correct these quantities:
 
-You can correct:
+| Name | Quantity |
+|---|---|
+| `"drag"` | Drag of the whole aircraft in cruise, in newtons |
+| `"stall lift"` | Most lift that the aircraft makes at the stall speed, in newtons |
+| `"energy"` | Energy that the flight takes out of the battery, in joules, in level flight at the cruise airspeed |
+| `"wing skin"`, `"wing"`, or another name from `best.masses` | Mass of one part, or of all parts whose names start with that word, in kilograms |
 
-- `"drag"` of the whole aircraft in cruise, in newtons
-- `"stall lift"`, the most that the aircraft can lift at the stall speed, in newtons
-- `"energy"` that the flight takes out of the battery, in joules, with the propeller at the speed that holds the airspeed
-- the mass of any part, such as `"wing skin"`, or of a whole component, such as `"wing"`
+`second` is a slightly different aircraft, so its true numbers differ a little too. Measure or calculate them again, and correct again, until the aircraft stops changing.
 
-If a program can work out the better numbers, `refine` goes around until the takeoff mass or the score stays the same:
+When a program can work out the numbers, `refine` does the rounds for you:
 
 ```python
 def better(design):
@@ -259,49 +271,48 @@ def better(design):
 rounds, corrected = study.refine(concept, better, source="my program")
 ```
 
-`design` holds the unknowns of an aircraft. In each round, `refine` also asks for a few designs next to the aircraft. That corrects how the drag changes with the wing span, the wing chord, the airfoil thickness, and the airspeed. To choose other dimensions, use `along`.
+`design` is a dictionary like `best.unknowns`. In each round, `refine` also asks for the numbers of a few neighbours with a slightly different wing span, chord, thickness, and airspeed. They show how the correction changes with each dimension, and without them the rounds can settle on the wrong aircraft. Use `along` to choose other dimensions.
 
 ## Use mainspar from Rust
 
-The Python package is a thin layer over the Rust library. In Rust you can also change the properties of materials.
-
-The crate is not on crates.io. Clone the repository next to your project, and add it to your `Cargo.toml`:
+The Python package is a thin layer over the Rust library, and both give the same results. The crate is not on crates.io. Clone the repository next to your project and add it to your `Cargo.toml`:
 
 ```toml
 [dependencies]
 mainspar = { path = "../mainspar" }
 ```
 
-Build your project with `--release`. Without optimization, a study takes many times longer.
+Build with `--release`. Without optimization, a study takes many times longer.
 
-The examples are the best starting point. Copy the brief in `examples/common/mod.rs`, and change its numbers.
+Start from one of the examples. They share the brief in `examples/common/mod.rs`.
 
 | Example | What it does |
 |---|---|
-| `deliver_2kg` | Sizes one concept with `sizing::size` |
-| `compare_concepts` | Compares four concepts with `study::compare` |
-| `corrections` | Sizes one concept again with a weighed wing and a measured drag |
-
-To run an example, give its name:
+| `deliver_2kg` | Sizes one concept |
+| `compare_concepts` | Compares four concepts, and prints what drives the order |
+| `corrections` | Sizes one concept, then again with a weighed wing and a measured drag |
 
 ```
 cargo run --release --example compare_concepts
 ```
 
+The functions have other names than in Python:
+
 | Python | Rust |
 |---|---|
+| `Study` | `sizing::Brief` |
 | `Study.solve` | `study::compare` |
 | `Study.size`, `sweep`, `Study.evaluate` | `sizing::size`, `sizing::sweep`, `sizing::evaluate` |
 | `Study.steps` | `steps::walk` |
 | `Study.sensitivities` | `study::sensitivities` |
 | `Study.corrected`, `Study.refine` | `Brief::correct`, `corrections::refine` |
-| `Study.score` | `goal::Goal::Highest` in `Brief::goal` |
+| `Study.score` | `Brief::goal`, with `goal::Goal::Highest` |
 
-To read the documentation of every type, run `cargo doc --open` in the repository.
+For the documentation of every type, run `cargo doc --open` in the repository.
 
-### Change a property
+### Change a material
 
-Materials, allowances, and stock sizes are properties in `data/materials.toml`. Each has a best estimate and a 90% range. To replace one, insert your own estimate before you size the aircraft:
+Rust also lets you change the materials, allowances, and stock sizes in `data/materials.toml`. Insert your own estimate, with its 90% range, before you size the aircraft:
 
 ```rust
 brief.properties.insert(
@@ -310,4 +321,4 @@ brief.properties.insert(
 )?;
 ```
 
-The name must be the same as in `data/materials.toml`. You cannot replace the numbers of the other data files in this way.
+Use a name from the file. `foam.density` is the `density` line under `[foam]`. A narrower range than the one in the file also narrows the range of the takeoff mass.

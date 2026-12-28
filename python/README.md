@@ -16,7 +16,7 @@ To check the installation, run the example:
 python python/examples/deliver.py
 ```
 
-It compares four layouts for a delivery flight, and prints a takeoff mass for each after a minute or two.
+It compares four concepts for a delivery flight, and prints a takeoff mass for each after a minute or two.
 
 ### Windows with the GNU toolchain
 

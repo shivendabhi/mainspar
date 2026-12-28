@@ -1,12 +1,12 @@
 # mainspar
 
-mainspar sizes small battery aircraft. You describe a mission, how you build, and the layouts you would consider. It works out the wing, tail, body, motor, propeller, and battery of the best aircraft for each layout.
+mainspar sizes small battery aircraft. You describe a mission, how you build, and the concepts you would consider, such as one motor or two. For each concept, mainspar works out the wing, tail, body, motor, propeller, and battery of the best aircraft.
 
 It is a library, for Python and Rust. Every result is data that you can plot, tabulate, or feed into your own study. You get the mass of each part, each source of drag, the losses in the motor, and the room left in each requirement.
 
 With mainspar you can:
 
-- compare layouts, and see whether the difference between them is larger than what you do not know yet
+- compare concepts, and see whether the difference between them is larger than what you do not know yet
 - work from the range equation to a finished aircraft one decision at a time, and keep the reason for each decision
 - look for the lightest aircraft, or for the highest value of a formula that you write
 - hold any dimension at a value you choose, and size the rest around it
@@ -15,7 +15,7 @@ With mainspar you can:
 
 ## Example
 
-Which layout should carry 2 kg over 100 km in one hour, against a wind of 5 m/s? `python/examples/deliver.py` compares four of them and prints the takeoff mass of each, with its 90% range:
+Which concept should carry 2 kg over 100 km in one hour, against a wind of 5 m/s? `python/examples/deliver.py` compares four of them and prints the takeoff mass of each, with its 90% range:
 
 ```
 Flaps, one motor          7.01 kg, 5.51 to 11.15
@@ -25,7 +25,7 @@ Plain wing, two motors    7.76 kg, 5.76 to 14.10
 Winner: none
 ```
 
-Flaps with one motor gives the lightest aircraft, but mainspar does not call it the winner. Its lead is small enough that a slightly better propeller or cleaner fittings on another layout could reverse the order. The result also names those inputs, so you know what to test first.
+Flaps with one motor gives the lightest aircraft, but mainspar does not call it the winner. Its lead is small enough that a better propeller on another concept, or less drag from fittings, could reverse the order. The result also names those inputs, so you know what to test first.
 
 ## Get started
 
@@ -44,7 +44,7 @@ To use the Rust library without Python, run an example with Cargo:
 cargo run --release --example deliver_2kg
 ```
 
-It sizes one layout in a few seconds and prints the aircraft, part by part.
+It sizes one concept in a few seconds and prints the aircraft, part by part.
 
 ## Documentation
 
@@ -52,7 +52,7 @@ It sizes one layout in a few seconds and prints the aircraft, part by part.
 - [How mainspar works](docs/how-it-works.md) explains the method, the models, and what this release covers.
 - The [reference](docs/reference.md) lists every input and result with its unit and default.
 - [Data sources](docs/data-sources.md) says where the numbers in `data/` come from.
-- [Contributing](CONTRIBUTING.md) covers the tests and the layout of the code.
+- [Contributing](CONTRIBUTING.md) covers the tests, and where to find things in the code.
 
 mainspar is for concept studies. Check a design with your own analysis and tests before you build or fly it.
 
