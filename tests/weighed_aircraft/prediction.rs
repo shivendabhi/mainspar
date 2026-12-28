@@ -17,7 +17,10 @@ pub fn weigh(airframe: &Airframe, properties: &Properties) -> Result<MassList<f6
         landing_gear: airframe.style.landing_gear,
     };
     let construction = style.construction(properties)?;
-    let (design, requirements) = (airframe.design(), airframe.requirements());
+    let (design, requirements) = (
+        airframe.design(construction.wing.stock_skin()),
+        airframe.requirements(),
+    );
     let equipment = [MassItem {
         name: "equipment".into(),
         mass: airframe.mass.equipment,

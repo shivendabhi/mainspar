@@ -40,6 +40,7 @@ fn aircraft<T: Scalar>(x: &[T]) -> (Design<T>, Flight<T>) {
             x: x[4],
             camber: x[5],
             washout: x[6],
+            skin: zero,
         },
         tail: Tail {
             surface: tail,

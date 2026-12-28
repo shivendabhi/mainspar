@@ -12,7 +12,7 @@ use serde::Deserialize;
 use crate::material::{Layup, Properties, PropertyError, Solid};
 use crate::structure::{
     Allowances, BodyConstruction, BoomConstruction, Construction, CrossSection, Formers, Plate,
-    PlateSize, Ribs, Skin, Spar, Strip, SurfaceConstruction, Truss,
+    PlateSize, Ribs, Skin, Spar, StressedSkin, Strip, SurfaceConstruction, Truss,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
@@ -78,6 +78,17 @@ impl Style {
 }
 
 impl WingStyle {
+    /// Thinnest and thickest skin that carries load, all layers together. The thinnest is one
+    /// light layer of carbon fabric for each face, or 1/32 in balsa.
+    pub(crate) fn skin_range(self) -> (f64, f64) {
+        let thinnest = match self {
+            Self::WoodRibs => 0.0008,
+            Self::CarbonSparRibs => 0.00024,
+            Self::Shell => 0.00012,
+        };
+        (thinnest, 10.0 * thinnest)
+    }
+
     fn construction(self, properties: &Properties) -> Result<SurfaceConstruction, PropertyError> {
         let film = film(properties)?;
         let ribs = Some(wood_ribs(properties)?);
@@ -88,31 +99,34 @@ impl WingStyle {
                 spar_joints: properties.get("practice.spar_joints")?,
                 ribs,
                 foam_core: None,
-                skins: vec![wood_sheeting(properties)?, film],
+                stressed_skin: Some(StressedSkin {
+                    name: SHEETING,
+                    laminate: Solid::named("balsa", properties)?,
+                    core: Layup::default(),
+                    coverage: properties.get("practice.wood_sheeting_coverage")?,
+                    stock_thickness: properties.get("practice.wood_sheeting")?,
+                }),
+                skins: vec![film],
                 strips: edges,
             },
-            Self::CarbonSparRibs => {
-                let face = laminate("practice.nose_box_fabric", properties)?;
-                let core = Layup::sheet(
-                    properties.get("balsa.density")?,
-                    properties.get("practice.nose_box_core")?,
-                );
-                SurfaceConstruction {
-                    spar: Some(carbon_spar(properties)?),
-                    spar_joints: properties.get("practice.spar_joints")?,
-                    ribs,
-                    foam_core: None,
-                    skins: vec![
-                        Skin {
-                            name: "nose box",
-                            layup: face + core + face,
-                            coverage: properties.get("practice.nose_box_coverage")?,
-                        },
-                        film,
-                    ],
-                    strips: edges,
-                }
-            }
+            Self::CarbonSparRibs => SurfaceConstruction {
+                spar: Some(carbon_spar(properties)?),
+                spar_joints: properties.get("practice.spar_joints")?,
+                ribs,
+                foam_core: None,
+                stressed_skin: Some(StressedSkin {
+                    name: "nose box",
+                    laminate: Solid::named("carbon_laminate", properties)?,
+                    core: Layup::sheet(
+                        properties.get("balsa.density")?,
+                        properties.get("practice.nose_box_core")?,
+                    ),
+                    coverage: properties.get("practice.nose_box_coverage")?,
+                    stock_thickness: properties.get("practice.nose_box_skin")?,
+                }),
+                skins: vec![film],
+                strips: edges,
+            },
             Self::Shell => shell_surface(properties)?,
         })
     }
@@ -126,6 +140,7 @@ impl TailStyle {
                 spar_joints: 0.0,
                 ribs: Some(wood_ribs(properties)?),
                 foam_core: None,
+                stressed_skin: None,
                 skins: vec![wood_sheeting(properties)?, film(properties)?],
                 strips: vec![
                     // Leading edge, trailing edge, and both sides of the hinge line.
@@ -242,9 +257,11 @@ fn wing_edges(properties: &Properties) -> Result<Vec<Strip>, PropertyError> {
     ])
 }
 
+const SHEETING: &str = "sheeting";
+
 fn wood_sheeting(properties: &Properties) -> Result<Skin, PropertyError> {
     Ok(Skin {
-        name: "sheeting",
+        name: SHEETING,
         layup: Layup::sheet(
             properties.get("balsa.density")?,
             properties.get("practice.wood_sheeting")?,
@@ -277,11 +294,14 @@ fn shell_surface(properties: &Properties) -> Result<SurfaceConstruction, Propert
         spar_joints: properties.get("practice.spar_joints")?,
         ribs: None,
         foam_core: Some(properties.get("foam.density")?),
-        skins: vec![Skin {
+        stressed_skin: Some(StressedSkin {
             name: "skin",
-            layup: laminate("practice.shell_wing_fabric", properties)?,
+            laminate: Solid::named("carbon_laminate", properties)?,
+            core: Layup::default(),
             coverage: 1.0,
-        }],
+            stock_thickness: properties.get("practice.shell_skin")?,
+        }),
+        skins: vec![],
         strips: vec![Strip {
             name: "hinge closeouts",
             linear_mass: 2.0

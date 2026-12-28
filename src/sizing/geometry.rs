@@ -46,6 +46,7 @@ impl Problem<'_> {
                 x: wing_x,
                 camber: unknowns.wing_camber,
                 washout: T::from(WASHOUT),
+                skin: unknowns.wing_skin,
             },
             tail: self.tail(unknowns.tail_span, fin_area, tail_arm),
             body: Body {

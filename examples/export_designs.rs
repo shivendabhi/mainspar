@@ -74,6 +74,7 @@ fn print(name: &str, aircraft: &Aircraft) {
             ("taper", wing.surface.tip_chord / wing.surface.root_chord),
             ("thickness", wing.surface.thickness_ratio),
             ("camber", wing.camber),
+            ("skin", wing.skin),
             ("wing_x", wing.x),
             ("tail_arm", design.tail.arm),
             ("tail_span", tail_span),

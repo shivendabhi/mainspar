@@ -48,6 +48,7 @@ fn max_lift_matches_naca_tn_1270() {
             x: 0.0,
             camber: 0.04,
             washout: tested.washout_degrees.to_radians(),
+            skin: 0.0,
         };
         let airspeed = 50.0;
         let air = Air {

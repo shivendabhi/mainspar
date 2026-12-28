@@ -118,7 +118,7 @@ impl From<Panel> for Surface<f64> {
 }
 
 impl Airframe {
-    pub fn design(&self) -> Design<f64> {
+    pub fn design(&self, skin: f64) -> Design<f64> {
         let (surface, fin) = match (self.tail.vee, self.tail.horizontal, self.tail.vertical) {
             (Some(vee), None, None) => (vee, None),
             (None, Some(horizontal), Some(vertical)) => (horizontal, Some(vertical.into())),
@@ -135,6 +135,7 @@ impl Airframe {
                 x: self.body.length * 0.4,
                 camber: 0.0,
                 washout: 0.0,
+                skin,
             },
             tail: Tail {
                 surface: surface.into(),

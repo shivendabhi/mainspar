@@ -16,8 +16,8 @@ use num_dual::gradient;
 const DESIGNS: usize = 1000;
 
 /// Takeoff mass, wing span, wing chord, wing thickness ratio, tail arm, tail span,
-/// tail chord, body length, body width, and boom diameter.
-const VARIABLES: usize = 10;
+/// tail chord, body length, body width, boom diameter, and wing skin thickness.
+const VARIABLES: usize = 11;
 type Point = [f64; VARIABLES];
 
 #[derive(Debug, Clone, Copy)]
@@ -42,7 +42,7 @@ fn halton(mut index: usize, base: usize) -> f64 {
 
 fn samples() -> impl Iterator<Item = Sample> {
     (1..=DESIGNS).map(|index| {
-        let mut bases = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29].into_iter();
+        let mut bases = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31].into_iter();
         let mut between = |low: f64, high: f64| {
             low + (high - low) * halton(index, bases.next().expect("one base for each choice"))
         };
@@ -68,6 +68,7 @@ fn samples() -> impl Iterator<Item = Sample> {
                 width * between(4.0, 9.0),
                 width,
                 width * 0.4,
+                between(0.0001, 0.001),
             ],
             taper: between(0.4, 1.0),
             vee_tail: index % 3 == 0,
@@ -97,6 +98,7 @@ fn design<T: Scalar>(x: &[T], sample: &Sample) -> Design<T> {
             x: x[7] * 0.4,
             camber: zero,
             washout: zero,
+            skin: x[10],
         },
         tail: Tail {
             surface: tail,
@@ -268,6 +270,8 @@ fn spars_sized_by_strength_follow_the_square_cube_law() {
             *value *= match index {
                 0 => K.powi(3),
                 3 => 1.0,
+                // Stress grows with size, and a skin that carries the same share must too.
+                10 => K.powi(2),
                 _ => K,
             };
         }

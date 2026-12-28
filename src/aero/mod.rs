@@ -24,6 +24,7 @@ use thiserror::Error;
 use zephyr_vlm::core::Vec3;
 
 pub use lattice::Grid;
+pub(crate) use section::half_thickness;
 pub use section::{Airfoil, Flap, SectionFlow, Sections};
 pub use stall::{Stall, WingStall};
 

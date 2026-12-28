@@ -73,6 +73,8 @@ unknowns! {
     wing_thickness,
     /// Height of the airfoil's camber line, divided by chord.
     wing_camber,
+    /// Thickness of the wing skin that carries load, all layers together.
+    wing_skin,
     /// Distance of the wing quarter chord behind the nose.
     wing_x,
     /// Distance from the wing quarter chord to the tail quarter chord.
@@ -179,6 +181,7 @@ impl Unknowns<Variable> {
             Lift::Plain => 0.09,
             Lift::Flapped => 0.12,
         };
+        let skin = brief.style.wing.skin_range();
         let (ratio, linear) = (Variable::ratio, Variable::linear);
         Self {
             airspeed: ratio((10.0, 80.0), (30.0, 45.0)),
@@ -192,6 +195,7 @@ impl Unknowns<Variable> {
             wing_thickness: ratio((thinnest, 0.18), (thinnest + 0.01, 0.16)),
             // The model of the greatest lift covers 2% camber and more.
             wing_camber: linear((0.02, 0.05), (0.025, 0.045), 0.05),
+            wing_skin: ratio(skin, (skin.0, 3.0 * skin.0)),
             wing_x: ratio((0.15, 4.0), (0.45, 0.8)),
             tail_arm: ratio((0.3, 6.0), (0.8, 1.5)),
             tail_span: ratio((0.15, 4.0), (0.5, 1.0)),

@@ -4,12 +4,14 @@ mod beam;
 mod body;
 mod boom;
 mod range;
+mod section;
 mod style;
 mod surface;
 
 pub use body::{BodyConstruction, CrossSection, Formers, Plate, PlateSize, Truss};
 pub use boom::{BoomConstruction, boom_slope};
 pub use range::mass_range;
+pub use section::StressedSkin;
 pub use style::{BodyStyle, Style, TailStyle, WingStyle};
 pub use surface::{Ribs, Skin, Spar, Strip, SurfaceConstruction, SurfaceLoads, surface_items};
 
@@ -67,6 +69,7 @@ pub fn mass_list<T: Scalar>(
         "wing",
         &design.wing.surface,
         &construction.wing,
+        design.wing.skin,
         wing_loads,
         wing_position,
     );
@@ -115,7 +118,14 @@ fn tail_items<T: Scalar>(
             max_tip_deflection: None,
         };
         let position = [x, zero, height];
-        let parts = surface_items(name, surface, &construction.tail, loads, position);
+        let parts = surface_items(
+            name,
+            surface,
+            &construction.tail,
+            T::from(construction.tail.stock_skin()),
+            loads,
+            position,
+        );
         finished(name, parts, construction.allowances)
     };
     let Some(fin) = &tail.fin else {
@@ -175,6 +185,7 @@ mod tests {
             spar_joints: 0.0,
             ribs: None,
             foam_core: None,
+            stressed_skin: None,
             skins: vec![Skin {
                 name: "skin",
                 layup: Layup { areal_mass: 0.5 },
@@ -188,6 +199,7 @@ mod tests {
                 x: 0.5,
                 camber: 0.0,
                 washout: 0.0,
+                skin: 0.0,
             },
             tail: Tail {
                 surface: surface(0.5, 0.2),

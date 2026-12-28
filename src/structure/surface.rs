@@ -5,7 +5,9 @@ use crate::design::Surface;
 use crate::loads::larger;
 use crate::mass::MassItem;
 use crate::material::{Layup, Solid};
+use crate::structure::StressedSkin;
 use crate::structure::beam::{HalfSpan, Station};
+use crate::structure::section::Section;
 
 /// Section area of a NACA four-digit airfoil, divided by thickness times chord.
 const AIRFOIL_FULLNESS: f64 = 0.685;
@@ -33,7 +35,7 @@ pub struct Ribs {
     pub solid_fraction: f64,
 }
 
-/// A covering on part of the outside of the surface.
+/// A covering that carries no load, on part of the outside of the surface.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Skin {
     pub name: &'static str,
@@ -58,8 +60,16 @@ pub struct SurfaceConstruction {
     pub ribs: Option<Ribs>,
     /// Density of the foam that fills the airfoil section.
     pub foam_core: Option<f64>,
+    pub stressed_skin: Option<StressedSkin>,
     pub skins: Vec<Skin>,
     pub strips: Vec<Strip>,
+}
+
+impl SurfaceConstruction {
+    /// Thickness of the stressed skin where nothing else sets it.
+    pub fn stock_skin(&self) -> f64 {
+        self.stressed_skin.map_or(0.0, |skin| skin.stock_thickness)
+    }
 }
 
 /// Loads on a surface, both halves together.
@@ -71,11 +81,13 @@ pub struct SurfaceLoads<T> {
     pub max_tip_deflection: Option<f64>,
 }
 
-/// Mass items for a surface with its quarter chord at `quarter_chord`.
+/// Mass items for a surface with its quarter chord at `quarter_chord`. The laminate of its
+/// stressed skin is `skin_thickness` thick.
 pub fn surface_items<T: Scalar>(
     component: &str,
     surface: &Surface<T>,
     construction: &SurfaceConstruction,
+    skin_thickness: T,
     loads: SurfaceLoads<T>,
     quarter_chord: [T; 3],
 ) -> Vec<MassItem<T>> {
@@ -86,9 +98,15 @@ pub fn surface_items<T: Scalar>(
         MassItem::calculated(format!("{component} {part}"), mass, position)
     };
 
+    let skin = construction.stressed_skin.as_ref();
     let mut items = Vec::new();
     if let Some(spar) = &construction.spar {
-        let mass = spar_mass(spar, surface, loads);
+        let mass = spar_mass(
+            spar,
+            skin.map(|skin| (skin, skin_thickness)),
+            surface,
+            loads,
+        );
         items.push(item("spar", mass, 0.0));
         if construction.spar_joints > 0.0 {
             items.push(item("spar joints", mass * construction.spar_joints, 0.0));
@@ -102,6 +120,11 @@ pub fn surface_items<T: Scalar>(
     if let Some(density) = construction.foam_core {
         let mass = section_area(surface) * surface.span * density;
         items.push(item("foam core", mass, 0.17));
+    }
+    if let Some(skin) = skin {
+        let areal_mass = skin_thickness * skin.laminate.density + skin.core.areal_mass;
+        let mass = wetted_area(surface) * areal_mass * skin.coverage;
+        items.push(item(skin.name, mass, 0.25));
     }
     for skin in &construction.skins {
         let mass = wetted_area(surface) * skin.layup.areal_mass * skin.coverage;
@@ -128,7 +151,12 @@ fn section_area<T: Scalar>(surface: &Surface<T>) -> T {
 }
 
 /// Mass of the spar on both sides.
-fn spar_mass<T: Scalar>(spar: &Spar, surface: &Surface<T>, loads: SurfaceLoads<T>) -> T {
+fn spar_mass<T: Scalar>(
+    spar: &Spar,
+    skin: Option<(&StressedSkin, T)>,
+    surface: &Surface<T>,
+    loads: SurfaceLoads<T>,
+) -> T {
     let Spar {
         caps,
         minimum_cap_area,
@@ -140,21 +168,32 @@ fn spar_mass<T: Scalar>(spar: &Spar, surface: &Surface<T>, loads: SurfaceLoads<T
     let max_deflection = loads
         .max_tip_deflection
         .map(|fraction| limit.length * fraction);
+    let skin = skin.map(|(skin, thickness)| (skin.laminate, thickness * skin.second_moment()));
+    let section = |station: &Station<T>| {
+        let chord = surface.chord_at(station.fraction);
+        Section::new(spar, skin, chord, chord * surface.thickness_ratio)
+    };
     let depth = |station: &Station<T>| {
         surface.chord_at(station.fraction) * surface.thickness_ratio * depth_ratio
     };
     let strong_enough = |station: &Station<T>| {
-        let force = station.moment * loads.safety_factor / depth(station);
-        larger(force / caps.strength, T::from(minimum_cap_area))
+        let area = section(station).cap_area_for_moment(station.moment * loads.safety_factor);
+        larger(area, T::from(minimum_cap_area))
     };
     let mut stiffening = T::from(1.0);
     if let Some(max) = max_deflection {
-        let deflection = limit.tip_deflection(|station| {
-            strong_enough(station) * depth(station).powi(2) * 0.5 * caps.modulus
-        });
+        let deflection =
+            limit.tip_deflection(|station| section(station).stiffness(strong_enough(station)));
         stiffening = larger(stiffening, deflection / max);
     }
-    let cap_mass = |station: &Station<T>| strong_enough(station) * stiffening * caps.density * 2.0;
+    // More stiffness everywhere, by the same factor, brings the tip to its limit. A pointed tip
+    // has no stiffness, and keeps `least`.
+    let cap_mass = |station: &Station<T>| {
+        let section = section(station);
+        let least = strong_enough(station);
+        let area = section.cap_area_for_stiffness(section.stiffness(least) * stiffening);
+        larger(area, least) * caps.density * 2.0
+    };
     let web_mass = |station: &Station<T>| {
         let web_shear = station.shear * loads.safety_factor / depth(station);
         let required = web_shear / web_laminate.strength;
@@ -209,7 +248,7 @@ mod tests {
             max_tip_deflection: Some(max_tip_deflection),
             ..LOADS
         };
-        spar_mass(spar, &WING, loads)
+        spar_mass(spar, None, &WING, loads)
     }
 
     #[test]
@@ -219,7 +258,7 @@ mod tests {
             limit: 1.0,
             ..LOADS
         };
-        let mass = spar_mass(&caps(1e-6), &WING, light);
+        let mass = spar_mass(&caps(1e-6), None, &WING, light);
         assert!((mass - 0.0064).abs() < 1e-9, "{mass}");
     }
 
@@ -228,7 +267,7 @@ mod tests {
         // Cap force is 1.5 M / 0.02 m. The integral of M over the half is half the
         // second moment of the load: 100 N * (1/3 + 1/4) / 2 / 2 = 14.583 N m2.
         // Mass = 4 caps * 1600 * 1.5 * 14.583 / (0.02 * 500e6) = 14.0 g.
-        let mass = spar_mass(&caps(0.0), &WING, LOADS);
+        let mass = spar_mass(&caps(0.0), None, &WING, LOADS);
         assert!((mass - 0.0140).abs() < 0.0001, "{mass}");
     }
 
@@ -237,10 +276,37 @@ mod tests {
         // At constant stress the curvature is constant: 2 * 500 MPa / 1.5 divided
         // by 100 GPa and 0.02 m is 0.3333 per metre, which moves the tip 166.7 mm.
         // A 50 mm limit needs 3.333 times the 14.0 g that strength needs.
-        let strong_enough = spar_mass(&caps(0.0), &WING, LOADS);
+        let strong_enough = spar_mass(&caps(0.0), None, &WING, LOADS);
         let mass = mass_within_deflection(&caps(0.0), 0.050);
         assert!((mass - 0.0467).abs() < 0.0004, "{mass}");
         assert_eq!(mass_within_deflection(&caps(0.0), 0.2), strong_enough);
+    }
+
+    /// The skin alone has 50 GPa * 0.275387 * 0.2 * 0.02^2 * 0.0002 = 220.3 N m2, and the tip
+    /// moves 50.3 mm. Half of that takes caps with as much stiffness again, of 11.02 mm2.
+    #[test]
+    fn caps_add_the_stiffness_that_the_skin_lacks() {
+        let skin = StressedSkin {
+            name: "skin",
+            laminate: Solid {
+                modulus: 50e9,
+                strength: 250e6,
+                ..CARBON
+            },
+            core: Layup::default(),
+            coverage: 1.0,
+            stock_thickness: 0.0002,
+        };
+        let mass = |max_tip_deflection| {
+            let loads = SurfaceLoads {
+                max_tip_deflection,
+                ..LOADS
+            };
+            spar_mass(&caps(0.0), Some((&skin, 0.0002)), &WING, loads)
+        };
+        let stiff = mass(Some(0.0503 / 2.0));
+        assert_eq!(mass(None), 0.0);
+        assert!((stiff - 0.0705).abs() < 0.0005, "{stiff}");
     }
 
     #[test]
@@ -253,7 +319,7 @@ mod tests {
             max_tip_deflection: Some(0.01),
             ..LOADS
         };
-        let mass = spar_mass(&caps(1e-6), &pointed, loads);
+        let mass = spar_mass(&caps(1e-6), None, &pointed, loads);
         assert!(mass.is_finite() && mass > 0.0);
     }
 
@@ -273,7 +339,7 @@ mod tests {
                 },
                 minimum_web_thickness,
             };
-            spar_mass(&spar, &WING, LOADS)
+            spar_mass(&spar, None, &WING, LOADS)
         };
         // At the thinnest 1 mm: 1.6 kg/m2 over 0.02 m by 2 m.
         assert!((mass(1e-3) - 0.064).abs() < 1e-9);
@@ -305,6 +371,7 @@ mod tests {
                 solid_fraction: 0.5,
             }),
             foam_core: Some(15.0),
+            stressed_skin: None,
             skins: vec![Skin {
                 name: "covering",
                 layup: Layup { areal_mass: 0.06 },
@@ -312,7 +379,7 @@ mod tests {
             }],
             strips: vec![],
         };
-        let items = surface_items("wing", &WING, &construction, LOADS, [0.0; 3]);
+        let items = surface_items("wing", &WING, &construction, 0.0, LOADS, [0.0; 3]);
         // Rib: 0.685 * 0.02 * 0.2 = 2.74e-3 m2, times 0.32 kg/m2, times 11, times half.
         assert!((items[0].mass - 4.822e-3).abs() < 1e-6);
         // Foam: 2.74e-3 m2 over 2 m at 15 kg/m3.

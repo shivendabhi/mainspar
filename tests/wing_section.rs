@@ -53,6 +53,7 @@ fn wing_section(properties: &Properties) -> Result<MassList<f64>, PropertyError>
         spar: None,
         spar_joints: 0.0,
         foam_core: None,
+        stressed_skin: None,
         ribs: Some(Ribs {
             // Six ribs.
             spacing: 0.1,
@@ -92,7 +93,7 @@ fn wing_section(properties: &Properties) -> Result<MassList<f64>, PropertyError>
         safety_factor: 1.0,
         max_tip_deflection: None,
     };
-    let mut items = surface_items("section", &surface, &construction, unloaded, [0.0; 3]);
+    let mut items = surface_items("section", &surface, &construction, 0.0, unloaded, [0.0; 3]);
     let parts: f64 = items.iter().map(|item| item.mass).sum();
     items.push(mainspar::mass::MassItem {
         name: "glue".into(),

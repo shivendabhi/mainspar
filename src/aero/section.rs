@@ -378,22 +378,24 @@ pub(super) fn camber_slope(x: f64) -> f64 {
     2.0 * (CAMBER_PEAK - x) / (part * part)
 }
 
+/// Distance from the camber line to the surface at a fraction of the chord, for a unit
+/// thickness.
+pub(crate) fn half_thickness(x: f64) -> f64 {
+    5.0 * (0.2969 * x.sqrt() + x * (-0.1260 + x * (-0.3516 + x * (0.2843 - 0.1015 * x))))
+}
+
 /// Airfoil outline from the trailing edge over the top to the trailing edge.
 fn outline(camber: f64, thickness_ratio: f64, flap: Flap) -> Vec<Point2> {
     const PANELS: i32 = 80;
     /// Chord fraction over which the outline bends at the hinge.
     const BEND: f64 = 0.06;
-    let half_thickness = |x: f64| {
-        let shape = 0.2969 * x.sqrt() + x * (-0.1260 + x * (-0.3516 + x * (0.2843 - 0.1015 * x)));
-        5.0 * thickness_ratio * shape
-    };
     let hinge_height = camber * camber_line(FLAP_HINGE);
     (-PANELS..=PANELS)
         .map(|i| {
             let angle = std::f64::consts::PI * f64::from(i) / f64::from(PANELS);
             let x = 0.5 * (1.0 - angle.cos());
             let side = if i <= 0 { 1.0 } else { -1.0 };
-            let y = camber * camber_line(x) + side * half_thickness(x);
+            let y = camber * camber_line(x) + side * thickness_ratio * half_thickness(x);
             let bent = ((x - FLAP_HINGE) / BEND + 0.5).clamp(0.0, 1.0);
             let turn = match flap {
                 Flap::Up => 0.0,
