@@ -29,7 +29,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "concept", "kg", "90% range", "behind", "90% range"
     );
     for contender in &study.ranked {
-        let (mass, behind) = (&contender.mass, &contender.behind);
+        let (mass, behind) = (&contender.merit, &contender.behind);
         println!(
             "{:24} {:>7.2} {:>7.2} to {:>5.2} {:>9.2} {:>7.2} to {:>5.2}{}",
             contender.entry.name,
@@ -39,7 +39,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             behind.value,
             behind.low,
             behind.high,
-            if contender.ties() { "" } else { "  heavier" }
+            if study.ties(contender) { "  tie" } else { "" }
         );
     }
     for failure in &study.failed {
@@ -50,8 +50,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         None if study.ranked.is_empty() => println!("\nNo concept flies this mission."),
         None if !study.is_tie() => println!("\nNo clear winner."),
         None => {
-            let tied: Vec<_> = study.ranked.iter().filter(|c| c.ties()).collect();
-            let names: Vec<_> = tied.iter().map(|c| c.entry.name.as_str()).collect();
+            let tied = study.ranked.iter().filter(|c| study.ties(c));
+            let names: Vec<_> = tied.map(|c| c.entry.name.as_str()).collect();
             println!("\nA tie between: {}.", names.join("; "));
         }
     }
@@ -70,13 +70,13 @@ fn explain(contender: &Contender) {
             driver.at_low, driver.at_high, driver.input
         );
     }
-    match &contender.costs {
-        Some(costs) => {
+    match &contender.sensitivities {
+        Some(sensitivities) => {
             println!("  kg for 1% more");
-            for cost in costs.iter().take(6) {
-                println!("  {:>7.3}  {}", cost.per_percent(), cost.name);
+            for sensitivity in sensitivities.iter().take(10) {
+                println!("  {:>7.3}  {}", sensitivity.per_percent(), sensitivity.name);
             }
         }
-        None => println!("  the mass does not change smoothly, so it has no costs"),
+        None => println!("  the mass does not change smoothly here"),
     }
 }

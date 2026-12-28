@@ -1,5 +1,8 @@
 /target/
 
+# Working scope, kept out of the published docs.
+/docs/new-tool-scope.md
+
 # Source reports belong to their authors. Commit numbers from them, never the files.
 *.pdf
 *.doc

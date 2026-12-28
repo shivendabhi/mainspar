@@ -1,14 +1,10 @@
-//! What a concept is, and the aircraft that sizing finds for one.
+//! What describes an aircraft: the concept, and the dimensions of its parts.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::Scalar;
-use crate::aero::{Flight, Stall};
-use crate::mass::MassList;
-use crate::power::OperatingPoint;
-use crate::sizing::Requirement;
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 pub enum Lift {
     /// A wing without flaps.
     #[default]
@@ -17,7 +13,7 @@ pub enum Lift {
     Flapped,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 pub enum Motors {
     /// In the nose.
     #[default]
@@ -35,7 +31,9 @@ impl Motors {
     }
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Deserialize)]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize, Serialize,
+)]
 #[serde(rename_all = "kebab-case")]
 pub enum TailShape {
     /// A horizontal tail and a fin.
@@ -45,37 +43,17 @@ pub enum TailShape {
 }
 
 /// One kind of aircraft. The default has a plain wing, one motor, and a conventional tail.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize)]
 pub struct Concept {
     pub lift: Lift,
     pub motors: Motors,
     pub tail: TailShape,
 }
 
-impl Concept {
-    /// What was chosen, and the choice in words for a report.
-    pub(crate) fn choices(self) -> [(&'static str, &'static str); 3] {
-        let Self { lift, motors, tail } = self;
-        let wing = match lift {
-            Lift::Plain => "without flaps",
-            Lift::Flapped => "with flaps",
-        };
-        let motors = match motors {
-            Motors::One => "one",
-            Motors::Two => "two",
-        };
-        let tail = match tail {
-            TailShape::Conventional => "horizontal and vertical",
-            TailShape::Vee => "V",
-        };
-        [("Wing", wing), ("Motors", motors), ("Tail", tail)]
-    }
-}
-
 /// The continuous choices.
 ///
 /// Positions are measured from the nose: x aft, y to the right, z up.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Design<T> {
     pub wing: Wing<T>,
     pub tail: Tail<T>,
@@ -84,7 +62,7 @@ pub struct Design<T> {
 }
 
 /// A straight-tapered lifting surface, from tip to tip.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Surface<T> {
     pub span: T,
     pub root_chord: T,
@@ -108,7 +86,7 @@ impl<T: Scalar> Surface<T> {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Wing<T> {
     pub surface: Surface<T>,
     /// Position of the quarter chord, which is straight across the span.
@@ -121,7 +99,7 @@ pub struct Wing<T> {
 
 /// A tail with one lifting surface and at most one fin. The aerodynamics, the structure, and
 /// the limits of the tail read only this, and take no account of the [`TailShape`].
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Tail<T> {
     /// The surface that trims the aircraft. Its span is measured along its halves.
     pub surface: Surface<T>,
@@ -149,7 +127,7 @@ impl<T: Scalar> Tail<T> {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Body<T> {
     pub length: T,
     pub width: T,
@@ -161,7 +139,7 @@ pub struct Body<T> {
 /// Average perimeter of a body divided by its largest one.
 pub(crate) const BODY_FULLNESS: f64 = 0.8;
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Boom<T> {
     /// Booms that share the tail load equally.
     pub count: u32,
@@ -172,14 +150,14 @@ pub struct Boom<T> {
 
 /// One battery drives every motor. All motors are the same, and so are all
 /// propellers.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Power<T> {
     pub motor: Motor<T>,
     pub propeller: Propeller<T>,
     pub battery: Battery<T>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Motor<T> {
     pub mass: T,
     /// Torque for each ampere, in newton metres. It is also the voltage for each
@@ -187,81 +165,18 @@ pub struct Motor<T> {
     pub torque_constant: T,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Propeller<T> {
     pub diameter: T,
     /// Distance that the blade angles would screw forward in one turn.
     pub pitch: T,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Battery<T> {
     pub mass: T,
     /// Voltage of the full pack with no current.
     pub voltage: T,
-}
-
-/// The forces, powers, and energy that the demands of the mission are checked with.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Performance<T> {
-    /// In cruise, in newtons.
-    pub lift: T,
-    pub drag: Drag<T>,
-    pub stall: Stall<T>,
-    /// Shaft speeds are in radians per second.
-    pub cruise_shaft_speed: T,
-    pub cruise_power: OperatingPoint<T>,
-    pub climb_shaft_speed: T,
-    pub climb_power: OperatingPoint<T>,
-    /// Energy of the full battery, in joules.
-    pub stored_energy: T,
-}
-
-/// Drag of the whole aircraft in cruise, in newtons.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Drag<T> {
-    pub induced: T,
-    /// Airfoil drag of the wing, tail, and fin.
-    pub surfaces: T,
-    pub body: T,
-    pub fittings: T,
-    pub flap_gaps: T,
-    /// Housings of motors on the wing.
-    pub pods: T,
-}
-
-impl<T: Scalar> Drag<T> {
-    pub fn total(&self) -> T {
-        self.induced + self.surfaces + self.body + self.fittings + self.flap_gaps + self.pods
-    }
-}
-
-/// The lightest aircraft of a concept.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Sized {
-    pub design: Design<f64>,
-    /// The parts, with the known masses in place. They add up to the takeoff mass.
-    pub masses: MassList<f64>,
-    /// The parts without known masses, for [`MassUpdates::new`](crate::updates::MassUpdates::new).
-    pub calculated: MassList<f64>,
-    pub cruise: Flight<f64>,
-    pub performance: Performance<f64>,
-    pub requirements: Vec<Requirement<f64>>,
-    /// Dimensions that stopped at the edge of what the models cover. They hold the design
-    /// back as much as a requirement does.
-    pub at_model_limit: Vec<&'static str>,
-}
-
-/// What [`size`](crate::sizing::size) finds.
-#[derive(Debug, Clone, PartialEq)]
-pub enum Outcome {
-    Solved(Box<Sized>),
-    /// No aircraft of the concept flies the mission.
-    DoesNotClose {
-        /// The demands of the mission that the closest aircraft misses, and by how much. It is
-        /// empty when the search finds no aircraft even without them.
-        limiting: Vec<Requirement<f64>>,
-    },
 }
 
 #[cfg(test)]

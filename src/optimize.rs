@@ -33,8 +33,7 @@ pub struct Minimum {
     pub values: Values,
 }
 
-/// The best point that meets every constraint, or `None` when the search finds none,
-/// and the number of points that it evaluated.
+/// The best point that meets every constraint, or `None` when the search finds none.
 ///
 /// `evaluate` gives `None` where the function has no value.
 pub fn minimize(
@@ -42,29 +41,26 @@ pub fn minimize(
     start: &[f64],
     bounds: &[(f64, f64)],
     max_evaluations: usize,
-) -> (Option<Minimum>, usize) {
-    let Some(first) = evaluate(start) else {
-        return (None, 1);
-    };
+) -> Option<Minimum> {
+    let first = evaluate(start)?;
     let constraint_count = first.constraints.len();
-    let search = Search {
+    let cache = Cache {
         evaluate,
         latest: RefCell::new((start.to_vec(), Some(first))),
         best: RefCell::new(None),
-        evaluations: RefCell::new(1),
     };
-    search.keep_best();
+    cache.keep_best();
 
     let objective = |x: &[f64], gradient: Option<&mut [f64]>, (): &mut ()| {
-        search.at(x, gradient, |values| {
+        cache.value(x, gradient, |values| {
             (values.objective, &values.objective_gradient)
         })
     };
     let constraints: Vec<_> = (0..constraint_count)
         .map(|index| {
-            let search = &search;
+            let cache = &cache;
             move |x: &[f64], gradient: Option<&mut [f64]>, (): &mut ()| {
-                let value = search.at(x, gradient, |values| {
+                let value = cache.value(x, gradient, |values| {
                     (
                         values.constraints[index],
                         &values.constraint_gradients[index],
@@ -95,11 +91,7 @@ pub fn minimize(
         max_evaluations,
         Some(stop),
     );
-    let best = search.best.take();
-    (
-        best.map(|(x, values)| Minimum { x, values }),
-        search.evaluations.take(),
-    )
+    cache.best.take()
 }
 
 /// How fast the smallest objective rises when each constraint becomes harder to meet,
@@ -229,17 +221,19 @@ fn least_squares_above_zero(a: &DMatrix<f64>, b: &DVector<f64>) -> Option<DVecto
     None
 }
 
-/// `slsqp` asks for the objective and each constraint one by one, but they are all
-/// calculated together.
-struct Search<F> {
+/// The callbacks of `slsqp` ask for the objective and each constraint one at a time,
+/// while one evaluation gives them all. So they read from the last evaluation, and every
+/// new one is compared with the best point so far.
+struct Cache<F> {
     evaluate: F,
+    /// The last point, with `None` where it has no value.
     latest: RefCell<(Vec<f64>, Option<Values>)>,
-    best: RefCell<Option<(Vec<f64>, Values)>>,
-    evaluations: RefCell<usize>,
+    best: RefCell<Option<Minimum>>,
 }
 
-impl<F: Fn(&[f64]) -> Option<Values>> Search<F> {
-    fn at(
+impl<F: Fn(&[f64]) -> Option<Values>> Cache<F> {
+    /// One function of the values at `x`, as `slsqp` wants it.
+    fn value(
         &self,
         x: &[f64],
         gradient: Option<&mut [f64]>,
@@ -247,7 +241,6 @@ impl<F: Fn(&[f64]) -> Option<Values>> Search<F> {
     ) -> f64 {
         if self.latest.borrow().0 != x {
             *self.latest.borrow_mut() = (x.to_vec(), (self.evaluate)(x));
-            *self.evaluations.borrow_mut() += 1;
             self.keep_best();
         }
         match &self.latest.borrow().1 {
@@ -275,9 +268,12 @@ impl<F: Fn(&[f64]) -> Option<Values>> Search<F> {
         let mut best = self.best.borrow_mut();
         let better = best
             .as_ref()
-            .is_none_or(|(_, best)| values.objective < best.objective);
+            .is_none_or(|best| values.objective < best.values.objective);
         if better && values.worst_violation() <= TOLERANCE {
-            *best = Some((x.clone(), values.clone()));
+            *best = Some(Minimum {
+                x: x.clone(),
+                values: values.clone(),
+            });
         }
     }
 }
@@ -302,9 +298,7 @@ mod tests {
 
     #[test]
     fn finds_a_published_minimum() {
-        let best = minimize(|x| Some(rosenbrock(x)), &[-1.0, 1.0], &BOUNDS, 200)
-            .0
-            .unwrap();
+        let best = minimize(|x| Some(rosenbrock(x)), &[-1.0, 1.0], &BOUNDS, 200).unwrap();
         assert!((best.values.objective - 0.0456748).abs() < 1e-6);
         assert!((best.x[0] - 0.786415).abs() < 1e-4);
         assert!((best.x[1] - 0.617698).abs() < 1e-4);
@@ -320,7 +314,7 @@ mod tests {
                 values.constraints[0] -= room;
                 Some(values)
             };
-            minimize(moved, &[-1.0, 1.0], &BOUNDS, 200).0.unwrap()
+            minimize(moved, &[-1.0, 1.0], &BOUNDS, 200).unwrap()
         };
         let best = lowest(0.0);
         let multipliers = multipliers(&best.values, &best.x, &BOUNDS).unwrap();
@@ -331,7 +325,7 @@ mod tests {
     #[test]
     fn steps_back_from_points_without_a_value() {
         let with_a_gap = |x: &[f64]| (x[1] < 0.9).then(|| rosenbrock(x));
-        let best = minimize(with_a_gap, &[-0.5, 0.8], &BOUNDS, 200).0.unwrap();
+        let best = minimize(with_a_gap, &[-0.5, 0.8], &BOUNDS, 200).unwrap();
         assert!((best.values.objective - 0.0456748).abs() < 1e-6);
     }
 
@@ -342,7 +336,7 @@ mod tests {
             values.constraints[0] += 2.0;
             Some(values)
         };
-        assert_eq!(minimize(impossible, &[0.1, 0.1], &BOUNDS, 200).0, None);
+        assert_eq!(minimize(impossible, &[0.1, 0.1], &BOUNDS, 200), None);
     }
 
     #[test]

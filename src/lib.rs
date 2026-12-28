@@ -4,19 +4,23 @@
 //!
 //! Describe the mission in a [`Brief`](sizing::Brief). Then use one of these functions:
 //!
-//! - [`sizing::size`] finds the lightest aircraft of one concept.
+//! - [`sizing::size`] finds the best aircraft of one concept, and [`sizing::sweep`] does so
+//!   for a list of briefs.
+//! - [`steps::walk`] arrives at an aircraft one decision at a time.
 //! - [`study::compare`] sizes several concepts and ranks them, with 90% ranges.
-//! - [`report::html`] writes the comparison as a page.
+//! - [`study::sensitivities`] says how much each number that went in matters.
+//! - [`corrections::refine`] corrects the models with better numbers.
 //!
 //! ```no_run
 //! use mainspar::aero::{Aerodynamics, Grid};
-//! use mainspar::design::{Concept, Outcome};
+//! use mainspar::corrections::Corrections;
+//! use mainspar::design::Concept;
+//! use mainspar::goal::Goal;
 //! use mainspar::material::Properties;
 //! use mainspar::mission::{Mission, Payload, Rules};
 //! use mainspar::power::PowerModel;
-//! use mainspar::sizing::{Avionics, Brief, Models, size};
+//! use mainspar::sizing::{Avionics, Brief, Models, Outcome, Unknowns, size};
 //! use mainspar::structure::{BodyStyle, Style, TailStyle, WingStyle};
-//! use mainspar::updates::MassUpdates;
 //!
 //! # fn main() -> Result<(), Box<dyn std::error::Error>> {
 //! let brief = Brief {
@@ -34,7 +38,10 @@
 //!         altitude: 0.0,
 //!         temperature: 288.15,
 //!         battery_reserve: 0.2,
+//!         max_takeoff_mass: None,
+//!         max_wing_span: None,
 //!     },
+//!     goal: Goal::Lightest,
 //!     rules: Rules::default(),
 //!     style: Style {
 //!         wing: WingStyle::Shell,
@@ -49,7 +56,8 @@
 //!         flap_mass: 0.08,
 //!     },
 //!     battery_voltage: 25.2,
-//!     updates: MassUpdates::default(),
+//!     fixed: Unknowns::default(),
+//!     corrections: Corrections::default(),
 //! };
 //! let models = Models {
 //!     aerodynamics: Aerodynamics::new(Grid::COARSE)?,
@@ -64,18 +72,22 @@
 //! ```
 
 pub mod aero;
+pub mod corrections;
 pub mod design;
+#[cfg(test)]
+mod fixtures;
+pub mod goal;
 pub mod loads;
 pub mod mass;
 pub mod material;
 pub mod mission;
-pub mod optimize;
+mod optimize;
+mod parallel;
 pub mod power;
-pub mod report;
 pub mod sizing;
+pub mod steps;
 pub mod structure;
 pub mod study;
-pub mod updates;
 
 use num_dual::DualNum;
 

@@ -1,6 +1,6 @@
 # Size aircraft for your mission
 
-This guide shows how to describe a mission, compare concepts, and read the result. It uses Python first. [Use mainspar from Rust](#use-mainspar-from-rust) shows the same steps in Rust.
+This guide shows how to describe a mission, compare concepts, and run your own studies. It uses Python. The Rust library does the same, and [Use mainspar from Rust](#use-mainspar-from-rust) shows where to start.
 
 Before you start, [install the Python package](../python/README.md).
 
@@ -41,21 +41,20 @@ print("Winner:", result.winner)
 
 for contender in result.ranked:
     print(f"\n{contender.name}")
-    print(f"  takeoff mass {contender.mass.value:.2f} kg")
-    print(f"  range        {contender.mass.low:.2f} to {contender.mass.high:.2f} kg")
-    print(f"  wing         {contender.wing_span:.2f} m span, {contender.wing_area:.2f} m2")
-    print(f"  airspeed     {contender.airspeed:.1f} m/s")
-    print(f"  battery      {contender.masses['battery']:.2f} kg")
-    print(f"  controlled by {', '.join(contender.controlling)}")
+    aircraft, mass = contender.aircraft, contender.merit
+    print(f"  takeoff mass {mass.value:.2f} kg")
+    print(f"  range        {mass.low:.2f} to {mass.high:.2f} kg")
+    print(f"  wing         {aircraft.flown.wing_span:.2f} m span, {aircraft.flown.wing_area:.2f} m2")
+    print(f"  airspeed     {aircraft.flown.airspeed:.1f} m/s")
+    print(f"  battery      {aircraft.masses['battery']:.2f} kg")
+    print(f"  controlled by {', '.join(aircraft.controlling)}")
 
 for failure in result.failed:
     print(f"\n{failure.name} does not fly the mission")
-    for requirement, share in failure.limiting.items():
-        print(f"  misses {requirement} by {share:.1%}")
+    for requirement in failure.limiting:
+        print(f"  misses {requirement.name} by {requirement.excess:.1%}")
     for change in failure.flies_with:
         print(f"  flies with {change}")
-
-result.report("my-report.html")
 ```
 
 All quantities are in SI units: metres, kilograms, seconds, watts, volts, and kelvin. The [reference](reference.md) explains each input.
@@ -117,7 +116,9 @@ Plain wing
 
 **The winner** is `None` here, because the three concepts tie. `contender.ties` is `True` for each of them. The result cannot tell you which one is lightest, so choose by cost, ease of building, or what you know already.
 
-**The controlling requirements** have no room left. The [reference](reference.md#requirements) explains each of them. If you relax one of them, the aircraft can get lighter. `contender.costs` holds the change of takeoff mass, in kilograms, for one more unit of each requirement.
+**The controlling requirements** have no room left. The [reference](reference.md#requirements) explains each of them. If you relax one of them, the aircraft can get lighter. [See what matters](#see-what-matters) shows by how much.
+
+**To settle a tie,** look at the first entries of `contender.drivers`. They show which measurement tells you the most about the order, such as a test of your propeller.
 
 ### When a concept does not fly the mission
 
@@ -141,40 +142,128 @@ Flaps and V tail does not fly the mission
   flies with surface.section_drag at its low end
 ```
 
-`limiting` names the requirements in the way. It also gives the share by which the closest aircraft misses each of them. Relax one of these requirements first.
+`limiting` holds the requirements in the way, and how far the closest aircraft misses each of them. Relax one of these requirements first.
 
 `flies_with` lists the uncertain inputs that would let the concept fly. In this example, each concept could fly the mission if its fittings had as little drag as the low end of the range. When `flies_with` is empty and `limiting` is not, no single input makes the concept fly.
 
-## Read the report
+## Size one concept
 
-`result.report("my-report.html")` writes one HTML file that you can open in any browser. Each number has a small letter:
+`size` finds the best aircraft of one concept, without ranges. It takes a few seconds.
 
-- **C** is calculated by the models.
-- **S** comes from a source, such as your brief.
-- **E** is an estimate with a range.
+```python
+concept = Concept("Flaps", flaps=True, motors=1)
+aircraft = study.size(concept)
+```
 
-Point at a number to see its source or its range. The report has these sections:
+The result is an `Aircraft`, or a `NoAircraft` when the concept does not fly the mission. The aircraft holds everything that the models worked out: the dimensions, the mass and place of each part, the drag by source, the power and its losses, and every requirement. The [reference](reference.md#aircraft) lists the fields.
 
-| Section | What it tells you |
-|---|---|
-| The first table | The takeoff mass of each concept, and whether the difference from the lightest is larger than the uncertainty |
-| Concepts that do not fly this mission | What is in the way. The section appears only when a concept fails |
-| What was compared | The concepts, and how they are built |
-| What you asked for, and what it costs | The change of takeoff mass when each requirement gets 1% larger |
-| What holds each design back | The requirements with no room left, and the room in the others |
-| How the mass changes with the mission | The takeoff mass when the three most expensive numbers of the mission change by up to 20% |
-| Checks to redo by hand | The stall, climb, battery, and weight, step by step |
-| What the order depends on | The uncertain inputs that move the difference between two concepts the most |
-| Other inputs | The rest of your brief |
+Look at `aircraft.at_model_limit` too. It names the numbers that stopped at the edge of what the models cover. A better aircraft may lie past that edge, but mainspar does not look there.
 
-Two parts of the report help you to decide what to do next:
+## Arrive at an aircraft step by step
 
-- **To settle a tie,** look at the first rows of "What the order depends on". They show which measurement tells you the most about the order, such as a test of your propeller.
-- **To check whether the design is at the edge of the models,** look at "Dimensions at the edge of what the models cover". A design could be lighter past that edge, but mainspar does not look there.
+`steps` goes from the range equation to the aircraft one decision at a time, and keeps a record. It takes about a minute. [How mainspar works](how-it-works.md#arrive-at-an-aircraft-step-by-step) explains the steps.
+
+```python
+steps = study.steps(concept, guesses={"lift_to_drag": 14.0})
+
+for decision in steps.decisions:
+    print(decision.name)
+    for trial in decision.trials:
+        if trial.aircraft is not None:
+            print(f"  {trial.value:.3f}  {trial.aircraft.takeoff_mass:.3f} kg")
+
+print(steps.gap)
+```
+
+Each trial holds a whole aircraft, so you can show why a value is better: less drag, a lighter spar, or a smaller battery. `steps.gap` compares the last aircraft with the one from solving everything together.
+
+If `steps.first` is `None`, the mission does not close with the guesses. Start again from [other guesses](reference.md#steps), or with an easier mission.
+
+## Fix a dimension
+
+Put any number that sizing finds in `fixed`, and mainspar sizes the rest around it. The names are those in `aircraft.unknowns`.
+
+```python
+from dataclasses import replace
+
+from mainspar import sweep
+
+studies = [replace(study, fixed={"wing_span": span}) for span in (1.4, 1.6, 1.8, 2.0)]
+aircraft = sweep(studies, concept)
+```
+
+`sweep` sizes one aircraft for each study. The studies can differ in any number, such as the distance or the stall speed. Put them in an order in which the aircraft changes little by little.
+
+To see what an aircraft does with other dimensions, without sizing it again, use `evaluate`. Its requirements tell what the aircraft misses.
+
+```python
+longer = study.evaluate(concept, aircraft[1].unknowns | {"wing_span": 1.7})
+```
+
+## Choose what is best
+
+Without a score, mainspar looks for the least takeoff mass. For anything else, write a formula. This study looks for the longest flight at up to 3 kg:
+
+```python
+from mainspar import Score
+
+longest = replace(
+    study,
+    mission=replace(study.mission, max_takeoff_mass=3.0, time_limit=24 * 3600),
+    score=Score(lambda flown: flown.flight_time, distance=(10e3, 500e3)),
+)
+```
+
+- **The formula** takes a [`Flown`](reference.md#flown) and gives a number above zero. More is better. It must change smoothly, so use the distance and not the number of whole laps.
+- **`distance`** and **`payload_mass`** in a score open a range for the search. Without them, the values in the mission hold.
+- **A limit** keeps the aircraft from growing without end. Use `max_takeoff_mass` or `max_wing_span` in the mission.
+
+Every method takes the score into account, and `contender.merit` is then the score.
+
+## See what matters
+
+`sensitivities` gives the change of the takeoff mass or the score with each number that went in. The design adapts to the change.
+
+```python
+best = study.size(concept)
+for sensitivity in study.sensitivities(concept, best)[:10]:
+    print(f"{sensitivity.per_percent:+.4f} kg for 1% more {sensitivity.name}")
+```
+
+The list covers the numbers of the mission and the rules, and the uncertain inputs of the models, such as `battery.energy_per_mass`. The largest change comes first. A comparison gives the same list in `contender.sensitivities`.
+
+## Use better numbers
+
+When you weigh a part, measure the drag, or run a more exact program, give the number to mainspar. The models then agree with it, and the rest of the aircraft adapts.
+
+```python
+weighed = study.corrected(concept, best, {"wing": 0.38, "drag": 2.7}, source="workshop")
+second = weighed.size(concept)
+```
+
+The numbers belong to the aircraft that you give, which is `best` here. The second aircraft is a little different, so its wing has a different mass. Get better numbers for that aircraft too, and correct again. The further an aircraft is from the ones that you checked, the less a correction says about it, so away from them a correction changes by a factor of 1.5 at most.
+
+You can correct:
+
+- `"drag"` of the whole aircraft in cruise, in newtons
+- `"stall lift"`, the most that the aircraft can lift at the stall speed, in newtons
+- `"energy"` that the flight takes out of the battery, in joules, with the propeller at the speed that holds the airspeed
+- the mass of any part, such as `"wing skin"`, or of a whole component, such as `"wing"`
+
+If a program can work out the better numbers, `refine` goes around until the takeoff mass or the score stays the same:
+
+```python
+def better(design):
+    return {"drag": my_drag_program(design)}
+
+rounds, corrected = study.refine(concept, better, source="my program")
+```
+
+`design` holds the unknowns of an aircraft. In each round, `refine` also asks for a few designs next to the aircraft. That corrects how the drag changes with the wing span, the wing chord, the airfoil thickness, and the airspeed. To choose other dimensions, use `along`.
 
 ## Use mainspar from Rust
 
-The Rust library has the same models as the Python package. In Rust you can also use masses that you know, and change the properties of materials.
+The Python package is a thin layer over the Rust library. In Rust you can also change the properties of materials.
 
 The crate is not on crates.io. Clone the repository next to your project, and add it to your `Cargo.toml`:
 
@@ -191,7 +280,7 @@ The examples are the best starting point. Copy the brief in `examples/common/mod
 |---|---|
 | `deliver_2kg` | Sizes one concept with `sizing::size` |
 | `compare_concepts` | Compares four concepts with `study::compare` |
-| `known_masses` | Sizes one concept again with masses that are known |
+| `corrections` | Sizes one concept again with a weighed wing and a measured drag |
 
 To run an example, give its name:
 
@@ -199,55 +288,16 @@ To run an example, give its name:
 cargo run --release --example compare_concepts
 ```
 
-To write the report from a study, call `report::html`:
-
-```rust
-let study = compare(&brief, &entries, &models, 16)?;
-std::fs::write("report.html", report::html(&brief, &study, &models)?)?;
-```
+| Python | Rust |
+|---|---|
+| `Study.solve` | `study::compare` |
+| `Study.size`, `sweep`, `Study.evaluate` | `sizing::size`, `sizing::sweep`, `sizing::evaluate` |
+| `Study.steps` | `steps::walk` |
+| `Study.sensitivities` | `study::sensitivities` |
+| `Study.corrected`, `Study.refine` | `Brief::correct`, `corrections::refine` |
+| `Study.score` | `goal::Goal::Highest` in `Brief::goal` |
 
 To read the documentation of every type, run `cargo doc --open` in the repository.
-
-### Use a mass that you know
-
-After you weigh a part, or choose a motor from a data sheet, give its mass to mainspar. The rest of the aircraft adapts to it.
-
-1. Size the aircraft without known masses.
-2. Make a `KnownMass` for each part, from the list in `calculated`:
-
-   ```rust
-   let known = vec![KnownMass {
-       part: "wing".to_owned(),
-       mass: 1.20,
-       source: SourceId("workshop scale".to_owned()),
-   }];
-   ```
-
-3. Put the known masses in the brief, and size the aircraft again:
-
-   ```rust
-   brief.updates = MassUpdates::new(&first.calculated, known)?;
-   ```
-
-A part is one line of the mass list, such as `wing spar`, or a whole component, such as `wing`.
-
-The `known_masses` example does this for a wing and a motor. It prints this result:
-
-```
-calculated: 7.41 kg
-  0.068  wing spar
-  0.017  wing spar joints
-  0.382  wing foam core
-  0.433  wing skin
-  0.094  wing hinge closeouts
-  0.060  wing glue
-  0.303  motors
-with known masses: 7.65 kg
-  1.242  wing
-  0.296  motors
-```
-
-The new wing weighs 1.242 kg and not the 1.20 kg that was given. The known mass belongs to the wing of the first design. The heavier aircraft needs a larger wing, and the known mass grows in the same proportion as the calculated one.
 
 ### Change a property
 

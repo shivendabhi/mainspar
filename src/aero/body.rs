@@ -35,8 +35,8 @@ fn part_drag_area<T: Scalar>(length: T, diameter: T, wetted_area: T, flight: &Fl
 
 /// Nose-up moment for each radian of angle of attack, divided by dynamic pressure.
 ///
-/// Munk's result for a slender body, which is twice its volume. It leaves out the
-/// wing's upwash, and gives a short body slightly too much moment.
+/// Munk's result for a slender body alone, without the upwash of the wing. It is
+/// twice the volume of the body.
 pub(super) fn upsetting_moment<T: Scalar>(body: &Body<T>) -> T {
     let section = body.width * body.height * (BODY_FULLNESS * BODY_FULLNESS);
     section * body.length * 2.0
@@ -110,7 +110,8 @@ mod tests {
 
     /// NACA Technical Note 614, figure 5, for six polished round bodies 40 inches long and
     /// 8 inches wide. The limits are the least and the greatest drag of the six, divided
-    /// by frontal area. Smooth air flows over part of these bodies, so the model is high.
+    /// by frontal area. Smooth air flows over part of these bodies, and the model takes a
+    /// turbulent boundary layer, so it gives more drag than each of them.
     #[test]
     fn drag_is_not_below_polished_round_bodies() {
         let body = plain_body(40.0, 8.0, 8.0);

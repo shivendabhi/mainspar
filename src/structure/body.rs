@@ -1,12 +1,12 @@
-//! Mass of the body and of a separate tail boom.
+//! Mass of the body.
 
 use std::f64::consts::{PI, SQRT_2};
 
 use crate::Scalar;
-use crate::design::{Body, Boom};
-use crate::mass::{Basis, MassItem};
-use crate::material::{Layup, Solid};
-use crate::structure::surface::{Gauge, Pitch};
+use crate::design::{BODY_FULLNESS, Body};
+use crate::mass::MassItem;
+use crate::material::Layup;
+use crate::structure::surface::count_at_spacing;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CrossSection {
@@ -50,8 +50,6 @@ pub struct BodyConstruction {
     pub shell: Layup,
     /// Laps, flanges, and doublers, divided by the shell mass.
     pub shell_joints: f64,
-    /// Average perimeter divided by the largest perimeter.
-    pub fullness: f64,
     pub truss: Option<Truss>,
     pub formers: Option<Formers>,
     pub plates: Vec<Plate>,
@@ -69,7 +67,8 @@ pub struct Truss {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Formers {
-    pub pitch: Pitch,
+    /// Distance from one former to the next.
+    pub spacing: f64,
     pub layup: Layup,
     /// Share of the section that is not cut away.
     pub solid_fraction: f64,
@@ -92,27 +91,15 @@ pub enum PlateSize {
     Square(f64),
 }
 
-#[derive(Debug, Clone, PartialEq)]
-pub struct BoomConstruction {
-    pub laminate: Solid,
-    /// Laminate thickness, without any core.
-    pub wall: Gauge,
-    pub core: Layup,
-}
-
+/// The lines of the body, before glue.
 pub(super) fn body_items<T: Scalar>(
     body: &Body<T>,
     construction: &BodyConstruction,
 ) -> Vec<MassItem<T>> {
     let position = [body.length * 0.5, T::from(0.0), T::from(0.0)];
-    let item = |name: &'static str, mass: T| MassItem {
-        name: name.into(),
-        mass,
-        position,
-        basis: Basis::Calculated,
-    };
+    let item = |name: &'static str, mass: T| MassItem::calculated(name, mass, position);
     let section = construction.cross_section;
-    let perimeter = section.perimeter(body.width, body.height) * construction.fullness;
+    let perimeter = section.perimeter(body.width, body.height) * BODY_FULLNESS;
     let shell = perimeter * body.length * construction.shell.areal_mass;
     let mut items = vec![item("body shell", shell)];
     if construction.shell_joints > 0.0 {
@@ -128,8 +115,8 @@ pub(super) fn body_items<T: Scalar>(
         items.push(item("body posts and diagonals", webs * truss.density));
     }
     if let Some(formers) = &construction.formers {
-        let area = section.area(body.width, body.height) * construction.fullness.powi(2);
-        let count = formers.pitch.count(body.length);
+        let area = section.area(body.width, body.height) * BODY_FULLNESS.powi(2);
+        let count: T = count_at_spacing(body.length, formers.spacing);
         let mass = area * count * formers.layup.areal_mass * formers.solid_fraction;
         items.push(item("body formers", mass));
     }
@@ -142,48 +129,6 @@ pub(super) fn body_items<T: Scalar>(
         items.push(item(plate.name, area * plate.layup.areal_mass));
     }
     items
-}
-
-/// Wall at the front of each boom, for `tip_load`, the ultimate load on their rear end.
-fn boom_wall<T: Scalar>(boom: &Boom<T>, construction: &BoomConstruction, tip_load: T) -> T {
-    let moment = tip_load * boom.length / f64::from(boom.count);
-    let front_area = boom.front_diameter.powi(2) * PI * 0.25;
-    construction
-        .wall
-        .thickness(moment / (front_area * construction.laminate.strength))
-}
-
-/// Angle in radians that the rear end of the booms turns through under `limit_load`.
-pub(super) fn boom_slope<T: Scalar>(
-    boom: &Boom<T>,
-    construction: &BoomConstruction,
-    limit_load: T,
-    safety_factor: f64,
-) -> T {
-    let wall = boom_wall(boom, construction, limit_load * safety_factor);
-    let mean_radius = (boom.front_diameter + boom.rear_diameter) * 0.25;
-    let inertia = mean_radius.powi(3) * wall * PI;
-    let load = limit_load / f64::from(boom.count);
-    load * boom.length.powi(2) / (inertia * (2.0 * construction.laminate.modulus))
-}
-
-/// Booms in bending from `tip_load`, the ultimate load on their rear end.
-pub(super) fn boom_item<T: Scalar>(
-    boom: &Boom<T>,
-    construction: &BoomConstruction,
-    tip_load: T,
-    front: T,
-) -> MassItem<T> {
-    let count = f64::from(boom.count);
-    let wall = boom_wall(boom, construction, tip_load);
-    let mean_perimeter = (boom.front_diameter + boom.rear_diameter) * 0.5 * PI;
-    let areal_mass = wall * construction.laminate.density + construction.core.areal_mass;
-    MassItem {
-        name: "boom".into(),
-        mass: mean_perimeter * boom.length * areal_mass * count,
-        position: [front + boom.length * 0.5, T::from(0.0), T::from(0.0)],
-        basis: Basis::Calculated,
-    }
 }
 
 #[cfg(test)]
@@ -202,15 +147,14 @@ mod tests {
             cross_section: CrossSection::Oval,
             shell: Layup { areal_mass: 0.5 },
             shell_joints: 0.1,
-            fullness: 1.0,
             truss: None,
             formers: None,
             plates: vec![],
         };
-        // pi * 0.1 m * 1 m * 0.5 kg/m2
+        // pi * 0.1 m, at 0.8 of the largest perimeter, * 1 m * 0.5 kg/m2
         let items = body_items(&body, &construction);
-        assert!((items[0].mass - 0.15708).abs() < 1e-5);
-        assert!((items[1].mass - 0.015708).abs() < 1e-6);
+        assert!((items[0].mass - 0.125664).abs() < 1e-5);
+        assert!((items[1].mass - 0.0125664).abs() < 1e-6);
     }
 
     #[test]
@@ -230,7 +174,6 @@ mod tests {
             cross_section: CrossSection::Box,
             shell: Layup { areal_mass: 0.5 },
             shell_joints: 0.0,
-            fullness: 0.8,
             truss: Some(Truss {
                 density: 200.0,
                 longeron_area: 4e-5,
@@ -238,7 +181,7 @@ mod tests {
                 bay: 0.16,
             }),
             formers: Some(Formers {
-                pitch: Pitch::Count(5.0),
+                spacing: 0.25,
                 layup: Layup { areal_mass: 1.0 },
                 solid_fraction: 0.5,
             }),
@@ -266,43 +209,5 @@ mod tests {
                 "{item:?} is not {want}"
             );
         }
-    }
-
-    #[test]
-    fn boom_wall_carries_the_tail_load() {
-        let boom = Boom {
-            count: 1,
-            length: 1.0_f64,
-            front_diameter: 0.04,
-            rear_diameter: 0.02,
-        };
-        let construction = BoomConstruction {
-            laminate: Solid {
-                density: 1600.0,
-                modulus: 50e9,
-                strength: 100e6,
-            },
-            wall: Gauge::Sized { minimum: 0.0 },
-            core: Layup::default(),
-        };
-        // t = 100 N m / (pi * 0.02^2 * 100e6) = 0.796 mm.
-        // Mass = pi * 0.03 * 1 * 0.796e-3 * 1600 = 120 g.
-        let item = boom_item(&boom, &construction, 100.0, 0.5);
-        assert!((item.mass - 0.120).abs() < 1e-4, "{}", item.mass);
-        // Two booms each need half the wall, so the mass stays the same.
-        let pair = Boom { count: 2, ..boom };
-        let item = boom_item(&pair, &construction, 100.0, 0.5);
-        assert!((item.mass - 0.120).abs() < 1e-4, "{}", item.mass);
-        // The mean radius is 15 mm, so I = pi * 0.015^3 * 0.796e-3 = 8.44e-9 m4, and the
-        // slope is (100 N / 1.5) * 1^2 / (2 * 50e9 * 8.44e-9).
-        let slope = boom_slope(&boom, &construction, 100.0 / 1.5, 1.5);
-        assert!((slope - 0.0790).abs() < 1e-4, "{slope}");
-        // At a fixed 1 mm each boom weighs pi * 0.03 * 0.001 * 1600 = 150.8 g.
-        let fixed = BoomConstruction {
-            wall: Gauge::Fixed(0.001),
-            ..construction
-        };
-        let item = boom_item(&pair, &fixed, 100.0, 0.5);
-        assert!((item.mass - 0.3016).abs() < 1e-4, "{}", item.mass);
     }
 }

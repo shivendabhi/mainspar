@@ -10,7 +10,7 @@ use mainspar::design::Surface;
 use mainspar::mass::MassList;
 use mainspar::material::{Estimate, Layup, Properties, PropertyError};
 use mainspar::structure::{
-    Pitch, Ribs, Skin, Strip, SurfaceConstruction, SurfaceLoads, mass_range, surface_items,
+    Ribs, Skin, Strip, SurfaceConstruction, SurfaceLoads, mass_range, surface_items,
 };
 
 const MEASURED: f64 = 41.37e-3;
@@ -52,9 +52,10 @@ fn wing_section(properties: &Properties) -> Result<MassList<f64>, PropertyError>
     let construction = SurfaceConstruction {
         spar: None,
         spar_joints: 0.0,
-        cores: vec![],
+        foam_core: None,
         ribs: Some(Ribs {
-            pitch: Pitch::Count(6.0),
+            // Six ribs.
+            spacing: 0.1,
             layup: Layup::sheet(balsa, BALSA_THICKNESS)
                 + Layup::sheet(glass, 2.0 * GLASS_THICKNESS),
             solid_fraction: 1.0 - hole_area / rib_area,
@@ -91,8 +92,7 @@ fn wing_section(properties: &Properties) -> Result<MassList<f64>, PropertyError>
         safety_factor: 1.0,
         max_tip_deflection: None,
     };
-    let mut items = surface_items("section", &surface, &construction, unloaded, [0.0; 3])
-        .expect("a section without a sized spar cannot fail");
+    let mut items = surface_items("section", &surface, &construction, unloaded, [0.0; 3]);
     let parts: f64 = items.iter().map(|item| item.mass).sum();
     items.push(mainspar::mass::MassItem {
         name: "glue".into(),

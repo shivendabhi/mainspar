@@ -11,20 +11,33 @@ use std::fmt::Write;
 
 use mainspar::material::{Bound, Properties};
 
+use crate::prediction::Part;
+
 const FROZEN: &str = include_str!("predictions.txt");
 const FROZEN_PATH: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/tests/weighed_aircraft/predictions.txt"
 );
 
-/// Every predicted line, in grams.
+/// The predicted mass of each component, and the total with its range, in grams.
 fn predictions() -> String {
+    let components = [
+        ("wing", Part::Wing),
+        ("tail", Part::Tail),
+        ("body", Part::Body),
+        ("boom", Part::Boom),
+        ("landing gear", Part::LandingGear),
+    ];
     let mut text = String::new();
     for (name, airframe) in record::airframes() {
         let (list, total) = prediction::predict(&airframe);
         writeln!(text, "{name}").unwrap();
-        for item in &list.items {
-            writeln!(text, "  {:32}{:8.1}", item.name.0, item.mass * 1e3).unwrap();
+        for (component, part) in components {
+            let mass = part.mass(&list);
+            // An aircraft without a boom or a landing gear has no such line.
+            if mass > 0.0 {
+                writeln!(text, "  {component:32}{:8.1}", mass * 1e3).unwrap();
+            }
         }
         writeln!(
             text,

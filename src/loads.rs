@@ -35,23 +35,6 @@ pub struct LimitLoads<T> {
     pub tail_pressure: T,
 }
 
-impl LoadRequirements {
-    /// The same requirements at an airspeed that depends on the design.
-    pub fn at_airspeed<T>(self, airspeed: T) -> LoadRequirements<T> {
-        LoadRequirements {
-            airspeed,
-            manoeuvre_factor: self.manoeuvre_factor,
-            air_density: self.air_density,
-            gust_speed: self.gust_speed,
-            safety_factor: self.safety_factor,
-            landing_factor: self.landing_factor,
-            wing_max_lift: self.wing_max_lift,
-            tail_max_lift: self.tail_max_lift,
-            max_tip_deflection: self.max_tip_deflection,
-        }
-    }
-}
-
 impl<T: Scalar> LoadRequirements<T> {
     pub fn limit_loads(&self, wing: &Surface<T>, mass: T) -> LimitLoads<T> {
         let weight = mass * GRAVITY;

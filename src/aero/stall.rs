@@ -1,24 +1,23 @@
 //! Greatest lift of the wing, by the critical section method.
 //!
 //! The wing stalls at the angle of attack where the first strip reaches the
-//! greatest lift of its airfoil. Real wings go a little further, because the other
-//! strips still have lift to give.
+//! greatest lift of its airfoil. The lift that the other strips still have to give
+//! is not counted.
 
+use serde::Serialize;
 use std::f64::consts::PI;
 
 use zephyr_vlm::core::Vec3;
 
 use crate::Scalar;
-use crate::aero::lattice::{Flow, Lattice};
+use crate::aero::geometry::{flap_share, strip_edge, wing_sheet};
+use crate::aero::lattice::{Direction, Flow, Lattice, lift_direction};
 use crate::aero::section::{Airfoil, FLAP_HINGE, Flap};
-use crate::aero::{
-    AeroError, Aerodynamics, Air, body, dot, flap_share, lift_direction, real, strip_edge,
-    wing_airfoil, wing_sheet,
-};
+use crate::aero::{AeroError, Aerodynamics, Air, body, wing_airfoil};
 use crate::design::{Design, Lift, Wing};
 
 /// The wing alone at its stall.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct WingStall<T> {
     /// Angle of attack of the root, in radians.
     pub angle: T,
@@ -29,7 +28,7 @@ pub struct WingStall<T> {
 }
 
 /// The aircraft at its stall, with the tail holding it in trim.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Stall<T> {
     pub wing: WingStall<T>,
     /// Lift of the tail, which is negative when the tail pushes down.
@@ -39,6 +38,18 @@ pub struct Stall<T> {
 impl<T: Scalar> Stall<T> {
     pub fn lift(&self) -> T {
         self.wing.lift + self.tail_lift
+    }
+
+    /// More lift at the same angle. The aircraft stays in trim.
+    pub(crate) fn scaled(self, factor: T) -> Self {
+        Self {
+            wing: WingStall {
+                angle: self.wing.angle,
+                lift: self.wing.lift * factor,
+                moment: self.wing.moment * factor,
+            },
+            tail_lift: self.tail_lift * factor,
+        }
     }
 }
 
@@ -103,8 +114,8 @@ impl Aerodynamics {
             let margin = margin(&flow, &direction, &limits);
             let [margin_change, lift_change, moment_change] = flow.changes([
                 flow.strip_weights(&margin.weights),
-                flow.total_weights(real(&direction), Vec3::zeros()),
-                flow.total_weights(Vec3::zeros(), Vec3::y()),
+                flow.force_weights(&direction),
+                flow.moment_weights(),
             ])?;
             // The lift direction turns with the angle of attack.
             let turning: f64 = flow
@@ -124,7 +135,7 @@ impl Aerodynamics {
             let direction = lift_direction(shift + angle);
             let (force, moment) = flow.totals();
             let pressure = 0.5 * air.density * airspeed * airspeed;
-            let lift = dot(&direction, &force) + lift_change.shape + shift * lift_change.per_angle;
+            let lift = direction.dot(&force) + lift_change.shape + shift * lift_change.per_angle;
             let moment = moment_change.shape + shift * moment_change.per_angle + moment.y;
             return Ok(WingStall {
                 angle: shift + angle,
@@ -132,7 +143,7 @@ impl Aerodynamics {
                 moment: moment * pressure,
             });
         }
-        Err(AeroError::NoStall)
+        Err(AeroError::NoWingStall)
     }
 
     /// Greatest lift coefficient of the airfoil at each strip, from root to tip.
@@ -218,14 +229,14 @@ impl Aerodynamics {
     }
 }
 
-fn margin<T: Scalar>(flow: &Flow<'_, T>, direction: &[T; 2], limits: &[T]) -> Margin<T> {
+fn margin<T: Scalar>(flow: &Flow<'_, T>, direction: &Direction<T>, limits: &[T]) -> Margin<T> {
     /// Larger values bring the smooth minimum closer to the true one.
     const SHARPNESS: f64 = 60.0;
     let strips = flow.strips();
     let left: Vec<T> = strips
         .iter()
         .zip(limits)
-        .map(|(strip, limit)| *limit - dot(direction, &strip.force) / strip.area)
+        .map(|(strip, limit)| *limit - direction.dot(&strip.force) / strip.area)
         .collect();
     let least = left.iter().map(|x| x.re()).fold(f64::INFINITY, f64::min);
     let shares: Vec<T> = left
@@ -247,7 +258,7 @@ fn margin<T: Scalar>(flow: &Flow<'_, T>, direction: &[T; 2], limits: &[T]) -> Ma
             let share = share.re() / total.re();
             let by_margin = share * (1.0 - SHARPNESS * (x.re() - value.re()));
             // `strip_weights` counts each strip twice, for its mirror image.
-            real(direction) * (-0.5 * by_margin / strip.area.re())
+            direction.plain() * (-0.5 * by_margin / strip.area.re())
         })
         .collect();
     Margin { value, weights }

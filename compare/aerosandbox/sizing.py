@@ -229,6 +229,7 @@ def model(opti, concept, x):
         "thrust in cruise": at_least(level.thrust, drag),
         "climb before arrival": at_most((airspeed - c.HEADWIND) * climb_time, c.DISTANCE),
         "headwind": at_most(c.HEADWIND, airspeed),
+        "cruise above the stall": at_least(airspeed, c.STALL_MARGIN * c.STALL_SPEED),
     }
     if concept.motors == 1:
         excesses["propeller around the body"] = at_least(

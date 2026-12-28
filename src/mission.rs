@@ -8,7 +8,8 @@ use crate::aero::Air;
 use crate::loads::LoadRequirements;
 
 /// A flight in one direction at a constant airspeed.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Mission {
     pub payload: Payload,
     /// Distance over the ground.
@@ -29,9 +30,16 @@ pub struct Mission {
     pub temperature: f64,
     /// Share of the battery energy that is left at landing.
     pub battery_reserve: f64,
+    /// Highest takeoff mass, if there is a limit.
+    #[serde(default)]
+    pub max_takeoff_mass: Option<f64>,
+    /// Longest wing span, if there is a limit.
+    #[serde(default)]
+    pub max_wing_span: Option<f64>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Payload {
     pub mass: f64,
     /// Length, width, and height. The length lies along the body.
@@ -40,14 +48,14 @@ pub struct Payload {
 
 #[derive(Debug, Clone, Copy, PartialEq, Error)]
 #[error("the brief needs {0}")]
-pub struct MissionError(&'static str);
+pub struct BriefError(&'static str);
 
 /// The first of `checks` that is not met becomes the error.
 pub(crate) fn check_all(
     checks: impl IntoIterator<Item = (bool, &'static str)>,
-) -> Result<(), MissionError> {
+) -> Result<(), BriefError> {
     match checks.into_iter().find(|(met, _)| !met) {
-        Some((_, needed)) => Err(MissionError(needed)),
+        Some((_, needed)) => Err(BriefError(needed)),
         None => Ok(()),
     }
 }
@@ -65,7 +73,7 @@ impl Mission {
         standard_air(self.altitude, self.temperature)
     }
 
-    pub(crate) fn check(&self) -> Result<(), MissionError> {
+    pub(crate) fn check(&self) -> Result<(), BriefError> {
         check_all([
             (
                 is_zero_or_more(self.payload.mass),
@@ -85,17 +93,12 @@ impl Mission {
                 "a climb height of zero or more",
             ),
             (
-                self.climb_height / self.climb_rate < self.time_limit,
+                self.climb_time() < self.time_limit,
                 "a time limit longer than the climb",
             ),
             (
                 (0.0..1.0).contains(&self.battery_reserve),
                 "a battery reserve from 0 up to 1",
-            ),
-            (
-                (self.stall_speed - self.headwind) * self.climb_height / self.climb_rate
-                    <= self.distance,
-                "a distance at least as long as the climb covers at the stall speed",
             ),
             // `standard_air` holds below 11 km.
             (
@@ -107,16 +110,49 @@ impl Mission {
                 (200.0..=340.0).contains(&self.temperature),
                 "a temperature from 200 to 340 K",
             ),
+            (
+                self.max_takeoff_mass.is_none_or(is_positive),
+                "a highest takeoff mass above zero",
+            ),
+            (
+                self.max_wing_span.is_none_or(is_positive),
+                "a longest wing span above zero",
+            ),
         ])
     }
 
-    /// Lowest airspeed that covers the distance in time.
-    pub fn slowest_cruise(&self) -> f64 {
-        self.distance / self.time_limit + self.headwind
+    /// Lowest airspeed that covers a distance in time.
+    pub fn slowest_cruise<T: Scalar>(&self, distance: T) -> T {
+        distance / self.time_limit + self.headwind
     }
 
-    pub fn cruise_time<T: Scalar>(&self, airspeed: T) -> T {
-        (airspeed - self.headwind).recip() * self.distance
+    pub fn climb_time(&self) -> f64 {
+        self.climb_height / self.climb_rate
+    }
+
+    /// Time for a whole distance, with the climb.
+    pub fn flight_time<T: Scalar>(&self, distance: T, airspeed: T) -> T {
+        (airspeed - self.headwind).recip() * distance
+    }
+
+    /// Energy that a flight of `time` takes out of the battery. The powers are those that leave the
+    /// store of the battery in cruise and in the climb, and the avionics draw theirs all the
+    /// time.
+    ///
+    /// This is the range equation of an electric aircraft. In a cruise without wind, the
+    /// power is `weight * airspeed / (lift_to_drag * efficiency)` and the time is
+    /// `distance / airspeed`, so that
+    /// `distance = energy * efficiency * lift_to_drag / weight`, as Breguet has it.
+    pub fn energy_used<T: Scalar>(
+        &self,
+        time: T,
+        cruise_power: T,
+        climb_power: T,
+        avionics_power: f64,
+    ) -> T {
+        cruise_power * time
+            + (climb_power - cruise_power) * self.climb_time()
+            + time * avionics_power
     }
 }
 
@@ -147,6 +183,8 @@ pub struct Rules {
     pub safety_factor: f64,
     /// Load that a hard landing puts on the tail, divided by the weight of the tail.
     pub landing_factor: f64,
+    /// Lowest cruise airspeed, divided by the stall speed of the mission.
+    pub stall_margin: f64,
     /// Highest airspeed that the structure is built for, divided by the cruise airspeed.
     pub speed_margin: f64,
     /// Area of the horizontal tail times tail arm, divided by wing area times mean chord.
@@ -179,6 +217,8 @@ impl Default for Rules {
             gust_speed: 9.0,
             safety_factor: 1.5,
             landing_factor: 4.0,
+            // As on the approach of a light aircraft.
+            stall_margin: 1.3,
             speed_margin: 1.25,
             // Assumptions, near the low end of what light aircraft have.
             tail_volume: 0.5,
@@ -197,7 +237,7 @@ impl Default for Rules {
 }
 
 impl Rules {
-    pub(crate) fn check(&self) -> Result<(), MissionError> {
+    pub(crate) fn check(&self) -> Result<(), BriefError> {
         check_all([
             (self.static_margin.is_finite(), "a static margin"),
             (
@@ -216,6 +256,7 @@ impl Rules {
                 is_positive(self.landing_factor),
                 "a landing load above zero",
             ),
+            (is_positive(self.stall_margin), "a stall margin above zero"),
             (is_positive(self.speed_margin), "a speed margin above zero"),
             (is_positive(self.tail_volume), "a tail volume above zero"),
             (is_positive(self.fin_volume), "a fin volume above zero"),
@@ -237,6 +278,9 @@ impl Rules {
     }
 
     pub(crate) fn loads<T: Scalar>(&self, mission: &Mission, cruise: T) -> LoadRequirements<T> {
+        // Both are assumptions. The wing has its flaps up at the speeds that load it most.
+        const WING_MAX_LIFT: f64 = 1.5;
+        const MAX_TIP_DEFLECTION: f64 = 0.15;
         LoadRequirements {
             manoeuvre_factor: self.manoeuvre_factor,
             airspeed: cruise * self.speed_margin,
@@ -244,9 +288,9 @@ impl Rules {
             gust_speed: self.gust_speed,
             safety_factor: self.safety_factor,
             landing_factor: self.landing_factor,
-            wing_max_lift: 1.5,
+            wing_max_lift: WING_MAX_LIFT,
             tail_max_lift: self.tail_max_lift,
-            max_tip_deflection: Some(0.15),
+            max_tip_deflection: Some(MAX_TIP_DEFLECTION),
         }
     }
 }
@@ -254,24 +298,12 @@ impl Rules {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fixtures::brief;
+    use crate::loads::GRAVITY;
 
     #[test]
     fn the_structure_is_built_for_more_than_the_cruise_airspeed() {
-        let mission = Mission {
-            payload: Payload {
-                mass: 1.0,
-                size: [0.1; 3],
-            },
-            distance: 10e3,
-            time_limit: 3600.0,
-            headwind: 0.0,
-            stall_speed: 10.0,
-            climb_rate: 1.0,
-            climb_height: 100.0,
-            altitude: 0.0,
-            temperature: 288.15,
-            battery_reserve: 0.2,
-        };
+        let mission = brief().mission;
         assert_eq!(Rules::default().loads(&mission, 20.0).airspeed, 25.0);
     }
 
@@ -282,5 +314,31 @@ mod tests {
         assert!((sea_level.viscosity - 1.7894e-5).abs() < 1e-9);
         let high = standard_air(2000.0, 275.15);
         assert!((high.density - 1.0066).abs() < 2e-4, "{}", high.density);
+    }
+
+    /// 5 kg at a lift to drag ratio of 12 and an efficiency of 60%, for 100 km.
+    #[test]
+    fn a_cruise_alone_flies_the_distance_of_the_breguet_equation() {
+        let mission = Mission {
+            headwind: 0.0,
+            climb_height: 0.0,
+            ..brief().mission
+        };
+        let (weight, lift_to_drag, efficiency) = (5.0 * GRAVITY, 12.0, 0.6);
+        for airspeed in [15.0, 30.0] {
+            let power = weight * airspeed / (lift_to_drag * efficiency);
+            let time = mission.flight_time(mission.distance, airspeed);
+            let energy = mission.energy_used(time, power, 3.0 * power, 0.0);
+            let distance = energy * efficiency * lift_to_drag / weight;
+            assert!((distance / mission.distance - 1.0).abs() < 1e-12);
+        }
+    }
+
+    /// 100 km at 25 m/s against 5 m/s takes 5000 s, and 120 m at 2 m/s takes 60 s of it.
+    #[test]
+    fn wind_climb_and_avionics_add_energy() {
+        let mission = brief().mission;
+        let time = mission.flight_time(mission.distance, 25.0);
+        assert_eq!(mission.energy_used(time, 100.0, 300.0, 10.0), 562e3);
     }
 }

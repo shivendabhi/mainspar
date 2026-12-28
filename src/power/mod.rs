@@ -1,9 +1,12 @@
 //! Thrust, current, and energy use of the propellers, motors, speed controllers,
 //! and battery at one flight condition.
 //!
-//! Everything follows directly from the shaft speed. Torque gives the motor
-//! current, current gives voltage, and power gives the battery current. The
-//! limits of the parts come back as numbers, for an optimizer to respect.
+//! The power system is a chain from the propeller back to the battery, and
+//! everything follows directly from the shaft speed. The propeller gives thrust
+//! and torque. Torque gives the motor current and voltage. Their product, through
+//! the speed controller, gives the power that the battery delivers, and so its
+//! current. The limits of the parts come back as numbers, for an optimizer to
+//! respect.
 //!
 //! The fitted constants are in `data/power.toml`.
 
@@ -12,20 +15,23 @@ mod blade;
 mod motor;
 mod polar;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-pub use blade::{BladeGeometry, Station};
+pub use blade::{BladeGeometry, Rotor, Station};
 
 use crate::Scalar;
 use crate::aero::{AeroError, Air};
 use crate::design::{Battery, Motors, Power};
-use crate::mass::{Basis, MassItem, PartName};
+use crate::mass::MassItem;
 use crate::material::{Bound, Properties, PropertyError};
 use battery::Pack;
 use blade::Twist;
 use motor::MotorFits;
 use polar::Polar;
+
+/// The name of the battery line in the mass list.
+pub const BATTERY: &str = "battery";
 
 const JOULES_PER_WATT_HOUR: f64 = 3600.0;
 
@@ -55,18 +61,11 @@ pub enum PowerError {
     },
 }
 
-/// Thrust and shaft torque of one propeller.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Rotor<T> {
-    pub thrust: T,
-    pub torque: T,
-}
-
 /// The power system at one airspeed and shaft speed.
 ///
 /// Thrust, powers, and losses are totals over all motors. Torque, motor current,
 /// and motor voltage are those of one motor, and all motors are alike.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct OperatingPoint<T> {
     pub thrust: T,
     pub shaft_torque: T,
@@ -89,7 +88,7 @@ pub struct OperatingPoint<T> {
 ///
 /// They hold for a motor that drives its propeller. At an airspeed so high that
 /// the propeller drives the motor, the controller loss turns negative.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Losses<T> {
     pub propeller: T,
     pub motor: T,
@@ -103,56 +102,21 @@ impl<T: Scalar> Losses<T> {
     }
 }
 
-/// Where the parts of the power system are, as in [`crate::design`]. For two
-/// motors, give the point midway between the two.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Places<T> {
-    pub motors: [T; 3],
-    pub propellers: [T; 3],
-    pub controllers: [T; 3],
-    pub battery: [T; 3],
-}
-
-/// A value `coefficient * x^exponent`, with the range of the coefficient.
-#[derive(Debug, Clone, Copy)]
-struct PowerLaw {
-    coefficient: f64,
-    low: f64,
-    high: f64,
-    exponent: f64,
-}
-
-impl PowerLaw {
-    fn read(constants: &Properties, group: &str) -> Result<Self, PropertyError> {
-        let name = format!("{group}.coefficient");
-        let end = |bound| constants.shifted(&name, bound, 1.0)?.get(&name);
-        Ok(Self {
-            coefficient: constants.get(&name)?,
-            low: end(Bound::Low)?,
-            high: end(Bound::High)?,
-            exponent: constants.get(&format!("{group}.exponent"))?,
-        })
-    }
-
-    fn at<T: Scalar>(&self, x: T) -> T {
-        x.powf(self.exponent) * self.coefficient
-    }
-}
-
 /// The power system model. Making one fills the blade airfoil table, so reuse it.
 #[derive(Debug, Clone)]
 pub struct PowerModel {
     constants: Properties,
     polar: Polar,
     mean_blade: BladeGeometry,
-    motor: MotorFits,
-    pack: Pack,
     /// Real torque divided by what the blade model gives.
     torque_factor: f64,
-    controller_efficiency: f64,
-    /// Kilograms for each ampere of rating, with its range.
-    controller_mass: PowerLaw,
+    /// Kilograms against diameter in metres.
     propeller_mass: PowerLaw,
+    motor: MotorFits,
+    controller_efficiency: f64,
+    /// Kilograms against current rating in amperes.
+    controller_mass: PowerLaw,
+    pack: Pack,
 }
 
 impl PowerModel {
@@ -178,11 +142,15 @@ impl PowerModel {
         Ok(Self {
             polar,
             mean_blade: mean_blade()?,
+            torque_factor: get("propeller.torque")?,
+            propeller_mass: PowerLaw::read(&constants, "propeller_mass")?,
             motor: MotorFits {
                 motor_constant: PowerLaw::read(&constants, "motor_constant")?,
                 no_load_torque: PowerLaw::read(&constants, "no_load_torque")?,
                 greatest_torque: PowerLaw::read(&constants, "greatest_torque")?,
             },
+            controller_efficiency: get("controller.efficiency")?,
+            controller_mass: PowerLaw::read(&constants, "controller_mass")?,
             pack: Pack {
                 open_voltage_share: get("battery.open_voltage_share")?,
                 resistance_factor: get("battery.resistance_factor")?,
@@ -190,10 +158,6 @@ impl PowerModel {
                 discharge_rate: get("battery.discharge_rate")?,
                 density: get("battery.density")?,
             },
-            torque_factor: get("propeller.torque")?,
-            controller_efficiency: get("controller.efficiency")?,
-            controller_mass: PowerLaw::read(&constants, "controller_mass")?,
-            propeller_mass: PowerLaw::read(&constants, "propeller_mass")?,
             constants,
         })
     }
@@ -208,7 +172,8 @@ impl PowerModel {
         airspeed: T,
         shaft_speed: T,
     ) -> Result<Rotor<T>, PowerError> {
-        self.rotor(
+        blade::loads(
+            &self.polar,
             geometry,
             Twist::Measured,
             diameter,
@@ -228,7 +193,8 @@ impl PowerModel {
         shaft_speed: T,
     ) -> Result<OperatingPoint<T>, PowerError> {
         let propeller = &power.propeller;
-        let mut rotor = self.rotor(
+        let mut rotor = blade::loads(
+            &self.polar,
             &self.mean_blade,
             Twist::ConstantPitch(propeller.pitch / propeller.diameter),
             propeller.diameter,
@@ -265,54 +231,26 @@ impl PowerModel {
     }
 
     /// The lines of the mass list, named `motors`, `propellers`,
-    /// `speed controllers`, and `battery`. Each controller is rated for the
-    /// greatest current of its motor.
+    /// `speed controllers`, and [`BATTERY`], all at `position`, as in
+    /// [`crate::design`]. Each controller is rated for the greatest current of its
+    /// motor.
     pub fn mass_items<T: Scalar>(
         &self,
         power: &Power<T>,
         motors: Motors,
-        places: &Places<T>,
+        position: [T; 3],
     ) -> Vec<MassItem<T>> {
         let count = motors.count();
-        let item = |name: &'static str, mass: T, position, basis| MassItem {
-            name: PartName::from(name),
-            mass,
-            position,
-            basis,
-        };
-        let estimated = |name, law: &PowerLaw, x: T, position| {
-            let mass = law.at(x) * count;
-            let basis = Basis::Assumed {
-                low: mass.re() * law.low / law.coefficient,
-                high: mass.re() * law.high / law.coefficient,
-            };
-            item(name, mass, position, basis)
-        };
+        let line = |name: &'static str, mass: T| MassItem::calculated(name, mass, position);
+        let propeller = self.propeller_mass.at(power.propeller.diameter);
+        let controller = self
+            .controller_mass
+            .at(self.motor.greatest_current(&power.motor));
         vec![
-            item(
-                "motors",
-                power.motor.mass * count,
-                places.motors,
-                Basis::Calculated,
-            ),
-            estimated(
-                "propellers",
-                &self.propeller_mass,
-                power.propeller.diameter,
-                places.propellers,
-            ),
-            estimated(
-                "speed controllers",
-                &self.controller_mass,
-                self.motor.greatest_current(&power.motor),
-                places.controllers,
-            ),
-            item(
-                "battery",
-                power.battery.mass,
-                places.battery,
-                Basis::Calculated,
-            ),
+            line("motors", power.motor.mass * count),
+            line("propellers", propeller * count),
+            line("speed controllers", controller * count),
+            line(BATTERY, power.battery.mass),
         ]
     }
 
@@ -325,29 +263,25 @@ impl PowerModel {
     pub fn battery_volume<T: Scalar>(&self, battery: &Battery<T>) -> T {
         self.pack.volume(battery)
     }
+}
 
-    fn rotor<T: Scalar>(
-        &self,
-        geometry: &BladeGeometry,
-        twist: Twist<T>,
-        diameter: T,
-        air: Air,
-        airspeed: T,
-        shaft_speed: T,
-    ) -> Result<Rotor<T>, PowerError> {
-        if !(airspeed.re() >= 0.0 && shaft_speed.re() > 0.0) {
-            return Err(PowerError::Speed);
-        }
-        let (thrust, torque) = blade::loads(
-            &self.polar,
-            geometry,
-            twist,
-            diameter,
-            air,
-            airspeed,
-            shaft_speed,
-        )?;
-        Ok(Rotor { thrust, torque })
+/// A value `coefficient * x^exponent`.
+#[derive(Debug, Clone, Copy)]
+struct PowerLaw {
+    coefficient: f64,
+    exponent: f64,
+}
+
+impl PowerLaw {
+    fn read(constants: &Properties, group: &str) -> Result<Self, PropertyError> {
+        Ok(Self {
+            coefficient: constants.get(&format!("{group}.coefficient"))?,
+            exponent: constants.get(&format!("{group}.exponent"))?,
+        })
+    }
+
+    fn at<T: Scalar>(&self, x: T) -> T {
+        x.powf(self.exponent) * self.coefficient
     }
 }
 

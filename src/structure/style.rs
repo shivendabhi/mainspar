@@ -9,11 +9,10 @@
 
 use serde::Deserialize;
 
-use crate::design::BODY_FULLNESS;
 use crate::material::{Layup, Properties, PropertyError, Solid};
 use crate::structure::{
-    Allowances, BodyConstruction, BoomConstruction, Construction, Core, CrossSection, Formers,
-    Gauge, Pitch, Plate, PlateSize, Ribs, Skin, Spar, Strip, SurfaceConstruction, Truss,
+    Allowances, BodyConstruction, BoomConstruction, Construction, CrossSection, Formers, Plate,
+    PlateSize, Ribs, Skin, Spar, Strip, SurfaceConstruction, Truss,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
@@ -54,6 +53,30 @@ pub struct Style {
     pub landing_gear: bool,
 }
 
+impl Style {
+    /// The parts of an airframe of this style, at the stock sizes in `properties`.
+    pub fn construction(&self, properties: &Properties) -> Result<Construction, PropertyError> {
+        Ok(Construction {
+            wing: self.wing.construction(properties)?,
+            tail: self.tail.construction(properties)?,
+            body: self.body.construction(properties)?,
+            boom: BoomConstruction {
+                laminate: Solid::named("wrapped_carbon", properties)?,
+                minimum_wall: properties.get("practice.wrapped_tube_wall")?,
+            },
+            allowances: Allowances {
+                glue: properties.get("allowance.glue")?,
+                landing_gear: if self.landing_gear {
+                    properties.get("allowance.landing_gear")?
+                } else {
+                    0.0
+                },
+                as_built: properties.get("allowance.as_built")?,
+            },
+        })
+    }
+}
+
 impl WingStyle {
     fn construction(self, properties: &Properties) -> Result<SurfaceConstruction, PropertyError> {
         let film = film(properties)?;
@@ -64,7 +87,7 @@ impl WingStyle {
                 spar: Some(wood_spar(properties)?),
                 spar_joints: properties.get("practice.spar_joints")?,
                 ribs,
-                cores: vec![],
+                foam_core: None,
                 skins: vec![wood_sheeting(properties)?, film],
                 strips: edges,
             },
@@ -78,7 +101,7 @@ impl WingStyle {
                     spar: Some(carbon_spar(properties)?),
                     spar_joints: properties.get("practice.spar_joints")?,
                     ribs,
-                    cores: vec![],
+                    foam_core: None,
                     skins: vec![
                         Skin {
                             name: "nose box",
@@ -102,7 +125,7 @@ impl TailStyle {
                 spar: Some(wood_spar(properties)?),
                 spar_joints: 0.0,
                 ribs: Some(wood_ribs(properties)?),
-                cores: vec![],
+                foam_core: None,
                 skins: vec![wood_sheeting(properties)?, film(properties)?],
                 strips: vec![
                     // Leading edge, trailing edge, and both sides of the hinge line.
@@ -141,7 +164,6 @@ impl BodyStyle {
                 cross_section: CrossSection::Box,
                 shell: film(properties)?.layup,
                 shell_joints: 0.0,
-                fullness: BODY_FULLNESS,
                 truss: Some(Truss {
                     // Spruce at the front and balsa at the rear.
                     density: 0.5
@@ -176,10 +198,9 @@ impl BodyStyle {
                 cross_section: CrossSection::Oval,
                 shell: laminate("practice.shell_body_fabric", properties)?,
                 shell_joints: properties.get("practice.shell_joints")?,
-                fullness: BODY_FULLNESS,
                 truss: None,
                 formers: Some(Formers {
-                    pitch: Pitch::Every(properties.get("practice.frame_spacing")?),
+                    spacing: properties.get("practice.frame_spacing")?,
                     layup: Layup::sheet(plywood, properties.get("practice.shell_body_plate")?),
                     solid_fraction: 0.6,
                 }),
@@ -195,7 +216,7 @@ impl BodyStyle {
 
 fn wood_ribs(properties: &Properties) -> Result<Ribs, PropertyError> {
     Ok(Ribs {
-        pitch: Pitch::Every(properties.get("practice.rib_spacing")?),
+        spacing: properties.get("practice.rib_spacing")?,
         layup: Layup::sheet(
             properties.get("balsa.density")?,
             properties.get("practice.rib_thickness")?,
@@ -255,11 +276,7 @@ fn shell_surface(properties: &Properties) -> Result<SurfaceConstruction, Propert
         spar: Some(carbon_spar(properties)?),
         spar_joints: properties.get("practice.spar_joints")?,
         ribs: None,
-        cores: vec![Core {
-            name: "foam core",
-            density: properties.get("foam.density")?,
-            fill: 1.0,
-        }],
+        foam_core: Some(properties.get("foam.density")?),
         skins: vec![Skin {
             name: "skin",
             layup: laminate("practice.shell_wing_fabric", properties)?,
@@ -275,65 +292,27 @@ fn shell_surface(properties: &Properties) -> Result<SurfaceConstruction, Propert
 }
 
 fn wood_spar(properties: &Properties) -> Result<Spar, PropertyError> {
-    Ok(Spar::CapsAndWeb {
+    Ok(Spar {
         caps: Solid::named("spruce", properties)?,
-        cap_area: Gauge::Sized {
-            minimum: properties.get("practice.wood_cap_area")?,
-        },
+        minimum_cap_area: properties.get("practice.wood_cap_area")?,
         depth_ratio: 0.85,
-        web_core: Layup::default(),
         web_laminate: Solid {
             strength: properties.get("balsa.shear_strength")?,
             ..Solid::named("balsa", properties)?
         },
-        web_thickness: Gauge::Sized {
-            minimum: properties.get("practice.wood_web_thickness")?,
-        },
-        web_reach: 1.0,
+        minimum_web_thickness: properties.get("practice.wood_web_thickness")?,
     })
 }
 
 fn carbon_spar(properties: &Properties) -> Result<Spar, PropertyError> {
-    Ok(Spar::CapsAndWeb {
+    Ok(Spar {
         caps: Solid::named("carbon_caps", properties)?,
-        cap_area: Gauge::Sized {
-            minimum: properties.get("practice.cap_area")?,
-        },
+        minimum_cap_area: properties.get("practice.cap_area")?,
         depth_ratio: 0.85,
-        web_core: Layup::default(),
         web_laminate: Solid {
             strength: properties.get("carbon_laminate.shear_strength_45")?,
             ..Solid::named("carbon_laminate", properties)?
         },
-        web_thickness: Gauge::Sized {
-            minimum: properties.get("practice.web_laminate")?,
-        },
-        web_reach: 1.0,
+        minimum_web_thickness: properties.get("practice.web_laminate")?,
     })
-}
-
-impl Style {
-    pub fn construction(&self, properties: &Properties) -> Result<Construction, PropertyError> {
-        Ok(Construction {
-            wing: self.wing.construction(properties)?,
-            tail: self.tail.construction(properties)?,
-            body: self.body.construction(properties)?,
-            boom: Some(BoomConstruction {
-                laminate: Solid::named("wrapped_carbon", properties)?,
-                wall: Gauge::Sized {
-                    minimum: properties.get("practice.wrapped_tube_wall")?,
-                },
-                core: Layup::default(),
-            }),
-            allowances: Allowances {
-                glue: properties.get("allowance.glue")?,
-                landing_gear: if self.landing_gear {
-                    properties.get("allowance.landing_gear")?
-                } else {
-                    0.0
-                },
-                as_built: properties.get("allowance.as_built")?,
-            },
-        })
-    }
 }

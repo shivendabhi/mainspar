@@ -17,8 +17,7 @@ pub struct Station<T> {
 /// Bending loads on one half of a surface, from root to tip.
 ///
 /// The lift per span is Schrenk's approximation: the mean of an ellipse and the
-/// chord distribution. The surface's own weight is ignored, which overstates
-/// the moment slightly.
+/// chord distribution. The loads leave out the weight of the surface itself.
 #[derive(Debug, Clone, PartialEq)]
 pub struct HalfSpan<T> {
     pub length: T,
@@ -56,28 +55,22 @@ impl<T: Scalar> HalfSpan<T> {
         Self { length, stations }
     }
 
-    pub fn root_moment(&self) -> T {
-        self.stations[0].moment
-    }
-
-    /// Integral of `f` along one half, from the root to `end` as a fraction.
-    pub fn integrate(&self, end: f64, f: impl Fn(&Station<T>) -> T) -> T {
+    /// Integral of `f` along one half, from the root to the tip.
+    pub fn integrate(&self, f: impl Fn(&Station<T>) -> T) -> T {
         self.stations
             .windows(2)
-            .filter(|pair| pair[0].fraction < end)
             .map(|pair| {
                 let strip = pair[1].fraction - pair[0].fraction;
-                let covered = ((end - pair[0].fraction) / strip).min(1.0);
                 let (inner, outer) = (f(&pair[0]), f(&pair[1]));
-                let mean = inner + (outer - inner) * covered * 0.5;
-                mean * self.length * strip * covered
+                let mean = inner + (outer - inner) * 0.5;
+                mean * self.length * strip
             })
             .sum()
     }
 
     /// Tip deflection. `stiffness` gives EI at a station.
     pub fn tip_deflection(&self, stiffness: impl Fn(&Station<T>) -> T) -> T {
-        self.integrate(1.0, |station| {
+        self.integrate(|station| {
             // A part sized for no load has no stiffness, and it does not bend.
             if station.moment <= 0.0 {
                 return T::from(0.0);
@@ -113,14 +106,7 @@ mod tests {
         // 0.5 m and of an ellipse at 4 / (3 pi) = 0.4244 m. Their mean is 0.4622 m.
         let half = rectangular_wing();
         assert!((half.stations[0].shear - 100.0).abs() < 1e-9);
-        assert!((half.root_moment() - 46.22).abs() < 0.01);
-    }
-
-    #[test]
-    fn integral_can_stop_inside_a_strip() {
-        // The integral of x from 0 to 0.41 m.
-        let area = rectangular_wing().integrate(0.41, |station| station.fraction);
-        assert!((area - 0.08405).abs() < 1e-12, "{area}");
+        assert!((half.stations[0].moment - 46.22).abs() < 0.01);
     }
 
     #[test]

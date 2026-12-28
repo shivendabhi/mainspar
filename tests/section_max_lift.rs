@@ -39,28 +39,6 @@ const LOW_REYNOLDS: &[Tested] = &[
     ("NACA 2415", 0.02, 0.15, &[(0.0607e6, 1.149), (0.1011e6, 1.188), (0.2017e6, 1.226), (0.3025e6, 1.303)]),
 ];
 
-#[test]
-fn max_lift_matches_airfoil_tests() {
-    let sections = Sections::new().unwrap();
-    for (tests, limit) in [(HIGH_REYNOLDS, 0.05), (LOW_REYNOLDS, 0.05)] {
-        let mut errors = Vec::new();
-        for (name, camber, thickness_ratio, points) in tests {
-            let airfoil = Airfoil {
-                camber: *camber,
-                thickness_ratio: *thickness_ratio,
-            };
-            for (reynolds, measured) in *points {
-                let max_lift = sections.max_lift(&airfoil, Flap::Up, *reynolds).unwrap();
-                let error = max_lift / measured - 1.0;
-                assert!(error.abs() < 0.10, "{name} at {reynolds}: {error}");
-                errors.push(error);
-            }
-        }
-        let mean_square = errors.iter().map(|e| e * e).sum::<f64>() / errors.len() as f64;
-        assert!(mean_square.sqrt() < limit, "{}", mean_square.sqrt());
-    }
-}
-
 /// From the UIUC low-speed airfoil tests, volumes 3 and 5, for unflapped airfoils with
 /// 1.5 to 3.5% camber and less than 10.5% thickness. They are not NACA airfoils, so camber and
 /// thickness are from their coordinates.
@@ -79,11 +57,12 @@ const NOT_IN_THE_FIT: &[Tested] = &[
     ("S9000", 0.0229, 0.0901, &[(0.060e6, 1.13), (0.100e6, 1.12), (0.200e6, 1.19), (0.300e6, 1.24), (0.400e6, 1.23), (0.500e6, 1.3)]),
 ];
 
-#[test]
-fn max_lift_matches_other_airfoil_tests() {
+/// The error of each test, as a share of the measured greatest lift, none of them
+/// over `limit`.
+fn errors(tables: &[Tested], limit: f64) -> Vec<f64> {
     let sections = Sections::new().unwrap();
     let mut errors = Vec::new();
-    for (name, camber, thickness_ratio, points) in NOT_IN_THE_FIT {
+    for (name, camber, thickness_ratio, points) in tables {
         let airfoil = Airfoil {
             camber: *camber,
             thickness_ratio: *thickness_ratio,
@@ -91,17 +70,32 @@ fn max_lift_matches_other_airfoil_tests() {
         for (reynolds, measured) in *points {
             let max_lift = sections.max_lift(&airfoil, Flap::Up, *reynolds).unwrap();
             let error = max_lift / measured - 1.0;
-            assert!(error.abs() < 0.20, "{name} at {reynolds}: {error}");
+            assert!(error.abs() < limit, "{name} at {reynolds}: {error}");
             errors.push(error);
         }
     }
+    errors
+}
+
+fn root_mean_square(errors: &[f64]) -> f64 {
+    (errors.iter().map(|e| e * e).sum::<f64>() / errors.len() as f64).sqrt()
+}
+
+#[test]
+fn max_lift_matches_airfoil_tests() {
+    for tables in [HIGH_REYNOLDS, LOW_REYNOLDS] {
+        let rms = root_mean_square(&errors(tables, 0.10));
+        assert!(rms < 0.05, "{rms}");
+    }
+}
+
+#[test]
+fn max_lift_matches_other_airfoil_tests() {
+    let errors = errors(NOT_IN_THE_FIT, 0.20);
     let count = errors.len() as f64;
     let mean = errors.iter().sum::<f64>() / count;
-    let mean_square = errors.iter().map(|e| e * e).sum::<f64>() / count;
-    println!(
-        "{count} tests, mean {mean:+.3}, rms {:.3}",
-        mean_square.sqrt()
-    );
+    let rms = root_mean_square(&errors);
+    println!("{count} tests, mean {mean:+.3}, rms {rms:.3}");
     assert!(mean.abs() < 0.05, "{mean}");
-    assert!(mean_square.sqrt() < 0.10, "{}", mean_square.sqrt());
+    assert!(rms < 0.10, "{rms}");
 }

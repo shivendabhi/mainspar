@@ -1,50 +1,92 @@
 //! The part of the Python package that is written in Rust.
 //!
-//! Python passes the brief as JSON and gets the results back as JSON. The dataclasses in
+//! Python passes a brief as JSON and gets results back as JSON. The dataclasses in
 //! `mainspar/__init__.py` are what a user sees.
 
+use std::sync::{Arc, Mutex, OnceLock};
+
 use mainspar::aero::{Aerodynamics, Grid};
+use mainspar::corrections::{self, BetterNumber, Corrections, Quantity};
 use mainspar::design::{Concept, Lift, Motors, TailShape};
+use mainspar::goal::{Flown, Goal, Range, Score};
+use mainspar::mass::SourceId;
 use mainspar::material::{Estimate, Properties};
-use mainspar::mission::{Mission, Payload, Rules};
+use mainspar::mission::{Mission, Rules};
 use mainspar::power::PowerModel;
-use mainspar::report;
-use mainspar::sizing::{Avionics, Brief, Models, Requirement, SizingError};
+use mainspar::sizing::{self, Avionics, Brief, Models, NAMES, SizingError, Unknowns};
+use mainspar::steps::{self, Guesses};
 use mainspar::structure::Style;
-use mainspar::study::{Contender, Entry, Study, compare};
-use mainspar::updates::MassUpdates;
+use mainspar::study::{self, Contender, Driver, Entry, Study};
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
+use pyo3::types::IntoPyDict;
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
+
+/// Anything that ends a call early. `?` turns the errors of the library into it.
+struct Stop(PyErr);
+
+impl From<PyErr> for Stop {
+    fn from(error: PyErr) -> Self {
+        Self(error)
+    }
+}
+
+impl From<Stop> for PyErr {
+    fn from(stop: Stop) -> Self {
+        stop.0
+    }
+}
+
+impl From<SizingError> for Stop {
+    fn from(error: SizingError) -> Self {
+        let message = error.to_string();
+        let mut cause = &error;
+        while let SizingError::NoStart(inner) = cause {
+            cause = inner;
+        }
+        Self(match cause {
+            SizingError::Brief(_)
+            | SizingError::Correction(_)
+            | SizingError::FixedOutOfRange { .. }
+            | SizingError::NotADesign { .. }
+            | SizingError::Score => PyValueError::new_err(message),
+            _ => PyRuntimeError::new_err(message),
+        })
+    }
+}
+
+/// A brief as JSON, and the formula of its score.
+type Case = (String, Option<Py<PyAny>>);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Input {
-    mission: MissionInput,
-    concepts: Vec<ConceptInput>,
+struct BriefInput {
+    mission: Mission,
     style: Style,
     avionics: Avionics,
     battery_voltage: f64,
     rules: Rules,
-    starts: usize,
+    fixed: Unknowns<Option<f64>>,
+    /// The ranges of payload mass and distance that the score opens.
+    open: [Option<Range>; 2],
+    corrections: Vec<CorrectionInput>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct MissionInput {
-    payload_mass: f64,
-    payload_size: [f64; 3],
-    distance: f64,
-    time_limit: f64,
-    headwind: f64,
-    stall_speed: f64,
-    climb_rate: f64,
-    climb_height: f64,
-    battery_reserve: f64,
-    altitude: f64,
-    temperature: f64,
+struct CorrectionInput {
+    /// What the design was sized for.
+    study: BriefInput,
+    concept: ConceptInput,
+    design: Unknowns<Option<f64>>,
+    numbers: Numbers,
 }
+
+/// Each quantity with its better value, and where the values come from.
+#[derive(Deserialize)]
+struct Numbers(Vec<(String, f64)>, String);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -55,28 +97,142 @@ struct ConceptInput {
     tail: TailShape,
 }
 
-impl MissionInput {
-    fn mission(&self) -> Mission {
-        Mission {
-            payload: Payload {
-                mass: self.payload_mass,
-                size: self.payload_size,
-            },
-            distance: self.distance,
-            time_limit: self.time_limit,
-            headwind: self.headwind,
-            stall_speed: self.stall_speed,
-            climb_rate: self.climb_rate,
-            climb_height: self.climb_height,
-            altitude: self.altitude,
-            temperature: self.temperature,
-            battery_reserve: self.battery_reserve,
+/// The first exception that a score raised. A search tries many aircraft at once, so the
+/// exception waits here until all of them end.
+#[derive(Clone, Default)]
+struct Raised(Arc<Mutex<Option<PyErr>>>);
+
+impl Raised {
+    fn score(&self, formula: Py<PyAny>, [payload_mass, distance]: [Option<Range>; 2]) -> Goal {
+        let raised = self.clone();
+        let mut score = Score::new(move |flown| {
+            Python::attach(|py| call(py, &formula, flown)).unwrap_or_else(|error| {
+                let mut first = raised
+                    .0
+                    .lock()
+                    .expect("no thread panics while it holds this");
+                first.get_or_insert(error);
+                f64::NAN
+            })
+        });
+        score.payload_mass = payload_mass;
+        score.distance = distance;
+        Goal::Highest(score)
+    }
+
+    /// Runs `work` without holding up other Python threads.
+    fn run(
+        &self,
+        py: Python<'_>,
+        work: impl FnOnce(&Models) -> Result<Value, Stop> + Send,
+    ) -> Result<String, Stop> {
+        let result = py.detach(|| work(models()?));
+        match self.0.lock().expect("every thread has ended").take() {
+            Some(error) => Err(Stop(error)),
+            None => result.map(|value| value.to_string()),
         }
     }
 }
 
+fn call(py: Python<'_>, formula: &Py<PyAny>, flown: &Flown) -> PyResult<f64> {
+    let values = [
+        ("takeoff_mass", flown.takeoff_mass),
+        ("payload_mass", flown.payload_mass),
+        ("distance", flown.distance),
+        ("flight_time", flown.flight_time),
+        ("airspeed", flown.airspeed),
+        ("energy_used", flown.energy_used),
+        ("stored_energy", flown.stored_energy),
+        ("wing_span", flown.wing_span),
+        ("wing_area", flown.wing_area),
+    ];
+    let values = values.into_py_dict(py)?;
+    formula.call(py, (), Some(&values))?.extract(py)
+}
+
+/// Making the models takes much longer than using them.
+fn models() -> Result<&'static Models, SizingError> {
+    static MODELS: OnceLock<Models> = OnceLock::new();
+    if let Some(models) = MODELS.get() {
+        return Ok(models);
+    }
+    let models = Models {
+        aerodynamics: Aerodynamics::new(Grid::COARSE)?,
+        power: PowerModel::new()?,
+    };
+    Ok(MODELS.get_or_init(|| models))
+}
+
+fn parse<T: DeserializeOwned>(json: &str) -> PyResult<T> {
+    serde_json::from_str(json).map_err(|error| {
+        // The user never sees the JSON, so its lines and columns say nothing.
+        let message = error.to_string();
+        let message = message.split(" at line ").next().unwrap_or_default();
+        PyValueError::new_err(message.to_owned())
+    })
+}
+
+fn brief((json, formula): Case, raised: &Raised) -> PyResult<Brief> {
+    let input: BriefInput = parse(&json)?;
+    let open = input.open;
+    let mut brief = input.brief()?;
+    if let Some(formula) = formula {
+        brief.goal = raised.score(formula, open);
+    }
+    Ok(brief)
+}
+
+impl BriefInput {
+    fn brief(self) -> PyResult<Brief> {
+        let mut corrections = Corrections::default();
+        for CorrectionInput {
+            study,
+            concept,
+            design,
+            numbers,
+        } in self.corrections
+        {
+            let design = complete(design)?;
+            corrections.add(
+                &study.brief()?,
+                concept.concept()?,
+                &design,
+                numbers.better(),
+            );
+        }
+        Ok(Brief {
+            mission: self.mission,
+            goal: Goal::Lightest,
+            rules: self.rules,
+            style: self.style,
+            properties: Properties::standard(),
+            avionics: self.avionics,
+            battery_voltage: self.battery_voltage,
+            fixed: self.fixed,
+            corrections,
+        })
+    }
+}
+
+impl Numbers {
+    fn better(self) -> Vec<BetterNumber> {
+        let Self(numbers, source) = self;
+        let better = numbers.into_iter().map(|(quantity, value)| BetterNumber {
+            quantity: match quantity.as_str() {
+                "drag" => Quantity::Drag,
+                "stall lift" => Quantity::StallLift,
+                "energy" => Quantity::Energy,
+                _ => Quantity::Mass(quantity),
+            },
+            value,
+            source: SourceId(source.clone()),
+        });
+        better.collect()
+    }
+}
+
 impl ConceptInput {
-    fn entry(self) -> PyResult<Entry> {
+    fn concept(&self) -> PyResult<Concept> {
         let motors = match self.motors {
             1 => Motors::One,
             2 => Motors::Two,
@@ -90,132 +246,168 @@ impl ConceptInput {
         } else {
             Lift::Plain
         };
-        Ok(Entry {
-            name: self.name,
-            concept: Concept {
-                lift,
-                motors,
-                tail: self.tail,
-            },
+        Ok(Concept {
+            lift,
+            motors,
+            tail: self.tail,
         })
     }
 }
 
-#[pyclass(frozen)]
-struct Solved {
-    brief: Brief,
-    models: Models,
-    study: Study,
+/// A design needs a value for every unknown.
+fn complete(design: Unknowns<Option<f64>>) -> PyResult<Unknowns<f64>> {
+    let mut complete = Unknowns::default();
+    for name in NAMES {
+        complete[name] = design[name]
+            .ok_or_else(|| PyValueError::new_err(format!("the design has no `{name}`")))?;
+    }
+    Ok(complete)
 }
 
-#[pymethods]
-impl Solved {
-    fn summary(&self) -> String {
-        json!({
-            "winner": self.study.winner().map(|winner| &winner.entry.name),
-            "ranked": self.study.ranked.iter().map(|contender| self.contender(contender)).collect::<Vec<_>>(),
-            "failed": self.study.failed.iter().map(|failure| json!({
-                "name": failure.entry.name,
-                "limiting": failure.limiting.iter().map(demand).collect::<Vec<_>>(),
-                "flies_with": failure.flies_with,
-            })).collect::<Vec<_>>(),
-        })
-        .to_string()
-    }
+fn value(result: impl serde::Serialize) -> Value {
+    serde_json::to_value(result).expect("results have text for keys")
+}
 
-    /// The study never changes, so a copy can share it.
-    fn __deepcopy__(slf: Py<Self>, _memo: &Bound<'_, PyAny>) -> Py<Self> {
-        slf
-    }
-
-    fn report(&self, py: Python<'_>) -> PyResult<String> {
-        py.detach(|| report::html(&self.brief, &self.study, &self.models))
-            .map_err(python_error)
+/// JSON has no infinity, so a number without a limit becomes text that Python reads.
+fn number(number: f64) -> Value {
+    if number.is_finite() {
+        json!(number)
+    } else {
+        json!(number.to_string())
     }
 }
 
-impl Solved {
-    fn contender(&self, contender: &Contender) -> Value {
-        // The lightest concept ties when another one ties with it.
-        let ties = contender.ties() && self.study.is_tie();
-        let aircraft = &contender.aircraft;
-        let wing = &aircraft.design.wing.surface;
-        let masses = aircraft.masses.items.iter();
-        json!({
-            "name": contender.entry.name,
-            "mass": estimate(&contender.mass),
-            "behind": estimate(&contender.behind),
-            "ties": ties,
-            "wing_span": wing.span,
-            "wing_area": wing.area(),
-            "airspeed": aircraft.cruise.airspeed,
-            "masses": masses.map(|item| (item.name.0.to_string(), item.mass)).collect::<Vec<_>>(),
-            "controlling": aircraft.requirements.iter()
-                .filter(|requirement| requirement.is_tight() && !requirement.is_balance())
-                .map(|requirement| requirement.name)
-                .collect::<Vec<_>>(),
-            "costs": contender.costs.as_ref().map(|costs| {
-                costs.iter().map(|cost| (cost.name, cost.per_unit)).collect::<Vec<_>>()
-            }),
-        })
-    }
-}
-
-/// JSON has no infinity, so an end without a limit becomes `null`.
 fn estimate(estimate: &Estimate) -> Value {
-    json!([estimate.value, estimate.low, estimate.high])
+    [estimate.value, estimate.low, estimate.high]
+        .map(number)
+        .into()
 }
 
-fn demand(demand: &Requirement<f64>) -> Value {
-    json!([demand.name, demand.excess])
+fn contender(study: &Study, contender: &Contender) -> Value {
+    let driver =
+        |driver: &Driver| json!([driver.input, number(driver.at_low), number(driver.at_high)]);
+    json!({
+        "name": contender.entry.name,
+        "aircraft": value(&contender.aircraft),
+        "merit": estimate(&contender.merit),
+        "behind": estimate(&contender.behind),
+        "ties": study.ties(contender),
+        "drivers": contender.drivers.iter().map(driver).collect::<Vec<_>>(),
+        "sensitivities": value(&contender.sensitivities),
+    })
 }
 
 #[pyfunction]
-fn solve(py: Python<'_>, input: &str) -> PyResult<Solved> {
-    let input: Input = serde_json::from_str(input).map_err(|error| {
-        // The user never sees the JSON, so its lines and columns say nothing.
-        let message = error.to_string();
-        let message = message.split(" at line ").next().unwrap_or_default();
-        PyValueError::new_err(message.to_owned())
-    })?;
-    let brief = Brief {
-        mission: input.mission.mission(),
-        rules: input.rules,
-        style: input.style,
-        properties: Properties::standard(),
-        avionics: input.avionics,
-        battery_voltage: input.battery_voltage,
-        updates: MassUpdates::default(),
-    };
-    let entries = input
-        .concepts
+fn compare(py: Python<'_>, case: Case, concepts: &str, starts: usize) -> Result<String, Stop> {
+    let raised = Raised::default();
+    let brief = brief(case, &raised)?;
+    let entries = parse::<Vec<ConceptInput>>(concepts)?
         .into_iter()
-        .map(ConceptInput::entry)
-        .collect::<PyResult<Vec<_>>>()?;
-    py.detach(|| {
-        let models = Models {
-            aerodynamics: Aerodynamics::new(Grid::COARSE)?,
-            power: PowerModel::new()?,
-        };
-        let study = compare(&brief, &entries, &models, input.starts)?;
-        Ok(Solved {
-            brief,
-            models,
-            study,
+        .map(|input| {
+            Ok(Entry {
+                concept: input.concept()?,
+                name: input.name,
+            })
         })
+        .collect::<PyResult<Vec<_>>>()?;
+    raised.run(py, |models| {
+        let study = study::compare(&brief, &entries, models, starts)?;
+        let ranked = study.ranked.iter().map(|own| contender(&study, own));
+        Ok(json!({
+            "winner": study.winner().map(|winner| &winner.entry.name),
+            "ranked": ranked.collect::<Vec<_>>(),
+            "failed": study.failed.iter().map(|failure| json!({
+                "name": failure.entry.name,
+                "limiting": value(&failure.limiting),
+                "flies_with": failure.flies_with,
+            })).collect::<Vec<_>>(),
+        }))
     })
-    .map_err(python_error)
 }
 
-fn python_error(error: SizingError) -> PyErr {
-    match error {
-        SizingError::Mission(_) => PyValueError::new_err(error.to_string()),
-        _ => PyRuntimeError::new_err(error.to_string()),
-    }
+#[pyfunction]
+fn sweep(py: Python<'_>, cases: Vec<Case>, concept: &str, starts: usize) -> Result<String, Stop> {
+    let raised = Raised::default();
+    let concept = parse::<ConceptInput>(concept)?.concept()?;
+    let briefs = cases.into_iter().map(|case| brief(case, &raised));
+    let briefs = briefs.collect::<PyResult<Vec<_>>>()?;
+    raised.run(py, |models| {
+        Ok(value(sizing::sweep(&briefs, concept, models, starts)?))
+    })
+}
+
+#[pyfunction]
+fn evaluate(py: Python<'_>, case: Case, concept: &str, design: &str) -> Result<String, Stop> {
+    let raised = Raised::default();
+    let concept = parse::<ConceptInput>(concept)?.concept()?;
+    let (brief, design) = (brief(case, &raised)?, complete(parse(design)?)?);
+    raised.run(py, |models| {
+        Ok(value(sizing::evaluate(&brief, concept, models, &design)?))
+    })
+}
+
+#[pyfunction]
+fn sensitivities(py: Python<'_>, case: Case, concept: &str, design: &str) -> Result<String, Stop> {
+    let raised = Raised::default();
+    let concept = parse::<ConceptInput>(concept)?.concept()?;
+    let (brief, design) = (brief(case, &raised)?, complete(parse(design)?)?);
+    raised.run(py, |models| {
+        let aircraft = sizing::evaluate(&brief, concept, models, &design)?;
+        Ok(value(study::sensitivities(
+            &brief, concept, models, &aircraft,
+        )?))
+    })
+}
+
+#[pyfunction]
+fn walk(
+    py: Python<'_>,
+    case: Case,
+    concept: &str,
+    guesses: &str,
+    starts: usize,
+) -> Result<String, Stop> {
+    let raised = Raised::default();
+    let concept = parse::<ConceptInput>(concept)?.concept()?;
+    let (brief, guesses) = (brief(case, &raised)?, parse::<Guesses>(guesses)?);
+    raised.run(py, |models| {
+        let steps = steps::walk(&brief, concept, models, &guesses, starts)?;
+        Ok(json!({ "steps": value(&steps), "gap": steps.gap() }))
+    })
+}
+
+/// `numbers` takes a design as JSON, and returns [`Numbers`] as JSON.
+#[pyfunction]
+fn refine(
+    py: Python<'_>,
+    case: Case,
+    concept: &str,
+    starts: usize,
+    rounds: usize,
+    along: Vec<String>,
+    numbers: Py<PyAny>,
+) -> Result<String, Stop> {
+    let raised = Raised::default();
+    let concept = parse::<ConceptInput>(concept)?.concept()?;
+    let brief = brief(case, &raised)?;
+    let along: Vec<&str> = along.iter().map(String::as_str).collect();
+    let better = |design: &Unknowns<f64>| -> Result<Vec<BetterNumber>, Stop> {
+        let design = value(design).to_string();
+        let answer: String = Python::attach(|py| numbers.call1(py, (design,))?.extract(py))?;
+        Ok(parse::<Numbers>(&answer)?.better())
+    };
+    raised.run(py, |models| {
+        let refined = corrections::refine(&brief, concept, models, starts, rounds, &along, better)?;
+        Ok(value(&refined.rounds))
+    })
 }
 
 #[pymodule]
 fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
-    module.add_class::<Solved>()?;
-    module.add_function(wrap_pyfunction!(solve, module)?)
+    module.add_function(wrap_pyfunction!(compare, module)?)?;
+    module.add_function(wrap_pyfunction!(sweep, module)?)?;
+    module.add_function(wrap_pyfunction!(evaluate, module)?)?;
+    module.add_function(wrap_pyfunction!(sensitivities, module)?)?;
+    module.add_function(wrap_pyfunction!(walk, module)?)?;
+    module.add_function(wrap_pyfunction!(refine, module)?)
 }

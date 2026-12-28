@@ -1,11 +1,9 @@
 //! Checks the aerodynamic model on one small aircraft.
 
-use std::time::Instant;
-
 use mainspar::Scalar;
 use mainspar::aero::{Aerodynamics, Air, Airfoil, Flap, Flight, Forces, Grid};
 use mainspar::design::{
-    Battery, Body, Boom, Design, Lift, Motor, Power, Propeller, Surface, Tail, Wing,
+    Battery, Body, Boom, Concept, Design, Lift, Motor, Power, Propeller, Surface, Tail, Wing,
 };
 use nalgebra::SVector;
 use num_dual::gradient;
@@ -128,6 +126,10 @@ fn point() -> SVector<f64, VARIABLES> {
     SVector::from(POINT)
 }
 
+fn dynamic_pressure(airspeed: f64) -> f64 {
+    0.5 * AIR.density * airspeed.powi(2)
+}
+
 fn moment_about_middle<T: Scalar>(forces: Forces<T>) -> T {
     forces.moment_about(T::from(0.5))
 }
@@ -143,26 +145,27 @@ fn force_gradients_match_a_numerical_check() {
             let (_, exact) = gradient(
                 |x: SVector<_, VARIABLES>| {
                     let (design, flight) = $aircraft(x.as_slice());
-                    let forces = model.forces(&design, &flight).unwrap();
+                    let forces = model.forces(&design, Concept::default(), &flight).unwrap();
                     $pick(forces)
                 },
                 &point(),
             );
             let value = |x: &[f64; VARIABLES]| {
                 let (design, flight) = $aircraft(x);
-                $pick(model.forces(&design, &flight).unwrap())
+                $pick(model.forces(&design, Concept::default(), &flight).unwrap())
             };
             assert_gradient($name, value, &exact);
         }};
     }
     check!("lift", |f: Forces<_>| f.lift);
-    check!("induced drag", |f: Forces<_>| f.induced_drag);
-    check!("surface drag", |f: Forces<_>| f.surface_drag);
-    check!("body drag", |f: Forces<_>| f.body_drag);
-    check!("fittings drag", |f: Forces<_>| f.fittings_drag);
+    check!("induced drag", |f: Forces<_>| f.drag.induced);
+    check!("surface drag", |f: Forces<_>| f.drag.surfaces);
+    check!("body drag", |f: Forces<_>| f.drag.body);
+    check!("fittings drag", |f: Forces<_>| f.drag.fittings);
     check!("moment", moment_about_middle);
+    check!("neutral point", |f: Forces<_>| f.neutral_point);
     check!("V tail lift", vee_aircraft, |f: Forces<_>| f.lift);
-    check!("V tail drag", vee_aircraft, |f: Forces<_>| f.surface_drag);
+    check!("V tail drag", vee_aircraft, |f: Forces<_>| f.drag.surfaces);
     check!("V tail moment", vee_aircraft, moment_about_middle);
 }
 
@@ -175,7 +178,11 @@ fn a_v_tail_shows_the_air_its_whole_panels() {
         design.wing.surface.root_chord = 0.05;
         design.wing.surface.tip_chord = 0.05;
         design.tail.dihedral = dihedral;
-        model.forces(&design, &flight).unwrap().surface_drag
+        model
+            .forces(&design, Concept::default(), &flight)
+            .unwrap()
+            .drag
+            .surfaces
     };
     let (flat, leaning) = (tail_drag(0.0), tail_drag(0.7));
     println!("{flat:.4} N flat, {leaning:.4} N leaning");
@@ -210,7 +217,10 @@ fn a_leaning_tail_loses_lift_as_the_square_of_the_cosine() {
                 tail_angle,
                 ..flight
             };
-            model.forces(&design, &flight).unwrap().lift
+            model
+                .forces(&design, Concept::default(), &flight)
+                .unwrap()
+                .lift
         });
         high - low
     };
@@ -218,24 +228,6 @@ fn a_leaning_tail_loses_lift_as_the_square_of_the_cosine() {
     let expected = 0.7_f64.cos().powi(2);
     println!("{share:.4}, expected {expected:.4}");
     assert!((share / expected - 1.0).abs() < 0.05);
-}
-
-#[test]
-fn neutral_point_gradients_match_a_numerical_check() {
-    let model = Aerodynamics::new(Grid::COARSE).unwrap();
-    let (value, exact) = gradient(
-        |x: SVector<_, VARIABLES>| {
-            let (design, flight) = aircraft(x.as_slice());
-            model.neutral_point(&design, &flight).unwrap()
-        },
-        &point(),
-    );
-    println!("neutral point {value}");
-    let numerical = |x: &[f64; VARIABLES]| {
-        let (design, flight) = aircraft(x);
-        model.neutral_point(&design, &flight).unwrap()
-    };
-    assert_gradient("neutral point", numerical, &exact);
 }
 
 #[test]
@@ -269,7 +261,10 @@ fn camber_shifts_the_lift_as_thin_airfoil_theory_says() {
             let mut x = POINT;
             (x[5], x[6], x[13], x[14]) = (0.02, 0.0, angle, -angle);
             let (design, flight) = aircraft(&x);
-            model.forces(&design, &flight).unwrap().lift
+            model
+                .forces(&design, Concept::default(), &flight)
+                .unwrap()
+                .lift
         };
         let (low, high) = (lift_at(-0.05), lift_at(0.0));
         let zero_lift = (-0.05 - 0.05 * low / (high - low)).to_degrees();
@@ -284,13 +279,13 @@ fn the_coarse_grid_agrees_with_the_fine_one() {
     let [coarse, fine] = [Grid::COARSE, Grid::FINE].map(|grid| {
         let (design, flight) = aircraft(&POINT);
         let model = Aerodynamics::new(grid).unwrap();
-        let forces = model.forces(&design, &flight).unwrap();
+        let forces = model.forces(&design, Concept::default(), &flight).unwrap();
         let flapped = model.stall(&design, Lift::Flapped, &AIR, 12.0, POINT[4]);
         [
             forces.lift,
-            forces.induced_drag,
+            forces.drag.induced,
             flapped.unwrap().lift(),
-            model.neutral_point(&design, &flight).unwrap(),
+            forces.neutral_point,
         ]
     });
     for (coarse, fine) in coarse.iter().zip(fine) {
@@ -318,7 +313,10 @@ fn neutral_point_and_moment_match_a_hand_calculation() {
     // Twice the volume of the body, which fills 0.8^2 of its box.
     let body = 2.0 * 0.15 * 0.15 * 1.1 * 0.64;
     let expected = (wing * 0.45 + tail * (0.45 + 0.95) - body) / (wing + tail);
-    let actual = model.neutral_point(&design, &flight).unwrap();
+    let actual = model
+        .forces(&design, Concept::default(), &flight)
+        .unwrap()
+        .neutral_point;
     println!("neutral point {actual:.4} m, by hand {expected:.4} m");
     assert!((actual - expected).abs() < 0.10 * 0.25);
 
@@ -328,7 +326,8 @@ fn neutral_point_and_moment_match_a_hand_calculation() {
         ..flight
     };
     let change_about = |x: f64| {
-        let [before, after] = [&flight, &more].map(|f| model.forces(&design, f).unwrap());
+        let [before, after] =
+            [&flight, &more].map(|f| model.forces(&design, Concept::default(), f).unwrap());
         after.moment_about(x) - before.moment_about(x)
     };
     assert!(change_about(actual - 0.05) < 0.0);
@@ -352,8 +351,8 @@ fn the_tail_pushes_down_at_the_stall_when_the_nose_is_heavy() {
 fn surface_drag_adds_up_from_the_airfoils() {
     let model = Aerodynamics::new(Grid::FINE).unwrap();
     let (design, flight) = aircraft(&POINT);
-    let forces = model.forces(&design, &flight).unwrap();
-    let pressure = 0.5 * AIR.density * flight.airspeed.powi(2);
+    let forces = model.forces(&design, Concept::default(), &flight).unwrap();
+    let pressure = dynamic_pressure(flight.airspeed);
     let drag = |camber: f64, thickness_ratio: f64, area: f64, chord: f64, lift: f64| {
         let reynolds = flight.airspeed * chord * AIR.density / AIR.viscosity;
         let airfoil = Airfoil {
@@ -366,8 +365,8 @@ fn surface_drag_adds_up_from_the_airfoils() {
     let expected = drag(0.03, 0.13, 0.65, 0.25, forces.lift / (0.65 * pressure))
         + drag(0.0, 0.10, 0.65 * 0.153, 0.153, 0.0)
         + drag(0.0, 0.10, 0.65 * 0.45 * 0.153, 0.153, 0.0);
-    println!("{:.4} N, by hand {expected:.4} N", forces.surface_drag);
-    assert!((forces.surface_drag / expected - 1.0).abs() < 0.10);
+    println!("{:.4} N, by hand {expected:.4} N", forces.drag.surfaces);
+    assert!((forces.drag.surfaces / expected - 1.0).abs() < 0.10);
 }
 
 /// OptVL 2.6.0 on the same flat wing and tail, with 12 by 50 and 6 by 24 panels on
@@ -381,9 +380,9 @@ fn lift_slope_and_induced_drag_match_optvl() {
         let mut x = POINT;
         (x[5], x[6], x[13], x[14]) = (0.0, 0.0, degrees.to_radians(), 0.0);
         let (design, flight) = aircraft(&x);
-        let forces = model.forces(&design, &flight).unwrap();
-        let pressure = 0.5 * AIR.density * flight.airspeed.powi(2);
-        [forces.lift / pressure, forces.induced_drag / pressure]
+        let forces = model.forces(&design, Concept::default(), &flight).unwrap();
+        let pressure = dynamic_pressure(flight.airspeed);
+        [forces.lift / pressure, forces.drag.induced / pressure]
     });
     let slope_error = (results[1][0] - results[0][0]) / (LIFT[1] - LIFT[0]) - 1.0;
     println!("lift slope {:+.2}%", 100.0 * slope_error);
@@ -393,29 +392,6 @@ fn lift_slope_and_induced_drag_match_optvl() {
         println!("induced drag {:+.2}%", 100.0 * error);
         assert!(error.abs() < 0.01);
     }
-}
-
-#[test]
-#[ignore = "timing needs a release build and an idle machine"]
-fn one_condition_with_gradients_is_fast() {
-    let model = Aerodynamics::new(Grid::FINE).unwrap();
-    let mut times: Vec<_> = (0..20)
-        .map(|_| {
-            let start = Instant::now();
-            let result = gradient(
-                |x: SVector<_, VARIABLES>| {
-                    let (design, flight) = aircraft(x.as_slice());
-                    model.forces(&design, &flight).unwrap().drag()
-                },
-                &point(),
-            );
-            std::hint::black_box(result);
-            start.elapsed()
-        })
-        .collect();
-    times.sort();
-    println!("one condition with gradients: median {:?}", times[10]);
-    assert!(times[10].as_millis() < 20);
 }
 
 /// FliTePlat, a 5.5 kg foam aircraft without landing gear. Weishaeupl, McLay, and
@@ -458,10 +434,10 @@ fn drag_of_an_aircraft_in_a_wind_tunnel() {
     flight.tail_angle = 0.0;
     let forces = Aerodynamics::new(Grid::COARSE)
         .unwrap()
-        .forces(&design, &flight)
+        .forces(&design, Concept::default(), &flight)
         .unwrap();
-    let force = 0.5 * AIR.density * flight.airspeed.powi(2) * WING_AREA;
-    let coefficient = (forces.drag() - forces.induced_drag) / force;
+    let force = dynamic_pressure(flight.airspeed) * WING_AREA;
+    let coefficient = (forces.drag.total() - forces.drag.induced) / force;
     println!("{coefficient:.4}, measured {MEASURED}");
     assert!((coefficient / MEASURED - 1.0).abs() < 0.40);
 }

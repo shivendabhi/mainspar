@@ -6,8 +6,8 @@ mod common;
 
 use std::time::Instant;
 
-use mainspar::design::{Concept, Lift, Motors, Outcome, Sized, TailShape};
-use mainspar::sizing::size;
+use mainspar::design::{Concept, Lift, Motors, TailShape};
+use mainspar::sizing::{Aircraft, Outcome, size};
 
 const STARTS: usize = 16;
 
@@ -49,7 +49,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn print(name: &str, aircraft: &Sized) {
+fn print(name: &str, aircraft: &Aircraft) {
     let (design, performance) = (&aircraft.design, &aircraft.performance);
     let (wing, power) = (&design.wing, &design.power);
     // Of the level tail that the tail stands for, which has an aspect ratio of 4.
@@ -93,7 +93,7 @@ fn print(name: &str, aircraft: &Sized) {
     table(
         "results",
         &[
-            ("takeoff mass", performance.lift / mainspar::loads::GRAVITY),
+            ("takeoff mass", performance.takeoff_mass()),
             ("mass", aircraft.masses.total()),
             ("drag", drag.total()),
             ("induced drag", drag.induced),

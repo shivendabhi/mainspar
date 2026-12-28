@@ -1,35 +1,54 @@
-"""Sizes small battery aircraft for a mission and compares concepts.
+"""Sizes small battery aircraft for a mission, and compares concepts.
 
-Describe a mission and the concepts that you allow in a :class:`Study`. Call
-:meth:`Study.solve` to get a :class:`Result`, and :meth:`Result.report` to write a page that
-shows the reasons.
+Describe a mission in a :class:`Study`. Its methods answer different questions:
 
-All quantities are in SI units: metres, kilograms, seconds, watts, volts, and kelvin.
+- :meth:`Study.solve` compares concepts, with ranges.
+- :meth:`Study.size` finds the best aircraft of one concept, and :func:`sweep` does so for
+  a list of studies.
+- :meth:`Study.steps` arrives at an aircraft one decision at a time.
+- :meth:`Study.evaluate` works out what an aircraft of given dimensions does.
+- :meth:`Study.sensitivities` says how much each number that went in matters.
+- :meth:`Study.corrected` and :meth:`Study.refine` correct the models with better numbers.
+
+All quantities are in SI units: metres, kilograms, seconds, watts, joules, volts, and kelvin.
+Angles are in radians.
 """
 
 from __future__ import annotations
 
 import json
-import math
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
-from os import PathLike
-from pathlib import Path
-from typing import Literal
+from types import SimpleNamespace
+from typing import Any, Literal
 
 from . import _native
 
 __all__ = [
+    "Aircraft",
     "Avionics",
     "Concept",
     "Contender",
+    "Correction",
+    "Decision",
+    "Driver",
     "Estimate",
     "Failure",
+    "Flown",
     "Mission",
+    "NoAircraft",
+    "Part",
+    "Requirement",
     "Result",
     "Rules",
+    "Score",
+    "Sensitivity",
+    "Sketch",
+    "Steps",
     "Study",
     "Style",
+    "Trial",
+    "sweep",
 ]
 
 
@@ -60,6 +79,10 @@ class Mission:
     """Height of the flight above sea level in metres, for the density of the air."""
     temperature: float = 288.15
     """Of the air, in kelvin."""
+    max_takeoff_mass: float | None = None
+    """In kilograms. ``None`` is no limit."""
+    max_wing_span: float | None = None
+    """In metres. ``None`` is no limit."""
 
 
 @dataclass(frozen=True)
@@ -120,6 +143,9 @@ class Rules:
     landing_factor: float | None = None
     """Load that a hard landing puts on the tail, divided by the weight of the tail. The
     default is 4."""
+    stall_margin: float | None = None
+    """Lowest cruise airspeed, divided by the stall speed of the mission. The default is
+    1.3."""
     speed_margin: float | None = None
     """Highest airspeed that the structure is built for, divided by the cruise airspeed. The
     default is 1.25."""
@@ -144,6 +170,42 @@ class Rules:
 
 
 @dataclass(frozen=True)
+class Flown:
+    """What an aircraft does on its mission, and what it takes to do it."""
+
+    takeoff_mass: float
+    payload_mass: float
+    distance: float
+    """Over the ground."""
+    flight_time: float
+    """For the whole distance, in seconds."""
+    airspeed: float
+    """In cruise."""
+    energy_used: float
+    """Energy that the flight takes out of the battery, in joules."""
+    stored_energy: float
+    """Energy of the full battery, in joules."""
+    wing_span: float
+    wing_area: float
+
+
+@dataclass(frozen=True)
+class Score:
+    """A formula of yours that rates an aircraft. More is better.
+
+    The formula must be above zero and change smoothly. A search cannot follow a score that
+    moves in steps, such as whole laps. A score that always grows with the size of the
+    aircraft also needs a limit, such as ``Mission.max_takeoff_mass``.
+    """
+
+    formula: Callable[[Flown], float]
+    payload_mass: tuple[float, float] | None = None
+    """Lowest and highest payload mass to try, in place of the one in the mission."""
+    distance: tuple[float, float] | None = None
+    """Lowest and highest distance to try, in place of the one in the mission."""
+
+
+@dataclass(frozen=True)
 class Estimate:
     """A value with its 90% range. ``high`` is infinite when nothing bounds it."""
 
@@ -153,30 +215,129 @@ class Estimate:
 
 
 @dataclass(frozen=True)
-class Contender:
-    """The lightest aircraft of a concept that flies the mission."""
+class Part:
+    """One line of the mass list."""
 
     name: str
-    mass: Estimate
-    """At takeoff, in kilograms. The high end is infinite when the concept may not be able to
-    fly the mission."""
+    mass: float
+    position: tuple[float, float, float]
+    """From the nose: aft, to the right, and up."""
+    source: str | None
+    """Where the mass comes from. It is ``None`` for a mass that the models calculated."""
+
+
+@dataclass(frozen=True)
+class Requirement:
+    """One thing that an aircraft must meet."""
+
+    name: str
+    kind: Literal["demand", "balance", "limit"]
+    """A demand of the mission, a law of physics, or the limit of a part or a rule."""
+    excess: float
+    """How far the aircraft misses it. Zero or less meets it, and zero means that it holds the
+    design back."""
+    measure: Literal["share", "metres", "chords"]
+    """Unit of ``excess``: a share of the limit, metres, or mean chords of the wing."""
+
+    @property
+    def is_tight(self) -> bool:
+        """Whether the design has no room left in this requirement."""
+        return self.excess > -1e-4
+
+
+@dataclass(frozen=True)
+class Aircraft:
+    """One aircraft, and what it does on the mission."""
+
+    unknowns: dict[str, float]
+    """The numbers that sizing finds. Every other dimension follows from them. The names are
+    those that ``Study.fixed`` takes."""
+    flown: Flown
+    parts: list[Part]
+    """They add up to the takeoff mass."""
+    requirements: list[Requirement]
+    at_model_limit: list[str]
+    """Unknowns that stopped at the edge of what the models cover."""
+    design: SimpleNamespace
+    """The dimensions, such as ``design.wing.surface.span``."""
+    performance: SimpleNamespace
+    """Lift, drag, stall, and power, such as ``performance.drag.induced``."""
+    cruise: SimpleNamespace
+    """The air, airspeed, and angles in cruise."""
+
+    @property
+    def takeoff_mass(self) -> float:
+        return self.flown.takeoff_mass
+
+    @property
+    def masses(self) -> dict[str, float]:
+        """Kilograms of each part."""
+        return {part.name: part.mass for part in self.parts}
+
+    @property
+    def controlling(self) -> list[str]:
+        """Names of the requirements that hold the design back."""
+        return [
+            requirement.name
+            for requirement in self.requirements
+            if requirement.is_tight and requirement.kind != "balance"
+        ]
+
+
+@dataclass(frozen=True)
+class NoAircraft:
+    """No aircraft flies the mission."""
+
+    limiting: list[Requirement]
+    """The demands that the closest aircraft misses. It is empty when the search found nothing
+    at all."""
+
+
+@dataclass(frozen=True)
+class Sensitivity:
+    """How much the takeoff mass or the score changes with one number that went in."""
+
+    name: str
+    unit: str
+    """Empty for a ratio."""
+    value: float
+    per_unit: float
+    """Change for one more unit, if the design adapts."""
+
+    @property
+    def per_percent(self) -> float:
+        """Change when the number is 1% larger."""
+        return self.per_unit * self.value * 0.01
+
+
+@dataclass(frozen=True)
+class Driver:
+    """How far one uncertain input moves a concept against the best one."""
+
+    input: str
+    at_low: float
+    """Change of ``Contender.behind`` with the input at the low end of its range."""
+    at_high: float
+
+
+@dataclass(frozen=True)
+class Contender:
+    """The best aircraft of a concept that flies the mission."""
+
+    name: str
+    aircraft: Aircraft
+    merit: Estimate
+    """The takeoff mass in kilograms, or the score. When the concept may not be able to fly
+    the mission, the high end of the mass is infinite, or the low end of the score is
+    zero."""
     behind: Estimate
-    """Takeoff mass above that of the lightest concept, in kilograms."""
+    """How much worse ``merit`` is than that of the best concept."""
     ties: bool
-    """Whether the concept ties for the lowest mass."""
-    wing_span: float
-    """In metres."""
-    wing_area: float
-    """In square metres."""
-    airspeed: float
-    """In cruise, in metres per second."""
-    masses: dict[str, float]
-    """Kilograms of each part. They add up to the takeoff mass."""
-    controlling: list[str]
-    """Requirements with no room left."""
-    costs: dict[str, float] | None
-    """Kilograms of takeoff mass for one more unit of each requirement. It is ``None``
-    when the mass does not change smoothly."""
+    """Whether the concept ties for the first place."""
+    drivers: list[Driver]
+    """What moves ``behind``, from the largest change to the smallest."""
+    sensitivities: list[Sensitivity] | None
+    """As :meth:`Study.sensitivities` gives them."""
 
 
 @dataclass(frozen=True)
@@ -184,9 +345,9 @@ class Failure:
     """A concept that does not fly the mission."""
 
     name: str
-    limiting: dict[str, float]
-    """The requirements in the way, and the share that the closest aircraft misses each by.
-    It is empty when the search found nothing at all."""
+    limiting: list[Requirement]
+    """The demands that the closest aircraft misses. It is empty when the search found nothing
+    at all."""
     flies_with: list[str]
     """The inputs that let the concept fly when one of them alone moves to an end of its
     range."""
@@ -194,21 +355,89 @@ class Failure:
 
 @dataclass(frozen=True)
 class Result:
-    """What a study found."""
+    """What a comparison found."""
 
     winner: str | None
-    """The lightest concept. It is ``None`` when others tie with it, when none flies, or when
-    a concept that failed may fly after all."""
+    """The best concept. It is ``None`` when others tie with it, when none flies, or when a
+    concept that failed may fly after all."""
     ranked: list[Contender]
-    """From the lightest to the heaviest."""
+    """From the best to the worst."""
     failed: list[Failure]
-    _solved: _native.Solved = field(repr=False, compare=False)
 
-    def report(self, path: str | PathLike[str]) -> Path:
-        """Writes the report as one HTML file, and returns its path."""
-        path = Path(path)
-        path.write_text(self._solved.report(), encoding="utf-8")
-        return path
+
+@dataclass(frozen=True)
+class Sketch:
+    """An aircraft of a few numbers, from the range equation."""
+
+    airspeed: float
+    lift_to_drag: float
+    battery_share: float
+    """Mass of the battery divided by takeoff mass."""
+    takeoff_mass: float | None
+    """``None`` when the mission does not close."""
+
+
+@dataclass(frozen=True)
+class Trial:
+    """One value of a dimension, and the aircraft sized around it."""
+
+    value: float
+    aircraft: Aircraft | None
+    """``None`` where the search found no aircraft."""
+
+
+@dataclass(frozen=True)
+class Decision:
+    """One dimension, tried at several values around the one before it."""
+
+    name: str
+    trials: list[Trial]
+    """From the smallest value to the largest."""
+    chosen: int
+    """Place of the best aircraft in ``trials``."""
+
+    @property
+    def aircraft(self) -> Aircraft:
+        """The best one."""
+        return self.trials[self.chosen].aircraft
+
+
+@dataclass(frozen=True)
+class Steps:
+    """How an aircraft came about."""
+
+    closure: Sketch
+    """The range equation with nothing but guesses."""
+    airspeeds: list[Sketch]
+    """The range equation with a drag estimate, at each airspeed that was tried."""
+    first: Aircraft | NoAircraft | None
+    """The first aircraft that the models worked out. It is ``None`` when no sketch closes,
+    and the steps end there. Then start again from other guesses."""
+    decisions: list[Decision]
+    together: Aircraft | NoAircraft
+    """What the optimizer finds when it solves everything together."""
+    gap: float | None
+    """How much heavier the last aircraft is than ``together``, as a share. With a score, how
+    much higher the score of ``together`` is. It is ``None`` when either is missing."""
+
+    @property
+    def last(self) -> Aircraft | None:
+        """The aircraft that the steps arrive at."""
+        if self.decisions:
+            return self.decisions[-1].aircraft
+        return self.first if isinstance(self.first, Aircraft) else None
+
+
+@dataclass(frozen=True)
+class Correction:
+    """Better numbers for one design. :meth:`Study.corrected` makes it."""
+
+    study: Study
+    """What the design was sized for."""
+    concept: Concept
+    design: Mapping[str, float]
+    numbers: Mapping[str, float]
+    source: str
 
 
 _MOST_STARTS = 1000
@@ -217,25 +446,33 @@ _MOST_STARTS = 1000
 
 @dataclass(frozen=True, kw_only=True)
 class Study:
-    """A mission, and the concepts that may fly it."""
+    """A mission, and how to size an aircraft for it.
+
+    A search can take a minute or two, and Ctrl+C has no effect until it ends. Every method
+    raises :class:`ValueError` when a number or a name in the study is not valid.
+    """
 
     mission: Mission
-    concepts: Sequence[Concept]
+    concepts: Sequence[Concept] = ()
+    """What :meth:`solve` compares."""
     style: Style
     avionics: Avionics
     battery_voltage: float
     """Of the full battery with no current, in volts."""
     rules: Rules = Rules()
+    score: Score | None = None
+    """What makes one aircraft better than another. ``None`` is the least takeoff mass."""
+    fixed: Mapping[str, float] = field(default_factory=dict)
+    """Numbers that sizing must keep, such as ``{"wing_span": 3.0}``. It finds the others
+    around them. ``Aircraft.unknowns`` has all the names."""
+    corrections: Sequence[Correction] = ()
+    """Better numbers than the models have. :meth:`corrected` adds them."""
     starts: int = 16
-    """Points from which to look for the lightest aircraft. More take longer, and are less
-    likely to miss it."""
+    """Points from which to look for the best aircraft. More take longer, and are less likely
+    to miss it."""
 
     def solve(self) -> Result:
-        """Sizes every concept, and compares them.
-
-        This can take a minute or two, and Ctrl+C has no effect until it ends. It raises
-        :class:`ValueError` when a number or a name in the study is not valid.
-        """
+        """Sizes every concept, and compares them."""
         concepts = list(self.concepts)
         if not concepts:
             raise ValueError("a study needs at least one concept")
@@ -244,42 +481,260 @@ class Study:
         names = {concept.name.strip() for concept in concepts}
         if "" in names or len(names) < len(concepts):
             raise ValueError("each concept needs a name of its own")
-        if not isinstance(self.starts, int) or not 1 <= self.starts <= _MOST_STARTS:
-            raise ValueError(f"a study needs a whole number of 1 to {_MOST_STARTS} starts")
-        study = asdict(replace(self, concepts=concepts))
-        study["rules"] = {
-            name: value for name, value in study["rules"].items() if value is not None
-        }
-        solved = _native.solve(json.dumps(study, allow_nan=False))
-        summary = json.loads(solved.summary())
+        entries = json.dumps([asdict(concept) for concept in concepts])
+        result = json.loads(_native.compare(self._case(), entries, self._starts()))
         return Result(
-            winner=summary["winner"],
-            ranked=[_contender(contender) for contender in summary["ranked"]],
+            winner=result["winner"],
+            ranked=[_contender(contender) for contender in result["ranked"]],
             failed=[
-                Failure(**failure | {"limiting": dict(failure["limiting"])})
-                for failure in summary["failed"]
+                Failure(
+                    failure["name"], _requirements(failure["limiting"]), failure["flies_with"]
+                )
+                for failure in result["failed"]
             ],
-            _solved=solved,
         )
 
+    def size(self, concept: Concept) -> Aircraft | NoAircraft:
+        """Finds the best aircraft of one concept."""
+        return sweep([self], concept)[0]
 
-def _contender(contender: dict) -> Contender:
-    costs = contender["costs"]
-    return Contender(
-        **contender
-        | {
-            "mass": _estimate(contender["mass"]),
-            "behind": _estimate(contender["behind"]),
-            "masses": dict(contender["masses"]),
-            "costs": None if costs is None else dict(costs),
+    def evaluate(
+        self, concept: Concept, design: Aircraft | Mapping[str, float]
+    ) -> Aircraft:
+        """Works one aircraft through the mission as it is, and changes none of its dimensions.
+
+        It carries the payload of the mission over the distance of the mission. Where the
+        score leaves one of them open, it keeps its own.
+
+        ``design`` is an aircraft, or a value for each name in ``Aircraft.unknowns``. The
+        requirements tell what the aircraft misses.
+        """
+        return _aircraft(
+            json.loads(_native.evaluate(self._case(), _concept(concept), _design(design)))
+        )
+
+    def sensitivities(
+        self, concept: Concept, aircraft: Aircraft
+    ) -> list[Sensitivity] | None:
+        """How much the takeoff mass or the score changes with each number that went in.
+
+        ``aircraft`` must be the one that :meth:`size` gives. The largest change for 1% comes
+        first. The result is ``None`` when the change is not smooth there.
+        """
+        found = json.loads(
+            _native.sensitivities(self._case(), _concept(concept), _design(aircraft))
+        )
+        return None if found is None else [Sensitivity(**own) for own in found]
+
+    def steps(self, concept: Concept, guesses: Mapping[str, float] | None = None) -> Steps:
+        """Arrives at an aircraft one decision at a time, and keeps a record of it.
+
+        ``guesses`` replaces what the first sketch assumes, such as ``{"lift_to_drag": 15}``.
+        To overrule a decision, put the number in ``fixed``.
+        """
+        given = json.dumps(dict(guesses or {}), allow_nan=False)
+        found = json.loads(_native.walk(self._case(), _concept(concept), given, self._starts()))
+        steps = found["steps"]
+        return Steps(
+            closure=Sketch(**steps["closure"]),
+            airspeeds=[Sketch(**sketch) for sketch in steps["airspeeds"]],
+            first=None if steps["first"] is None else _outcome(steps["first"]),
+            decisions=[
+                Decision(
+                    decision["name"],
+                    [
+                        Trial(
+                            trial["value"],
+                            None if trial["aircraft"] is None else _aircraft(trial["aircraft"]),
+                        )
+                        for trial in decision["trials"]
+                    ],
+                    decision["chosen"],
+                )
+                for decision in steps["decisions"]
+            ],
+            together=_outcome(steps["together"]),
+            gap=found["gap"],
+        )
+
+    def corrected(
+        self,
+        concept: Concept,
+        design: Aircraft | Mapping[str, float],
+        numbers: Mapping[str, float],
+        source: str = "",
+    ) -> Study:
+        """The same study, with the models corrected by better numbers for one design.
+
+        The keys of ``numbers`` are ``"drag"`` in cruise, ``"stall lift"``, ``"energy"`` for
+        the flight with the propeller at the speed that holds the airspeed, and any part of the
+        mass list. ``"wing"`` stands for all the lines that
+        start with that word.
+
+        The models then agree exactly with the numbers of the last design. The designs before
+        it tell how a correction changes with the dimensions, by a factor of 1.5 at most.
+        """
+        correction = Correction(
+            study=replace(self, corrections=(), score=None),
+            concept=concept,
+            design=json.loads(_design(design)),
+            numbers=dict(numbers),
+            source=source,
+        )
+        return replace(self, corrections=(*self.corrections, correction))
+
+    def refine(
+        self,
+        concept: Concept,
+        numbers: Callable[[dict[str, float]], Mapping[str, float]],
+        *,
+        along: Sequence[str] = ("wing_span", "wing_chord", "wing_thickness", "airspeed"),
+        rounds: int = 6,
+        source: str = "",
+    ) -> tuple[list[Aircraft | NoAircraft], Study]:
+        """Sizes, corrects the models with better numbers, and sizes again, until the takeoff
+        mass or the score stays the same.
+
+        ``numbers`` takes the unknowns of a design and returns better numbers for it, as
+        :meth:`corrected` takes them. Each round calls it once for the aircraft, and once for a
+        slightly different value of each dimension in ``along``.
+
+        The result is the aircraft of each round, and the corrected study.
+        """
+        study = self
+
+        def answer(design: str) -> str:
+            nonlocal study
+            unknowns = json.loads(design)
+            better = dict(numbers(unknowns))
+            study = study.corrected(concept, unknowns, better, source)
+            return _numbers(better, source)
+
+        found = _native.refine(
+            self._case(), _concept(concept), self._starts(), rounds, list(along), answer
+        )
+        return [_outcome(outcome) for outcome in json.loads(found)], study
+
+    def _starts(self) -> int:
+        if not isinstance(self.starts, int) or not 1 <= self.starts <= _MOST_STARTS:
+            raise ValueError(f"a study needs a whole number of 1 to {_MOST_STARTS} starts")
+        return self.starts
+
+    def _case(self) -> tuple[str, Callable[..., float] | None]:
+        """The study as the native module takes it: JSON, and the formula of the score."""
+        score = self.score
+        if score is None:
+            return json.dumps(self._brief(), allow_nan=False), None
+        return (
+            json.dumps(self._brief(), allow_nan=False),
+            lambda **flown: score.formula(Flown(**flown)),
+        )
+
+    def _brief(self) -> dict[str, Any]:
+        mission = asdict(self.mission)
+        mission["payload"] = {
+            "mass": mission.pop("payload_mass"),
+            "size": mission.pop("payload_size"),
         }
+        rules = asdict(self.rules).items()
+        score = self.score
+        return {
+            "mission": mission,
+            "style": asdict(self.style),
+            "avionics": asdict(self.avionics),
+            "battery_voltage": self.battery_voltage,
+            "rules": {name: value for name, value in rules if value is not None},
+            "fixed": dict(self.fixed),
+            "open": [None, None] if score is None else [score.payload_mass, score.distance],
+            "corrections": [
+                {
+                    "study": correction.study._brief(),
+                    "concept": asdict(correction.concept),
+                    "design": dict(correction.design),
+                    "numbers": [list(correction.numbers.items()), correction.source],
+                }
+                for correction in self.corrections
+            ],
+        }
+
+
+def sweep(studies: Sequence[Study], concept: Concept) -> list[Aircraft | NoAircraft]:
+    """Sizes one aircraft for each study, such as studies with a longer and longer wing.
+
+    Each search starts from the aircraft before it, which is faster than :meth:`Study.size`.
+    So put the studies in an order in which the aircraft changes little by little.
+    """
+    if not studies:
+        return []
+    cases = [study._case() for study in studies]
+    starts = max(study._starts() for study in studies)
+    found = json.loads(_native.sweep(cases, _concept(concept), starts))
+    return [_outcome(outcome) for outcome in found]
+
+
+def _concept(concept: Concept) -> str:
+    return json.dumps(asdict(concept))
+
+
+def _design(design: Aircraft | Mapping[str, float]) -> str:
+    unknowns = design.unknowns if isinstance(design, Aircraft) else design
+    return json.dumps(dict(unknowns), allow_nan=False)
+
+
+def _numbers(numbers: Mapping[str, float], source: str) -> str:
+    return json.dumps([list(numbers.items()), source], allow_nan=False)
+
+
+def _outcome(outcome: dict) -> Aircraft | NoAircraft:
+    if "Solved" in outcome:
+        return _aircraft(outcome["Solved"])
+    return NoAircraft(_requirements(outcome["DoesNotClose"]["limiting"]))
+
+
+def _aircraft(aircraft: dict) -> Aircraft:
+    return Aircraft(
+        unknowns=aircraft["unknowns"],
+        flown=Flown(**aircraft["flown"]),
+        parts=[
+            Part(
+                item["name"],
+                item["mass"],
+                tuple(item["position"]),
+                item["basis"].get("Sourced") if isinstance(item["basis"], dict) else None,
+            )
+            for item in aircraft["masses"]["items"]
+        ],
+        requirements=_requirements(aircraft["requirements"]),
+        at_model_limit=aircraft["at_model_limit"],
+        design=_namespace(aircraft["design"]),
+        performance=_namespace(aircraft["performance"]),
+        cruise=_namespace(aircraft["cruise"]),
     )
 
 
-def _estimate(ends: list[float | None]) -> Estimate:
-    value, low, high = ends
-    return Estimate(
-        value,
-        -math.inf if low is None else low,
-        math.inf if high is None else high,
+def _requirements(requirements: list[dict]) -> list[Requirement]:
+    return [
+        Requirement(own["name"], own["kind"].lower(), own["excess"], own["measure"].lower())
+        for own in requirements
+    ]
+
+
+def _namespace(value: Any) -> Any:
+    if isinstance(value, dict):
+        return SimpleNamespace(**{name: _namespace(inner) for name, inner in value.items()})
+    return value
+
+
+def _contender(contender: dict) -> Contender:
+    found = contender["sensitivities"]
+    return Contender(
+        name=contender["name"],
+        aircraft=_aircraft(contender["aircraft"]),
+        merit=Estimate(*map(float, contender["merit"])),
+        behind=Estimate(*map(float, contender["behind"])),
+        ties=contender["ties"],
+        drivers=[
+            Driver(name, float(low), float(high)) for name, low, high in contender["drivers"]
+        ],
+        sensitivities=None if found is None else [Sensitivity(**own) for own in found],
     )
