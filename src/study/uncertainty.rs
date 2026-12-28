@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use crate::design::{Concept, Lift, Motors, TailShape};
-use crate::material::Bound;
+use crate::material::{Bound, Property};
 use crate::sizing::{Brief, Models, Problem, SizingError};
 
 /// Inputs whose error is that of one airfoil. Concepts with the same kind of wing have
@@ -87,6 +87,18 @@ impl Input {
             Bound::High => "high",
         };
         format!("{} at its {end} end", self.name)
+    }
+
+    /// The constant itself.
+    pub fn property<'a>(&self, brief: &'a Brief, models: &'a Models) -> &'a Property {
+        let constants = match self.model {
+            Model::Structure => &brief.properties,
+            Model::Aerodynamics => models.aerodynamics.constants(),
+            Model::Power => models.power.constants(),
+        };
+        constants
+            .property(&self.name)
+            .expect("the input came from these constants")
     }
 
     /// Moves the input by a `share` of the way to an end of its range.

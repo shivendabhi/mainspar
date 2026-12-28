@@ -23,11 +23,12 @@ impl Problem<'_> {
     pub(super) fn weigh<T: Scalar>(
         &self,
         design: &Design<T>,
+        payload_mass: T,
         loads: &LoadRequirements<T>,
         takeoff_mass: T,
         centre: T,
     ) -> Weighed<T> {
-        let equipment = self.equipment(design);
+        let equipment = self.equipment(design, payload_mass);
         let mut calculated = mass_list(design, &self.construction, loads, takeoff_mass, &equipment);
         let mut masses = self.brief.updates.apply(calculated.clone());
         let battery_x = masses.x_that_balances(BATTERY, centre);
@@ -41,7 +42,7 @@ impl Problem<'_> {
     }
 
     /// Everything that is not airframe.
-    fn equipment<T: Scalar>(&self, design: &Design<T>) -> Vec<MassItem<T>> {
+    fn equipment<T: Scalar>(&self, design: &Design<T>, payload_mass: T) -> Vec<MassItem<T>> {
         let (mission, avionics) = (&self.brief.mission, &self.brief.avionics);
         let at = |x: T| [x, T::from(0.0), T::from(0.0)];
         let wing_x = design.wing.x;
@@ -51,9 +52,9 @@ impl Problem<'_> {
             Motors::Two => wing_x - design.wing.surface.root_chord * 0.4,
         });
         let behind_payload = wing_x + (0.5 * mission.payload.size[0] + 0.5 * AVIONICS_LENGTH);
-        let given = |name: &'static str, mass: f64, position| MassItem {
+        let given = |name: &'static str, mass: T, position| MassItem {
             name: name.into(),
-            mass: T::from(mass),
+            mass,
             position,
             basis: Basis::Sourced(SourceId("your brief".to_owned())),
         };
@@ -70,8 +71,12 @@ impl Problem<'_> {
                 equipment.push(MassItem::calculated("motor pods", mass, motors));
             }
         }
-        equipment.push(given("payload", mission.payload.mass, at(wing_x)));
-        equipment.push(given("avionics", avionics.mass, at(behind_payload)));
+        equipment.push(given("payload", payload_mass, at(wing_x)));
+        equipment.push(given(
+            "avionics",
+            T::from(avionics.mass),
+            at(behind_payload),
+        ));
         match self.concept.lift {
             Lift::Plain => {}
             Lift::Flapped => {

@@ -1,4 +1,4 @@
-//! Looks for the lightest aircraft of a problem, from many starting points.
+//! Looks for the best aircraft of a problem, from many starting points.
 
 use std::cell::RefCell;
 
@@ -14,8 +14,8 @@ pub(super) const MAX_EVALUATIONS: usize = 150;
 
 /// What the searches from every starting point found.
 pub(crate) enum Found {
-    /// The `x` of the lightest aircraft.
-    Lightest(Vec<f64>),
+    /// The `x` of the best aircraft.
+    Best(Vec<f64>),
     /// The demands in the way, as in [`Outcome::DoesNotClose`](crate::sizing::Outcome).
     Nothing {
         limiting: Vec<Requirement<f64>>,
@@ -27,7 +27,7 @@ pub(crate) enum Found {
 impl Problem<'_> {
     pub(crate) fn size(&self, starts: usize) -> Result<Outcome, SizingError> {
         Ok(match self.search(starts)? {
-            Found::Lightest(x) => Outcome::Solved(Box::new(self.aircraft(&x)?)),
+            Found::Best(x) => Outcome::Solved(Box::new(self.aircraft(&x)?)),
             Found::Nothing { limiting, .. } => Outcome::DoesNotClose { limiting },
         })
     }
@@ -36,12 +36,12 @@ impl Problem<'_> {
         let points = self.starting_points(starts.max(1))?;
         let found = in_parallel(&points, |start| self.solve(start));
         match best(found.into_iter().flatten()) {
-            Some(lightest) => Ok(Found::Lightest(lightest.x)),
+            Some(best) => Ok(Found::Best(best.x)),
             None => self.explain(&points),
         }
     }
 
-    /// The lightest aircraft near the answer `x` of a slightly different problem.
+    /// The best aircraft near the answer `x` of a slightly different problem.
     pub(crate) fn search_near(&self, x: &[f64]) -> Option<Minimum> {
         best(self.follow(x).into_iter().chain(self.solve(x)))
     }
@@ -81,7 +81,7 @@ impl Problem<'_> {
 
     /// Points of a Halton sequence inside the usual range of each unknown, without those
     /// where the models have no value.
-    pub(super) fn starting_points(&self, count: usize) -> Result<Vec<Vec<f64>>, SizingError> {
+    pub(crate) fn starting_points(&self, count: usize) -> Result<Vec<Vec<f64>>, SizingError> {
         /// How many points to try for each one that is needed.
         const TRIES: usize = 20;
         /// The first points of the sequence line up in large bases.
@@ -143,11 +143,11 @@ impl Problem<'_> {
         };
         let limiting = self.missed_demands(&closest)?;
         // This search can find an aircraft that the first one missed. It stops at any that
-        // works, so look for the lightest from there.
+        // works, so look for the best from there.
         if limiting.is_empty()
-            && let Some(lightest) = self.solve(&closest)
+            && let Some(best) = self.solve(&closest)
         {
-            return Ok(Found::Lightest(lightest.x));
+            return Ok(Found::Best(best.x));
         }
         Ok(Found::Nothing {
             limiting,
@@ -205,7 +205,7 @@ fn best(found: impl Iterator<Item = Minimum>) -> Option<Minimum> {
 }
 
 const PRIMES: [usize; COUNT] = [
-    2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71,
+    2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79,
 ];
 
 /// Point `index` of the Halton sequence, which fills the range from 0 to 1 evenly.

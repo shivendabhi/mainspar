@@ -8,16 +8,17 @@
 //! Some of it is not shared. Two airfoils differ from the model by different amounts, and
 //! so do two propellers. Such an input moves alone in the concepts that have the same part.
 
-mod cost;
+mod sensitivity;
 mod uncertainty;
 
 use crate::design::Concept;
+use crate::goal::Goal;
 use crate::material::{Bound, Estimate, Spread};
 use crate::parallel::try_in_parallel;
 use crate::sizing::{Aircraft, Brief, Found, Models, Problem, Requirement, SizingError};
 use uncertainty::Input;
 
-pub use cost::Cost;
+pub use sensitivity::{Sensitivity, sensitivities};
 
 /// One concept to compare, with the name that the results use.
 #[derive(Debug, Clone, PartialEq)]
@@ -29,32 +30,35 @@ pub struct Entry {
 /// The concepts that fly the mission, and those that do not.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Study {
-    /// From the lightest to the heaviest.
+    /// From the best to the worst.
     pub ranked: Vec<Contender>,
     pub failed: Vec<Failure>,
 }
 
 impl Study {
-    /// The lightest concept, unless another one ties with it, or one that failed may fly
+    /// The best concept, unless another one ties with it, or one that failed may fly
     /// after all.
     pub fn winner(&self) -> Option<&Contender> {
         let certain = !self.is_tie() && self.failed.iter().all(Failure::is_certain);
         self.ranked.first().filter(|_| certain)
     }
 
-    /// Whether another concept may be as light as the lightest.
+    /// Whether another concept may be as good as the best.
     pub fn is_tie(&self) -> bool {
-        self.ranked.iter().skip(1).any(Contender::is_near_lightest)
+        self.ranked
+            .iter()
+            .skip(1)
+            .any(|contender| contender.is_near_best)
     }
 
-    /// Whether this concept ties for the lowest mass. The lightest does when another one
-    /// ties with it.
+    /// Whether this concept ties for the first place. The best one does when another ties
+    /// with it.
     pub fn ties(&self, contender: &Contender) -> bool {
-        self.is_tie() && contender.is_near_lightest()
+        self.is_tie() && contender.is_near_best
     }
 }
 
-/// The low end of a lead must be above this share of the lightest mass, or it does not
+/// The low end of a lead must be above this share of the lowest burden, or it does not
 /// count. The ranges hold only errors that someone listed. For two concepts that are nearly
 /// alike those cancel, and the range shrinks to a few grams. An assumption.
 const SMALLEST_LEAD: f64 = 0.01;
@@ -64,25 +68,19 @@ const SMALLEST_LEAD: f64 = 0.01;
 pub struct Contender {
     pub entry: Entry,
     pub aircraft: Aircraft,
-    /// Takeoff mass with its 90% range. The high end is infinite when the concept may not
-    /// be able to fly the mission.
-    pub mass: Estimate,
-    /// Takeoff mass above that of the lightest concept, with its 90% range.
+    /// The takeoff mass or the score, whichever the [`Goal`](crate::goal::Goal) asks for,
+    /// with its 90% range. When the concept may not be able to fly the mission, the high end
+    /// of the mass is infinite, or the low end of the score is zero.
+    pub merit: Estimate,
+    /// How much worse `merit` is than that of the best concept, with its 90% range.
     pub behind: Estimate,
     /// What moves `behind`, from the largest change to the smallest.
     pub drivers: Vec<Driver>,
-    /// What the numbers of the mission and the rules cost, from the most expensive to
-    /// the cheapest. It is `None` when the mass does not change smoothly.
-    pub costs: Option<Vec<Cost>>,
-}
-
-impl Contender {
-    /// Whether this concept may be as light as the lightest, or so close that the difference
-    /// means nothing.
-    fn is_near_lightest(&self) -> bool {
-        let lightest = self.mass.value - self.behind.value;
-        self.behind.low < SMALLEST_LEAD * lightest
-    }
+    /// How much `merit` changes with each number that went in, as [`sensitivities`] gives it.
+    pub sensitivities: Option<Vec<Sensitivity>>,
+    /// Whether the concept may be as good as the best, or so close that the difference means
+    /// nothing.
+    is_near_best: bool,
 }
 
 /// A concept that does not fly the mission, with every input at its best estimate.
@@ -108,7 +106,7 @@ impl Failure {
 pub struct Driver {
     /// The property, and the concepts that it moved in if not in all.
     pub input: String,
-    /// In kilograms, as is `at_high`.
+    /// In units of the merit, as is `at_high`.
     pub at_low: f64,
     pub at_high: f64,
 }
@@ -119,8 +117,8 @@ impl Driver {
     }
 }
 
-/// Sizes every entry from `starts` points, and ranks them by takeoff mass. More starts take
-/// longer, and are less likely to miss the lightest aircraft. The examples use 16.
+/// Sizes every entry from `starts` points, and ranks them by the goal of the brief. More starts take
+/// longer, and are less likely to miss the best aircraft. The examples use 16.
 pub fn compare(
     brief: &Brief,
     entries: &[Entry],
@@ -132,11 +130,11 @@ pub fn compare(
     for entry in entries {
         let problem = Problem::new(brief, entry.concept, models)?;
         match problem.search(starts)? {
-            Found::Lightest(x) => {
+            Found::Best(x) => {
                 let aircraft = problem.aircraft(&x)?;
                 solved.push(Solved {
                     entry: entry.clone(),
-                    mass: aircraft.masses.total(),
+                    burden: aircraft.burden(&brief.goal),
                     aircraft,
                     x,
                 });
@@ -151,14 +149,14 @@ pub fn compare(
             }),
         }
     }
-    solved.sort_by(|a, b| a.mass.total_cmp(&b.mass));
+    solved.sort_by(|a, b| a.burden.total_cmp(&b.burden));
     Ok(Study {
         ranked: rank(&solved, brief, models)?,
         failed,
     })
 }
 
-/// Works out the ranges and the costs of `solved`, which starts with the lightest.
+/// Works out the ranges and the sensitivities of `solved`, which starts with the best.
 fn rank(solved: &[Solved], brief: &Brief, models: &Models) -> Result<Vec<Contender>, SizingError> {
     if solved.is_empty() {
         return Ok(vec![]);
@@ -211,11 +209,12 @@ const BOUNDS: [Bound; 2] = [Bound::Low, Bound::High];
 /// One value for an input at each of [`BOUNDS`].
 type Ends = [f64; 2];
 
-/// The lightest aircraft of one concept, with every input at its best estimate.
+/// The best aircraft of one concept, with every input at its best estimate.
 struct Solved {
     entry: Entry,
     aircraft: Aircraft,
-    mass: f64,
+    /// See [`Goal::log_burden`](crate::goal::Goal::log_burden).
+    burden: f64,
     /// The scaled unknowns.
     x: Vec<f64>,
 }
@@ -226,7 +225,7 @@ impl Solved {
         Ok([at_low?, at_high?])
     }
 
-    /// Change of the takeoff mass when the design adapts to an input at one end of its
+    /// Change of the burden when the design adapts to an input at one end of its
     /// range. It is infinite when no aircraft of the concept flies the mission any more.
     fn change(
         &self,
@@ -236,28 +235,28 @@ impl Solved {
         models: &Models,
     ) -> Result<f64, SizingError> {
         match input.at(bound, self.entry.concept, &self.x, brief, models)? {
-            Some((brief, models)) => Ok(self.mass_with(&brief, &models)? - self.mass),
+            Some((brief, models)) => Ok(self.burden_with(&brief, &models)? - self.burden),
             None => Ok(0.0),
         }
     }
 
-    /// Takeoff mass when the design adapts to another brief and other models.
-    fn mass_with(&self, brief: &Brief, models: &Models) -> Result<f64, SizingError> {
+    /// Burden when the design adapts to another brief and other models.
+    fn burden_with(&self, brief: &Brief, models: &Models) -> Result<f64, SizingError> {
         /// For the few cases where the search from the known answer fails.
         const STARTS: usize = 4;
         let problem = Problem::new(brief, self.entry.concept, models)?;
         let x = match problem.search_near(&self.x) {
             Some(best) => best.x,
             None => match problem.search(STARTS)? {
-                Found::Lightest(x) => x,
+                Found::Best(x) => x,
                 Found::Nothing { .. } => return Ok(f64::INFINITY),
             },
         };
-        Ok(problem.aircraft(&x)?.masses.total())
+        Ok(problem.aircraft(&x)?.burden(&brief.goal))
     }
 }
 
-/// A concept, and how much its mass changes with each input.
+/// A concept, and how much its burden changes with each input.
 struct Moved<'a> {
     solved: &'a Solved,
     changes: &'a [Ends],
@@ -266,54 +265,88 @@ struct Moved<'a> {
 impl Moved<'_> {
     fn against(
         &self,
-        lightest: &Moved,
+        best: &Moved,
         inputs: &[Input],
         brief: &Brief,
         models: &Models,
     ) -> Result<Contender, SizingError> {
-        let Solved {
-            entry,
-            aircraft,
-            mass,
-            ..
-        } = self.solved;
+        let (goal, burden) = (&brief.goal, self.solved.burden);
         let growths = self.growths().map(|ends| ends.map(f64::ln));
         let relative_growths = self
             .growths()
-            .zip(lightest.growths())
+            .zip(best.growths())
             .map(|(own, other)| [relative(own[0], other[0]), relative(own[1], other[1])]);
+        let lead = spread(relative_growths, burden);
+        let least = best.solved.burden;
         Ok(Contender {
-            entry: entry.clone(),
-            aircraft: aircraft.clone(),
-            mass: Estimate {
-                low: self.low_mass(inputs, brief, models)?,
-                ..spread(growths, *mass)
-            },
-            behind: above(lightest.solved.mass, spread(relative_growths, *mass)),
-            drivers: drivers(inputs, self.changes, lightest.changes),
-            costs: self.solved.costs(brief, models)?,
+            entry: self.solved.entry.clone(),
+            aircraft: self.solved.aircraft.clone(),
+            merit: goal.merit_of(Estimate {
+                low: self.low_burden(inputs, brief, models)?,
+                ..spread(growths, burden)
+            }),
+            behind: behind(goal, least, lead),
+            drivers: self.drivers(best, inputs, goal),
+            sensitivities: sensitivities(
+                brief,
+                self.solved.entry.concept,
+                models,
+                &self.solved.aircraft,
+            )?,
+            is_near_best: lead.low - least < SMALLEST_LEAD * least,
         })
     }
 
-    /// The masses at the ends of each input, divided by the mass at its best estimate.
+    /// What moves this concept against the best one.
+    fn drivers(&self, best: &Moved, inputs: &[Input], goal: &Goal) -> Vec<Driver> {
+        /// Smaller changes, as a share of the merit, come from rounding.
+        const SMALLEST: f64 = 1e-9;
+        let (own, least) = (self.solved.burden, best.solved.burden);
+        let nominal = goal.gap(own, least);
+        let mut drivers: Vec<Driver> = inputs
+            .iter()
+            .zip(self.changes.iter().zip(best.changes))
+            .map(|(input, (own_ends, best_ends))| {
+                let at = |end: usize| {
+                    let (own, least) = (own + own_ends[end], least + best_ends[end]);
+                    if own.is_infinite() && least.is_infinite() {
+                        // An input that grounds both concepts says nothing about them.
+                        0.0
+                    } else {
+                        goal.gap(own, least) - nominal
+                    }
+                };
+                Driver {
+                    input: input.label(),
+                    at_low: at(0),
+                    at_high: at(1),
+                }
+            })
+            .filter(|driver| driver.size() > SMALLEST * goal.convert(least))
+            .collect();
+        drivers.sort_by(|a, b| b.size().total_cmp(&a.size()));
+        drivers
+    }
+
+    /// The burdens at the ends of each input, divided by the burden at its best estimate.
     fn growths(&self) -> impl Iterator<Item = Ends> {
-        let ratios = |ends: &Ends| ends.map(|change| ratio(change, self.solved.mass));
+        let ratios = |ends: &Ends| ends.map(|change| ratio(change, self.solved.burden));
         self.changes.iter().map(ratios)
     }
 
-    /// The low end of the takeoff mass. All inputs move together towards the end that makes
-    /// the aircraft lighter, each by its share of the whole change.
+    /// The low end of the burden. All inputs move together towards the end that lowers it,
+    /// each by its share of the whole change.
     ///
     /// This is the same as [`spread`] while the changes are small. Near the edge of what the
-    /// concept can fly, one input can change the mass severalfold. Such changes do not
+    /// concept can fly, one input can change it severalfold. Such changes do not
     /// combine, so this sizes the aircraft again.
-    fn low_mass(
+    fn low_burden(
         &self,
         inputs: &[Input],
         brief: &Brief,
         models: &Models,
     ) -> Result<f64, SizingError> {
-        let mut lighter = Vec::new();
+        let mut better = Vec::new();
         for (input, &[at_low, at_high]) in inputs.iter().zip(self.changes) {
             let (bound, change) = if at_low < at_high {
                 (Bound::Low, at_low)
@@ -321,34 +354,34 @@ impl Moved<'_> {
                 (Bound::High, at_high)
             };
             if change < 0.0 {
-                lighter.push((input, bound, -ratio(change, self.solved.mass).ln()));
+                better.push((input, bound, -ratio(change, self.solved.burden).ln()));
             }
         }
-        let squares: f64 = lighter.iter().map(|(_, _, size)| size * size).sum();
+        let squares: f64 = better.iter().map(|(_, _, size)| size * size).sum();
         let whole = squares.sqrt();
         let (mut brief, mut models) = (brief.clone(), models.clone());
-        for (input, bound, size) in lighter {
+        for (input, bound, size) in better {
             input.shift(bound, size / whole, &mut brief, &mut models)?;
         }
         Ok(self
             .solved
-            .mass_with(&brief, &models)?
-            .min(self.solved.mass))
+            .burden_with(&brief, &models)?
+            .min(self.solved.burden))
     }
 }
 
-/// Mass after a change, divided by the mass before it.
-fn ratio(change: f64, mass: f64) -> f64 {
-    1.0 + change / mass
+/// Burden after a change, divided by the burden before it.
+fn ratio(change: f64, burden: f64) -> f64 {
+    1.0 + change / burden
 }
 
-/// Logarithm of how much more one mass grows than another. An input that grounds both
+/// Logarithm of how much more one burden grows than another. An input that grounds both
 /// concepts says nothing about their order.
-fn relative(growth: f64, of_lightest: f64) -> f64 {
-    if growth == of_lightest {
+fn relative(growth: f64, of_best: f64) -> f64 {
+    if growth == of_best {
         0.0
     } else {
-        (growth / of_lightest).ln()
+        (growth / of_best).ln()
     }
 }
 
@@ -371,36 +404,18 @@ fn spread(changes: impl Iterator<Item = Ends>, value: f64) -> Estimate {
     }
 }
 
-/// How far a mass is above the lightest one.
-fn above(lightest: f64, mass: Estimate) -> Estimate {
+/// How far a burden with its range is behind the least one, in units of the merit.
+fn behind(goal: &Goal, least: f64, burden: Estimate) -> Estimate {
     Estimate {
-        value: mass.value - lightest,
-        // The mass is zero next to a lightest concept that cannot fly the mission.
-        low: if mass.low > 0.0 {
-            mass.low - lightest
+        value: goal.gap(burden.value, least),
+        // The burden is zero next to a best concept that cannot fly the mission.
+        low: if burden.low > 0.0 {
+            goal.gap(burden.low, least)
         } else {
             f64::NEG_INFINITY
         },
-        high: mass.high - lightest,
+        high: goal.gap(burden.high, least),
     }
-}
-
-/// What moves a concept against the lightest one, from the changes of both.
-fn drivers(inputs: &[Input], own: &[Ends], of_lightest: &[Ends]) -> Vec<Driver> {
-    // Two infinite masses have no difference.
-    let difference = |own: f64, other: f64| if own == other { 0.0 } else { own - other };
-    let mut drivers: Vec<Driver> = inputs
-        .iter()
-        .zip(own.iter().zip(of_lightest))
-        .map(|(input, (own, other))| Driver {
-            input: input.label(),
-            at_low: difference(own[0], other[0]),
-            at_high: difference(own[1], other[1]),
-        })
-        .filter(|driver| driver.size() > 0.0)
-        .collect();
-    drivers.sort_by(|a, b| b.size().total_cmp(&a.size()));
-    drivers
 }
 
 #[cfg(test)]

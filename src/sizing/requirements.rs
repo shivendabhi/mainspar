@@ -4,9 +4,9 @@ use crate::Scalar;
 use crate::design::{Design, Motors};
 use crate::loads::{GRAVITY, LoadRequirements, larger};
 use crate::power::OperatingPoint;
-use crate::sizing::Performance;
 use crate::sizing::geometry::{AVIONICS_LENGTH, NOSE_LENGTH};
 use crate::sizing::problem::Problem;
+use crate::sizing::{Performance, Unknowns};
 use crate::structure::boom_slope;
 
 /// One requirement of a sized aircraft.
@@ -114,18 +114,25 @@ impl Problem<'_> {
         design: &Design<T>,
         performance: &Performance<T>,
         loads: &LoadRequirements<T>,
-        airspeed: T,
+        unknowns: &Unknowns<T>,
         parts_mass: T,
         battery_x: T,
     ) -> Vec<Requirement<T>> {
         let (mission, rules) = (&self.brief.mission, &self.brief.rules);
+        let &Unknowns {
+            airspeed, distance, ..
+        } = unknowns;
         let weight = performance.lift;
         let drag = performance.drag.total();
         let climb_force = weight * mission.climb_rate / airspeed;
 
         let demands = [
             at_least("stall speed", performance.stall.lift(), weight),
-            at_least("arrival in time", airspeed, mission.slowest_cruise()),
+            at_least(
+                "arrival in time",
+                airspeed,
+                mission.slowest_cruise(distance),
+            ),
             at_least(
                 "climb rate",
                 performance.climb_power.thrust,
@@ -138,6 +145,21 @@ impl Problem<'_> {
             ),
         ];
         let mut list = demands.map(|demand| demand.of(Kind::Demand)).to_vec();
+        let limits = [
+            (
+                "takeoff mass limit",
+                performance.takeoff_mass(),
+                mission.max_takeoff_mass,
+            ),
+            (
+                "wing span limit",
+                design.wing.surface.span,
+                mission.max_wing_span,
+            ),
+        ];
+        list.extend(limits.into_iter().filter_map(|(name, value, limit)| {
+            Some(at_most(name, value, limit?).of(Kind::Demand))
+        }));
         list.extend(self.arrangement(design, battery_x));
         list.push(at_most("takeoff mass adds up", parts_mass, weight / GRAVITY).of(Kind::Balance));
         list.push(at_least_in(
@@ -181,9 +203,14 @@ impl Problem<'_> {
         list.push(at_most(
             "climb before arrival",
             ground_speed * mission.climb_time(),
-            mission.distance,
+            distance,
         ));
         list.push(at_most("headwind", mission.headwind, airspeed));
+        list.push(at_least(
+            "cruise above the stall",
+            airspeed,
+            self.brief.lowest_airspeed(),
+        ));
         list
     }
 

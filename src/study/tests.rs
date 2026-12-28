@@ -1,9 +1,10 @@
 //! Checks of the comparison. Run them with `cargo test --release`.
 
-use super::cost::{MISSION, RULES};
+use super::sensitivity::NUMBERS;
 use super::*;
 use crate::design::{Lift, Motors, TailShape};
 use crate::fixtures::{brief, models};
+use crate::goal::Score;
 use crate::parallel::in_parallel;
 
 fn entry(name: &str, lift: Lift, motors: Motors) -> Entry {
@@ -23,12 +24,12 @@ fn one_concept_under_two_names_is_a_tie() {
     let entries = ["a", "b"].map(|name| entry(name, Lift::Plain, Motors::One));
     let study = compare(&brief(), &entries, &models(), 4).unwrap();
     let second = &study.ranked[1];
-    println!("{:?} behind, mass {:?}", second.behind, second.mass);
+    println!("{:?} behind, mass {:?}", second.behind, second.merit);
     assert!(study.ranked.iter().all(|contender| study.ties(contender)));
     assert_eq!(study.winner(), None);
     // The errors are the same, so they cancel.
     assert_eq!(second.behind.high, 0.0);
-    assert!(second.mass.high > second.mass.low + 0.5);
+    assert!(second.merit.high > second.merit.low + 0.5);
 }
 
 /// Flap servos of 2 kg, or half of that at the light end, can never pay for themselves.
@@ -143,12 +144,12 @@ fn the_low_end_of_the_mass_rises_with_the_distance() {
             solved: &solved,
             changes: &changes,
         };
-        let low = moved.low_mass(&inputs, &brief, &models).unwrap();
+        let low = moved.low_burden(&inputs, &brief, &models).unwrap();
         let shares = moved.growths().map(|ends| ends.map(f64::ln));
-        let combined = spread(shares, solved.mass).low;
+        let combined = spread(shares, solved.burden).low;
         println!(
             "{:.2} kg, low {low:.2}, combined {combined:.2}",
-            solved.mass
+            solved.burden
         );
         [low, combined]
     });
@@ -235,25 +236,33 @@ fn separate_errors_move_only_the_concepts_with_that_part() {
 /// The climb takes all but 0.1 s of the hour, so a slower climb is not a valid mission.
 #[test]
 #[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
-fn a_mission_at_the_edge_still_has_costs() {
+fn a_mission_at_the_edge_still_has_sensitivities() {
     let mut brief = brief();
     brief.mission.climb_rate = 0.1;
     brief.mission.climb_height = 359.99;
     brief.mission.battery_reserve = 0.1;
     let models = models();
     let solved = solve(&brief, &models, entry("plain", Lift::Plain, Motors::One));
-    let costs = solved.costs(&brief, &models).unwrap().unwrap();
-    assert!(costs.iter().any(|cost| cost.name == "time limit"));
+    let list = solved.sensitivities(&brief, &models);
+    assert!(list.iter().any(|own| own.name == "time limit"));
+}
+
+impl Solved {
+    fn sensitivities(&self, brief: &Brief, models: &Models) -> Vec<Sensitivity> {
+        sensitivities(brief, self.entry.concept, models, &self.aircraft)
+            .unwrap()
+            .expect("the burden changes smoothly")
+    }
 }
 
 fn solve(brief: &Brief, models: &Models, entry: Entry) -> Solved {
     let problem = Problem::new(brief, entry.concept, models).unwrap();
-    let Found::Lightest(x) = problem.search(4).unwrap() else {
+    let Found::Best(x) = problem.search(4).unwrap() else {
         panic!("no aircraft");
     };
     let aircraft = problem.aircraft(&x).unwrap();
     Solved {
-        mass: aircraft.masses.total(),
+        burden: aircraft.burden(&brief.goal),
         entry,
         aircraft,
         x,
@@ -272,11 +281,11 @@ fn a_mission_too_far_for_every_concept_has_no_winner() {
     assert_eq!(study.failed[0].limiting[0].name, "battery energy");
 }
 
-/// Every cost, for the lightest and the most different concept, against sizing again
+/// Every sensitivity to the brief, for the lightest and the most different concept, against sizing again
 /// with the number a little lower and higher.
 #[test]
 #[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
-fn costs_match_sizing_again() {
+fn sensitivities_match_sizing_again() {
     // The climb rate costs so little that a search that stops a milligram early would hide
     // it at a smaller step.
     const STEP: f64 = 2e-2;
@@ -284,31 +293,41 @@ fn costs_match_sizing_again() {
     let mut wrong = Vec::new();
     for concept in [
         entry("plain", Lift::Plain, Motors::One),
-        entry("flaps, two motors", Lift::Flapped, Motors::Two),
+        Entry {
+            name: "flaps, two motors, V tail".to_owned(),
+            concept: Concept {
+                lift: Lift::Flapped,
+                motors: Motors::Two,
+                tail: TailShape::Vee,
+            },
+        },
     ] {
         let solved = solve(&brief, &models, concept.clone());
-        let costs = solved.costs(&brief, &models).unwrap().unwrap();
-        let again = in_parallel(&costs, |cost| {
-            let mut numbers = MISSION.iter().chain(RULES);
-            let number = numbers.find(|number| number.name == cost.name).unwrap();
+        let list = solved.sensitivities(&brief, &models);
+        let list: Vec<_> = list
+            .into_iter()
+            .filter(|own| NUMBERS.iter().any(|number| number.name == own.name))
+            .collect();
+        let again = in_parallel(&list, |own| {
+            let number = NUMBERS.iter().find(|n| n.name == own.name).unwrap();
             let mass_at = |share: f64| {
-                let brief = number.set(&brief, cost.value * (1.0 + share));
+                let brief = number.set(&brief, own.value * (1.0 + share));
                 let problem = Problem::new(&brief, concept.concept, &models).unwrap();
                 let best = problem.search_near(&solved.x).unwrap();
                 best.values.objective.exp()
             };
-            (mass_at(STEP) - mass_at(-STEP)) / (2.0 * STEP * cost.value)
+            (mass_at(STEP) - mass_at(-STEP)) / (2.0 * STEP * own.value)
         });
-        println!("{}, {:.3} kg", concept.name, solved.mass);
-        for (cost, again) in costs.iter().zip(again) {
-            let per_percent = again * cost.value * 0.01;
+        println!("{}, {:.3} kg", concept.name, solved.burden);
+        for (own, again) in list.iter().zip(again) {
+            let per_percent = again * own.value * 0.01;
             println!(
                 "{:26} {:>9.5} kg for 1%, again {per_percent:>9.5}",
-                cost.name,
-                cost.per_percent()
+                own.name,
+                own.per_percent()
             );
-            if (cost.per_unit / again - 1.0).abs() > 0.01 {
-                wrong.push(cost.name);
+            if (own.per_unit / again - 1.0).abs() > 0.01 {
+                wrong.push(own.name.clone());
             }
         }
     }
@@ -319,17 +338,18 @@ fn costs_match_sizing_again() {
 fn an_input_that_grounds_only_the_lightest_leaves_a_tie() {
     const NEVER: f64 = f64::INFINITY;
     // Two aircraft of 8 kg and 7 kg, and what one input adds to each.
-    let behind = |mass: f64, lightest: f64| {
+    let gap = |mass: f64, lightest: f64| {
         let change = relative(ratio(mass, 8.0), ratio(lightest, 7.0));
-        above(7.0, spread([[0.0, change]].into_iter(), 8.0))
+        behind(
+            &Goal::Lightest,
+            7.0,
+            spread([[0.0, change]].into_iter(), 8.0),
+        )
     };
-    assert_eq!(behind(0.2, NEVER).low, -NEVER);
-    assert_eq!(behind(NEVER, 0.2).low, 1.0);
-    assert_eq!(behind(NEVER, 0.2).high, NEVER);
-    assert_eq!(
-        (behind(NEVER, NEVER).low, behind(NEVER, NEVER).high),
-        (1.0, 1.0)
-    );
+    assert_eq!(gap(0.2, NEVER).low, -NEVER);
+    assert_eq!(gap(NEVER, 0.2).low, 1.0);
+    assert_eq!(gap(NEVER, 0.2).high, NEVER);
+    assert_eq!((gap(NEVER, NEVER).low, gap(NEVER, NEVER).high), (1.0, 1.0));
 }
 
 #[test]
@@ -345,11 +365,73 @@ fn a_range_has_no_negative_mass_and_counts_each_input_once() {
 
 #[test]
 #[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
-fn a_mission_without_payload_mass_has_costs() {
+fn a_mission_without_payload_mass_has_sensitivities() {
     let mut brief = brief();
     brief.mission.payload.mass = 0.0;
     let models = models();
     let solved = solve(&brief, &models, entry("plain", Lift::Plain, Motors::One));
-    let costs = solved.costs(&brief, &models).unwrap().unwrap();
-    assert!(costs.iter().any(|cost| cost.name == "distance"));
+    let list = solved.sensitivities(&brief, &models);
+    assert!(list.iter().any(|own| own.name == "distance"));
+}
+
+/// Hours in the air for each kilogram, with the distance open. The slopes of a score must
+/// match sizing again too, for the brief and for the models.
+#[test]
+#[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
+fn a_score_ranks_concepts_and_has_sensitivities() {
+    let mut brief = brief();
+    brief.mission.time_limit = 24.0 * 3600.0;
+    brief.mission.max_takeoff_mass = Some(8.0);
+    let mut score = Score::new(|flown| flown.flight_time / 3600.0);
+    score.distance = Some((20e3, 1000e3));
+    brief.goal = Goal::Highest(score);
+    let models = models();
+    let entries = [
+        entry("plain", Lift::Plain, Motors::One),
+        entry("flaps", Lift::Flapped, Motors::One),
+    ];
+    let study = compare(&brief, &entries, &models, 4).unwrap();
+    let [best, second] = &study.ranked[..] else {
+        panic!("{:?}", study.failed);
+    };
+    println!(
+        "{} {:?}\n{} {:?} {:?}",
+        best.entry.name, best.merit, second.entry.name, second.merit, second.behind
+    );
+    assert!(best.merit.value > second.merit.value);
+    assert!((best.merit.value - second.merit.value - second.behind.value).abs() < 1e-12);
+    for estimate in [best.merit, second.merit, second.behind] {
+        assert!(estimate.low < estimate.value && estimate.value < estimate.high);
+    }
+
+    let solved = solve(&brief, &models, best.entry.clone());
+    let list = solved.sensitivities(&brief, &models);
+    let slope = |name: &str| list.iter().find(|own| own.name == name).unwrap().per_unit;
+    let score_with =
+        |brief: &Brief, models: &Models| 1.0 / solved.burden_with(brief, models).unwrap();
+    let limit = [7.9, 8.1].map(|limit| {
+        let mut brief = brief.clone();
+        brief.mission.max_takeoff_mass = Some(limit);
+        score_with(&brief, &models)
+    });
+    let again = (limit[1] - limit[0]) / 0.2;
+    let expected = slope("takeoff mass limit");
+    println!("{expected:.4} h for 1 kg, again {again:.4}");
+    assert!((expected / again - 1.0).abs() < 0.02);
+
+    let inputs = Input::all(&brief, &models, &[solved.entry.concept]);
+    let battery = inputs
+        .iter()
+        .find(|input| input.name == "battery.energy_per_mass");
+    let ends = BOUNDS.map(|bound| {
+        let (mut brief, mut models) = (brief.clone(), models.clone());
+        let battery = battery.unwrap();
+        battery.shift(bound, 0.1, &mut brief, &mut models).unwrap();
+        let value = battery.property(&brief, &models).estimate.value;
+        (value, score_with(&brief, &models))
+    });
+    let again = (ends[1].1 - ends[0].1) / (ends[1].0 - ends[0].0);
+    let expected = slope("battery.energy_per_mass");
+    println!("{expected:.5} h for 1 Wh/kg, again {again:.5}");
+    assert!((expected / again - 1.0).abs() < 0.02);
 }

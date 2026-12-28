@@ -30,6 +30,12 @@ pub struct Mission {
     pub temperature: f64,
     /// Share of the battery energy that is left at landing.
     pub battery_reserve: f64,
+    /// Highest takeoff mass, if there is a limit.
+    #[serde(default)]
+    pub max_takeoff_mass: Option<f64>,
+    /// Longest wing span, if there is a limit.
+    #[serde(default)]
+    pub max_wing_span: Option<f64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
@@ -94,11 +100,6 @@ impl Mission {
                 (0.0..1.0).contains(&self.battery_reserve),
                 "a battery reserve from 0 up to 1",
             ),
-            (
-                (self.stall_speed - self.headwind) * self.climb_height / self.climb_rate
-                    <= self.distance,
-                "a distance at least as long as the climb covers at the stall speed",
-            ),
             // `standard_air` holds below 11 km.
             (
                 (-500.0..=11e3).contains(&self.altitude),
@@ -109,24 +110,32 @@ impl Mission {
                 (200.0..=340.0).contains(&self.temperature),
                 "a temperature from 200 to 340 K",
             ),
+            (
+                self.max_takeoff_mass.is_none_or(is_positive),
+                "a highest takeoff mass above zero",
+            ),
+            (
+                self.max_wing_span.is_none_or(is_positive),
+                "a longest wing span above zero",
+            ),
         ])
     }
 
-    /// Lowest airspeed that covers the distance in time.
-    pub fn slowest_cruise(&self) -> f64 {
-        self.distance / self.time_limit + self.headwind
+    /// Lowest airspeed that covers a distance in time.
+    pub fn slowest_cruise<T: Scalar>(&self, distance: T) -> T {
+        distance / self.time_limit + self.headwind
     }
 
     pub fn climb_time(&self) -> f64 {
         self.climb_height / self.climb_rate
     }
 
-    /// Time for the whole distance, with the climb.
-    pub fn flight_time<T: Scalar>(&self, airspeed: T) -> T {
-        (airspeed - self.headwind).recip() * self.distance
+    /// Time for a whole distance, with the climb.
+    pub fn flight_time<T: Scalar>(&self, distance: T, airspeed: T) -> T {
+        (airspeed - self.headwind).recip() * distance
     }
 
-    /// Energy that the flight takes out of the battery. The powers are those that leave the
+    /// Energy that a flight of `time` takes out of the battery. The powers are those that leave the
     /// store of the battery in cruise and in the climb, and the avionics draw theirs all the
     /// time.
     ///
@@ -136,12 +145,11 @@ impl Mission {
     /// `distance = energy * efficiency * lift_to_drag / weight`, as Breguet has it.
     pub fn energy_used<T: Scalar>(
         &self,
-        airspeed: T,
+        time: T,
         cruise_power: T,
         climb_power: T,
         avionics_power: f64,
     ) -> T {
-        let time = self.flight_time(airspeed);
         cruise_power * time
             + (climb_power - cruise_power) * self.climb_time()
             + time * avionics_power
@@ -175,6 +183,8 @@ pub struct Rules {
     pub safety_factor: f64,
     /// Load that a hard landing puts on the tail, divided by the weight of the tail.
     pub landing_factor: f64,
+    /// Lowest cruise airspeed, divided by the stall speed of the mission.
+    pub stall_margin: f64,
     /// Highest airspeed that the structure is built for, divided by the cruise airspeed.
     pub speed_margin: f64,
     /// Area of the horizontal tail times tail arm, divided by wing area times mean chord.
@@ -207,6 +217,8 @@ impl Default for Rules {
             gust_speed: 9.0,
             safety_factor: 1.5,
             landing_factor: 4.0,
+            // As on the approach of a light aircraft.
+            stall_margin: 1.3,
             speed_margin: 1.25,
             // Assumptions, near the low end of what light aircraft have.
             tail_volume: 0.5,
@@ -244,6 +256,7 @@ impl Rules {
                 is_positive(self.landing_factor),
                 "a landing load above zero",
             ),
+            (is_positive(self.stall_margin), "a stall margin above zero"),
             (is_positive(self.speed_margin), "a speed margin above zero"),
             (is_positive(self.tail_volume), "a tail volume above zero"),
             (is_positive(self.fin_volume), "a fin volume above zero"),
@@ -314,7 +327,8 @@ mod tests {
         let (weight, lift_to_drag, efficiency) = (5.0 * GRAVITY, 12.0, 0.6);
         for airspeed in [15.0, 30.0] {
             let power = weight * airspeed / (lift_to_drag * efficiency);
-            let energy = mission.energy_used(airspeed, power, 3.0 * power, 0.0);
+            let time = mission.flight_time(mission.distance, airspeed);
+            let energy = mission.energy_used(time, power, 3.0 * power, 0.0);
             let distance = energy * efficiency * lift_to_drag / weight;
             assert!((distance / mission.distance - 1.0).abs() < 1e-12);
         }
@@ -324,6 +338,7 @@ mod tests {
     #[test]
     fn wind_climb_and_avionics_add_energy() {
         let mission = brief().mission;
-        assert_eq!(mission.energy_used(25.0, 100.0, 300.0, 10.0), 562e3);
+        let time = mission.flight_time(mission.distance, 25.0);
+        assert_eq!(mission.energy_used(time, 100.0, 300.0, 10.0), 562e3);
     }
 }

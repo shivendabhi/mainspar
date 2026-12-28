@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Scalar;
 use crate::design::Lift;
+use crate::sizing::Brief;
 
 /// Defines [`Unknowns`] and its order in one list.
 macro_rules! unknowns {
@@ -84,6 +85,9 @@ unknowns! {
     /// Pitch divided by diameter.
     propeller_pitch,
     battery_mass,
+    /// The mission gives this and the distance, unless a score leaves them open.
+    payload_mass,
+    distance,
 }
 
 /// `unknowns["wing_span"]` is `unknowns.wing_span`. It panics on a name that is not a field.
@@ -160,7 +164,11 @@ impl Variable {
 }
 
 impl Unknowns<Variable> {
-    pub(crate) fn of(lift: Lift) -> Self {
+    pub(crate) fn of(brief: &Brief, lift: Lift) -> Self {
+        let (payload_mass, distance) = brief.open();
+        let mission = &brief.mission;
+        let payload_mass = payload_mass.unwrap_or((mission.payload.mass, mission.payload.mass));
+        let distance = distance.unwrap_or((mission.distance, mission.distance));
         // Bora does not know thinner airfoils at their greatest lift.
         let thinnest = match lift {
             Lift::Plain => 0.09,
@@ -189,6 +197,8 @@ impl Unknowns<Variable> {
             propeller_diameter: ratio((0.15, 1.0), (0.3, 0.5)),
             propeller_pitch: ratio((0.4, 1.4), (0.6, 1.1)),
             battery_mass: ratio((0.2, 60.0), (2.0, 7.0)),
+            payload_mass: linear(payload_mass, payload_mass, 1.0),
+            distance: ratio(distance, distance),
         }
     }
 }

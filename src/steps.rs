@@ -9,7 +9,7 @@
 //! 3. The models work out the first whole aircraft, part by part. Its drag, losses, and
 //!    masses replace the guesses.
 //! 4. Each dimension in [`DECIDED`] is tried at several values. At each value the rest of the
-//!    aircraft is sized again to meet the requirements, and the lightest aircraft stays.
+//!    aircraft is sized again to meet the requirements, and the best aircraft stays.
 //!    This goes around, with values closer together, until it changes nothing.
 //! 5. The optimizer solves everything together, as a check on the steps.
 //!
@@ -24,7 +24,7 @@ use crate::sizing::{Aircraft, Brief, Models, Outcome, Problem, SizingError, Unkn
 
 pub use sketch::{Guesses, Sketch};
 
-/// What the steps settle, in this order. The requirements and the search for the least mass
+/// What the steps settle, in this order. The requirements and the goal
 /// set the rest at each step, such as the wing chord, the propeller, the motor, and the
 /// battery.
 pub const DECIDED: [&str; 6] = [
@@ -59,7 +59,7 @@ pub struct Decision {
     pub name: &'static str,
     /// From the smallest value to the largest.
     pub trials: Vec<Trial>,
-    /// Place of the lightest aircraft in `trials`.
+    /// Place of the best aircraft in `trials`.
     pub chosen: usize,
 }
 
@@ -82,11 +82,11 @@ impl Steps {
     }
 
     /// How much heavier the last aircraft is than the one from solving everything together,
-    /// as a share. It is `None` when either is missing.
+    /// as a share. With a score, how much lower its score is. It is `None` when either is missing.
     pub fn gap(&self) -> Option<f64> {
         match (self.last(), &self.together) {
             (Some(last), Outcome::Solved(together)) => {
-                Some(last.masses.total() / together.masses.total() - 1.0)
+                Some((last.log_burden - together.log_burden).exp() - 1.0)
             }
             _ => None,
         }
@@ -121,7 +121,7 @@ pub fn walk(
         return Ok(steps);
     };
     let mut held = brief.clone();
-    let limits = Unknowns::of(concept.lift);
+    let limits = Unknowns::of(brief, concept.lift);
     for name in DECIDED {
         if brief.fixed[name].is_none() {
             let (low, high) = limits[name].range;
@@ -152,16 +152,16 @@ fn decide(
     /// Between the values that a dimension is first tried at, as the optimizer sees them.
     /// For most dimensions this is a share, so 0.2 is about 20%.
     const FIRST_STRIDE: f64 = 0.2;
-    /// Close enough that the lightest value in between is no more than 0.1% lighter.
+    /// Close enough that a better value in between saves no more than about 0.1%.
     const LAST_STRIDE: f64 = 0.03;
-    /// A round that saves less than this share of the mass changes nothing.
+    /// A round that saves less than this share changes nothing.
     const SETTLED: f64 = 5e-4;
 
-    let limits = Unknowns::of(concept.lift);
+    let limits = Unknowns::of(&held, concept.lift);
     let mut strides = vec![FIRST_STRIDE; open.len()];
     let mut decisions = Vec::new();
     for _ in 0..ROUNDS {
-        let before = aircraft.masses.total();
+        let before = aircraft.log_burden;
         for (&name, stride) in open.iter().zip(&mut strides) {
             let decision = try_around(name, *stride, &held, concept, models, &aircraft)?;
             let values = || decision.trials.iter().map(|trial| trial.value);
@@ -179,7 +179,7 @@ fn decide(
             }
             decisions.push(decision);
         }
-        let saved = 1.0 - aircraft.masses.total() / before;
+        let saved = before - aircraft.log_burden;
         if saved < SETTLED && strides.iter().all(|stride| *stride < LAST_STRIDE) {
             break;
         }
@@ -196,7 +196,7 @@ fn try_around(
     models: &Models,
     aircraft: &Aircraft,
 ) -> Result<Decision, SizingError> {
-    let variable = Unknowns::of(concept.lift)[name];
+    let variable = Unknowns::of(held, concept.lift)[name];
     let here = aircraft.unknowns[name];
     let mut values = [-2.0, -1.0, 1.0, 2.0]
         .map(|steps| variable.unscaled(variable.scaled(here) + steps * stride))
@@ -218,12 +218,12 @@ fn try_around(
         aircraft: Some(aircraft.clone()),
     });
     trials.sort_by(|a, b| a.value.total_cmp(&b.value));
-    let mass = |trial: &Trial| {
+    let burden = |trial: &Trial| {
         let aircraft = trial.aircraft.as_ref();
-        aircraft.map_or(f64::INFINITY, |aircraft| aircraft.masses.total())
+        aircraft.map_or(f64::INFINITY, |aircraft| aircraft.log_burden)
     };
     let chosen = (0..trials.len())
-        .min_by(|&a, &b| mass(&trials[a]).total_cmp(&mass(&trials[b])))
+        .min_by(|&a, &b| burden(&trials[a]).total_cmp(&burden(&trials[b])))
         .expect("the aircraft before is among them");
     Ok(Decision {
         name,

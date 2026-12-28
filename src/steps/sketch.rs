@@ -70,7 +70,9 @@ impl Guesses {
         /// Shares of the slowest airspeed.
         const FASTER: [f64; 6] = [1.0, 1.1, 1.2, 1.3, 1.4, 1.5];
         let mission = &brief.mission;
-        let slowest = mission.slowest_cruise().max(mission.stall_speed);
+        let slowest = mission
+            .slowest_cruise(mission.distance)
+            .max(brief.lowest_airspeed());
         let airspeeds = match brief.fixed.airspeed {
             Some(airspeed) => vec![airspeed],
             None => FASTER.map(|share| share * slowest).to_vec(),
@@ -116,7 +118,7 @@ impl Guesses {
             voltage: brief.battery_voltage,
         };
         let usable = models.power.stored_energy(&kilogram) * (1.0 - mission.battery_reserve);
-        let time = mission.flight_time(airspeed);
+        let time = mission.flight_time(mission.distance, airspeed);
         // The aircraft flies this far through the air, and climbs besides.
         let work = GRAVITY * (airspeed * time / lift_to_drag + mission.climb_height);
         let for_flight = work / (self.efficiency * usable);

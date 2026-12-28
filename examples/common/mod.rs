@@ -1,6 +1,7 @@
 //! The mission of the examples. 2 kg over 100 km in an hour, against a wind of 5 m/s.
 
 use mainspar::aero::{Aerodynamics, Grid};
+use mainspar::goal::Goal;
 use mainspar::material::Properties;
 use mainspar::mission::{Mission, Payload, Rules};
 use mainspar::power::PowerModel;
@@ -24,7 +25,10 @@ pub fn brief() -> Brief {
             altitude: 0.0,
             temperature: 288.15,
             battery_reserve: 0.2,
+            max_takeoff_mass: None,
+            max_wing_span: None,
         },
+        goal: Goal::Lightest,
         rules: Rules::default(),
         style: Style {
             wing: WingStyle::Shell,

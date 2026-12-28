@@ -10,6 +10,7 @@
 //! ```no_run
 //! use mainspar::aero::{Aerodynamics, Grid};
 //! use mainspar::design::Concept;
+//! use mainspar::goal::Goal;
 //! use mainspar::material::Properties;
 //! use mainspar::mission::{Mission, Payload, Rules};
 //! use mainspar::power::PowerModel;
@@ -33,7 +34,10 @@
 //!         altitude: 0.0,
 //!         temperature: 288.15,
 //!         battery_reserve: 0.2,
+//!         max_takeoff_mass: None,
+//!         max_wing_span: None,
 //!     },
+//!     goal: Goal::Lightest,
 //!     rules: Rules::default(),
 //!     style: Style {
 //!         wing: WingStyle::Shell,
@@ -67,6 +71,7 @@ pub mod aero;
 pub mod design;
 #[cfg(test)]
 mod fixtures;
+pub mod goal;
 pub mod loads;
 pub mod mass;
 pub mod material;

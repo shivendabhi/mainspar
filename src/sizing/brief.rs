@@ -3,6 +3,7 @@
 use serde::Deserialize;
 
 use crate::design::{Concept, TailShape};
+use crate::goal::{Goal, Range};
 use crate::material::Properties;
 use crate::mission::{BriefError, Mission, Rules, check_all, is_positive, is_zero_or_more};
 use crate::sizing::Unknowns;
@@ -10,9 +11,11 @@ use crate::structure::Style;
 use crate::updates::MassUpdates;
 
 /// What to size an aircraft for, and how it is built.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub struct Brief {
     pub mission: Mission,
+    /// What makes one aircraft that flies the mission better than another.
+    pub goal: Goal,
     pub rules: Rules,
     pub style: Style,
     /// Materials, allowances, and stock sizes. Start from [`Properties::standard`].
@@ -38,11 +41,50 @@ pub struct Avionics {
 }
 
 impl Brief {
+    /// The ranges of payload mass and distance that a score leaves open.
+    pub(super) fn open(&self) -> (Option<Range>, Option<Range>) {
+        match &self.goal {
+            Goal::Lightest => (None, None),
+            Goal::Highest(score) => (score.payload_mass, score.distance),
+        }
+    }
+
+    /// Lowest cruise airspeed that keeps away from the stall.
+    pub(crate) fn lowest_airspeed(&self) -> f64 {
+        self.rules.stall_margin * self.mission.stall_speed
+    }
+
     pub(super) fn check(&self, concept: Concept) -> Result<(), BriefError> {
         /// The panels of a V tail lie flatter with less. Close to the wake of the wing, the
         /// lattice gives them a false force.
         const FLATTEST: f64 = 0.004;
-        self.mission.check()?;
+        // A mission that is open up to a long distance need not be one at a short one.
+        let (payload_mass, distance) = self.open();
+        let is_range = |(low, high): Range, lowest: bool| lowest && low < high && high.is_finite();
+        check_all([
+            (
+                payload_mass.is_none_or(|range| is_range(range, range.0 >= 0.0)),
+                "a range of payload masses from zero or more upwards",
+            ),
+            (
+                distance.is_none_or(|range| is_range(range, range.0 > 0.0)),
+                "a range of distances from above zero upwards",
+            ),
+            (
+                self.fixed.payload_mass.is_none() && self.fixed.distance.is_none(),
+                "its payload mass and distance in the mission, and not among the fixed numbers",
+            ),
+        ])?;
+        let farthest = Mission {
+            distance: distance.map_or(self.mission.distance, |(_, high)| high),
+            ..self.mission
+        };
+        farthest.check()?;
+        check_all([(
+            (self.lowest_airspeed() - farthest.headwind) * farthest.climb_time()
+                <= farthest.distance,
+            "a distance at least as long as the climb covers at the lowest cruise airspeed",
+        )])?;
         self.rules.check()?;
         let avionics = &self.avionics;
         check_all([

@@ -1,8 +1,8 @@
-//! Finds the lightest aircraft of one concept that flies a mission.
+//! Finds the best aircraft of one concept that flies a mission.
 
 // Start with `problem.rs`. It takes a set of unknowns through lift, drag, power, energy, and
 // mass, in the order in which an engineer works them out. `requirements.rs` lists what the
-// aircraft must then meet, and `search.rs` looks for the lightest one that does.
+// aircraft must then meet, and `search.rs` looks for the best one that does.
 
 mod aircraft;
 mod brief;
@@ -45,6 +45,8 @@ pub enum SizingError {
         low: f64,
         high: f64,
     },
+    #[error("the score of an aircraft must be a number above zero")]
+    Score,
     #[error("the wing makes no lift in cruise")]
     NoLift,
     #[error("no starting point has a value. The last one failed because {0}")]
@@ -59,7 +61,7 @@ pub struct Models {
     pub power: PowerModel,
 }
 
-/// Solves from `starts` different points, at least one, and keeps the lightest aircraft.
+/// Solves from `starts` different points, at least one, and keeps the best aircraft.
 ///
 /// The outcome is the same every time. When no aircraft works, it tells which demands of
 /// the mission stand in the way, and by how much.

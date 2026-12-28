@@ -1,6 +1,7 @@
 //! The mission that the unit tests share.
 
 use crate::aero::{Aerodynamics, Grid};
+use crate::goal::Goal;
 use crate::material::Properties;
 use crate::mission::{Mission, Payload, Rules};
 use crate::power::PowerModel;
@@ -25,7 +26,10 @@ pub(crate) fn brief() -> Brief {
             altitude: 0.0,
             temperature: 288.15,
             battery_reserve: 0.2,
+            max_takeoff_mass: None,
+            max_wing_span: None,
         },
+        goal: Goal::Lightest,
         rules: Rules::default(),
         style: Style {
             wing: WingStyle::Shell,

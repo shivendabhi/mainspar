@@ -8,6 +8,7 @@ use super::*;
 use crate::aero::Grid;
 use crate::design::{Lift, Motors, TailShape};
 use crate::fixtures::{brief, models};
+use crate::goal::{Goal, Score};
 use crate::mass::SourceId;
 use crate::mission::Mission;
 use crate::optimize::{Values, minimize};
@@ -250,7 +251,7 @@ fn a_late_success_is_still_the_lightest() {
     let (models, brief) = (models(), brief());
     let problem = Problem::new(&brief, Concept::default(), &models).unwrap();
     let points = problem.starting_points(4).unwrap();
-    let Found::Lightest(late) = problem.explain(&points).unwrap() else {
+    let Found::Best(late) = problem.explain(&points).unwrap() else {
         panic!("no aircraft");
     };
     let late = problem.aircraft(&late).unwrap();
@@ -259,24 +260,25 @@ fn a_late_success_is_still_the_lightest() {
     assert!(ratio < 1.01);
 }
 
-/// A climb of 1000 s leaves at most 8 m/s over the ground for 8 km.
+/// A climb of 1000 s leaves at most 12 m/s over the ground for 12 km.
 #[test]
 #[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
 fn a_long_climb_ends_before_arrival() {
-    let brief = long_climb(8e3);
+    let brief = long_climb(12e3);
     let aircraft = lightest(&brief, 4);
     let ground_speed = aircraft.cruise.airspeed - 5.0;
     println!(
         "{:.2} kg at {ground_speed:.1} m/s over the ground",
         aircraft.masses.total()
     );
-    assert!(ground_speed * 1000.0 < 8e3 * (1.0 + 1e-6));
+    assert!(ground_speed * 1000.0 < 12e3 * (1.0 + 1e-6));
 }
 
-/// At 12 m/s, the stall speed, a climb of 1000 s covers 7 km against the wind.
+/// At 15.6 m/s, 1.3 times the stall speed, a climb of 1000 s covers 10.6 km against the
+/// wind.
 #[test]
 fn a_distance_too_short_for_the_climb_is_an_error() {
-    let result = size(&long_climb(6e3), Concept::default(), &models(), 1);
+    let result = size(&long_climb(10e3), Concept::default(), &models(), 1);
     assert!(matches!(result, Err(SizingError::Brief(_))), "{result:?}");
 }
 
@@ -479,7 +481,7 @@ fn a_looser_static_margin_never_makes_the_aircraft_heavier() {
     let masses = [0.05, 0.0, -0.02].map(|margin| {
         brief.rules.static_margin = margin;
         let problem = Problem::new(&brief, Concept::default(), &models).unwrap();
-        let Found::Lightest(x) = problem.search(2).unwrap() else {
+        let Found::Best(x) = problem.search(2).unwrap() else {
             panic!("no aircraft with a margin of {margin}");
         };
         problem.values(&x).unwrap().objective.exp()
@@ -495,7 +497,12 @@ fn a_looser_static_margin_never_makes_the_aircraft_heavier() {
 fn gradients_of_the_whole_aircraft_match_numerical_differences() {
     const STEP: f64 = 1e-5;
     const SLACK: f64 = 1e-3;
-    let (models, brief) = (models(), brief());
+    let (models, mut brief) = (models(), brief());
+    // With the payload mass and the distance open, there are slopes for every unknown.
+    let mut score = Score::new(|flown| flown.payload_mass * flown.distance / flown.energy_used);
+    score.payload_mass = Some((1.0, 3.0));
+    score.distance = Some((80e3, 120e3));
+    brief.goal = Goal::Highest(score);
     let flapped = Concept {
         lift: Lift::Flapped,
         motors: Motors::Two,
@@ -504,13 +511,13 @@ fn gradients_of_the_whole_aircraft_match_numerical_differences() {
     for concept in [Concept::default(), flapped] {
         let problem = Problem::new(&brief, concept, &models).unwrap();
         for point in problem.starting_points(4).unwrap() {
-            // The logarithm of the mass, and then every requirement.
+            // The logarithm of the burden, and then every requirement.
             let at = |x: &[f64]| {
                 let values = problem.values(x).unwrap();
                 [vec![values.objective], values.constraints].concat()
             };
             let values = problem.values(&point).unwrap();
-            let mut names = vec!["takeoff mass"];
+            let mut names = vec!["burden"];
             names.extend(
                 problem
                     .aircraft(&point)
@@ -628,4 +635,57 @@ fn a_fixed_number_outside_the_models_is_an_error() {
         error.to_string(),
         "`wing_span` can be fixed from 0.8 to 12, and not at 20"
     );
+}
+
+/// A score of one over the mass asks for the same aircraft as the least mass does.
+#[test]
+#[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
+fn a_score_of_low_mass_gives_the_lightest_aircraft() {
+    let mut scored = brief();
+    scored.goal = Goal::Highest(Score::new(|flown| 1.0 / flown.takeoff_mass));
+    let [light, best] = [brief(), scored].map(|brief| lightest(&brief, 4));
+    let ratio = best.masses.total() / light.masses.total();
+    assert!((ratio - 1.0).abs() < 1e-5, "{ratio}");
+}
+
+/// The lightest aircraft for 100 km has some mass. The aircraft that flies the farthest at
+/// that mass must fly 100 km.
+#[test]
+#[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
+fn the_farthest_flight_at_the_least_mass_is_the_mission() {
+    let light = lightest(&brief(), 4);
+    let mut far = brief();
+    far.mission.max_takeoff_mass = Some(light.masses.total());
+    let mut score = Score::new(|flown| flown.distance);
+    score.distance = Some((20e3, 500e3));
+    far.goal = Goal::Highest(score);
+    let farthest = lightest(&far, 4);
+    println!("{:.1} km", farthest.flown.distance / 1e3);
+    assert!((farthest.flown.distance / 100e3 - 1.0).abs() < 1e-3);
+    let tight = |name: &str| {
+        let mut requirements = farthest.requirements.iter();
+        requirements.any(|r| r.name == name && r.is_tight())
+    };
+    assert!(tight("takeoff mass limit") && tight("arrival in time"));
+}
+
+#[test]
+fn a_score_or_a_range_that_makes_no_sense_is_an_error() {
+    let models = models();
+    let needs = |change: &dyn Fn(&mut Brief)| {
+        let mut brief = brief();
+        change(&mut brief);
+        let result = size(&brief, Concept::default(), &models, 1);
+        result.unwrap_err().to_string()
+    };
+    let negative = needs(&|brief| brief.goal = Goal::Highest(Score::new(|_| -1.0)));
+    assert!(negative.contains("score"), "{negative}");
+    let backwards = needs(&|brief| {
+        let mut score = Score::new(|flown| flown.distance);
+        score.distance = Some((2e5, 1e5));
+        brief.goal = Goal::Highest(score);
+    });
+    assert!(backwards.contains("range of distances"), "{backwards}");
+    let twice = needs(&|brief| brief.fixed.distance = Some(1e5));
+    assert!(twice.contains("not among the fixed"), "{twice}");
 }

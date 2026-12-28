@@ -6,6 +6,7 @@ use num_dual::{Derivative, DualSVec64};
 use crate::Scalar;
 use crate::aero::Flight;
 use crate::design::Concept;
+use crate::goal::Flown;
 use crate::optimize::Values;
 use crate::sizing::geometry::CLEARANCE;
 use crate::sizing::unknowns::{COUNT, NAMES, Unknowns, Variable};
@@ -50,11 +51,10 @@ impl<'a> Problem<'a> {
             .payload
             .size
             .map(|size| size + 2.0 * CLEARANCE);
-        let variables = Unknowns::of(concept.lift).into_array();
-        let given = brief.fixed.into_array();
-        for (index, value) in given.iter().enumerate() {
+        let variables = Unknowns::of(brief, concept.lift).into_array();
+        for (index, value) in brief.fixed.into_array().into_iter().enumerate() {
             let (low, high) = variables[index].range;
-            if let Some(value) = *value
+            if let Some(value) = value
                 && !(low..=high).contains(&value)
             {
                 return Err(SizingError::FixedOutOfRange {
@@ -65,6 +65,13 @@ impl<'a> Problem<'a> {
                 });
             }
         }
+        let (payload_mass, distance) = brief.open();
+        let given = Unknowns {
+            payload_mass: payload_mass.is_none().then_some(brief.mission.payload.mass),
+            distance: distance.is_none().then_some(brief.mission.distance),
+            ..brief.fixed
+        }
+        .into_array();
         let free: Vec<usize> = (0..COUNT).filter(|&index| given[index].is_none()).collect();
         Ok(Self {
             brief,
@@ -132,6 +139,7 @@ impl<'a> Problem<'a> {
         let cruise_power = run(unknowns.cruise_shaft_speed)?;
         let climb_power = run(unknowns.climb_shaft_speed)?;
 
+        let flight_time = mission.flight_time(unknowns.distance, airspeed);
         let performance = Performance {
             lift: forces.lift,
             drag: forces.drag,
@@ -141,8 +149,9 @@ impl<'a> Problem<'a> {
             cruise_power,
             climb_shaft_speed: unknowns.climb_shaft_speed,
             climb_power,
+            flight_time,
             energy_used: mission.energy_used(
-                airspeed,
+                flight_time,
                 cruise_power.chemical_power,
                 climb_power.chemical_power,
                 self.brief.avionics.power,
@@ -156,17 +165,40 @@ impl<'a> Problem<'a> {
             masses,
             calculated,
             battery_x,
-        } = self.weigh(&design, &loads, performance.takeoff_mass(), centre);
+        } = self.weigh(
+            &design,
+            unknowns.payload_mass,
+            &loads,
+            performance.takeoff_mass(),
+            centre,
+        );
 
         let requirements = self.requirements(
             &design,
             &performance,
             &loads,
-            airspeed,
+            unknowns,
             masses.total(),
             battery_x,
         );
+        let flown = Flown {
+            takeoff_mass: performance.takeoff_mass(),
+            payload_mass: unknowns.payload_mass,
+            distance: unknowns.distance,
+            flight_time,
+            airspeed,
+            energy_used: performance.energy_used,
+            stored_energy: performance.stored_energy,
+            wing_span: design.wing.surface.span,
+            wing_area: design.wing.surface.area(),
+        };
+        let log_burden = self.brief.goal.log_burden(&flown);
+        if !log_burden.re().is_finite() {
+            return Err(SizingError::Score);
+        }
         Ok(Aircraft {
+            log_burden,
+            flown,
             unknowns: *unknowns,
             design,
             masses,
@@ -198,7 +230,7 @@ impl<'a> Problem<'a> {
         self.evaluate(&self.unknowns(x))
     }
 
-    /// The logarithm of takeoff mass and every requirement, with gradients with respect to
+    /// The logarithm of the burden and every requirement, with gradients with respect to
     /// `x`. `None` where the models have no value.
     pub(crate) fn values(&self, x: &[f64]) -> Option<Values> {
         type Dual = DualSVec64<COUNT>;
@@ -219,11 +251,11 @@ impl<'a> Problem<'a> {
             .collect();
         let unknowns = self.unknowns(&x);
         let aircraft = self.evaluate(&unknowns).ok()?;
-        let objective = num_dual::DualNum::ln(&aircraft.performance.takeoff_mass());
+        let objective = &aircraft.log_burden;
         let excesses = || aircraft.requirements.iter().map(|r| &r.excess);
         Some(Values {
             objective: objective.re,
-            objective_gradient: slopes(&objective)?,
+            objective_gradient: slopes(objective)?,
             constraints: excesses().map(|excess| excess.re).collect(),
             constraint_gradients: excesses().map(slopes).collect::<Option<_>>()?,
         })
