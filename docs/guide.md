@@ -156,7 +156,7 @@ for decision in steps.decisions:
     for trial in decision.trials:
         mark = "*" if trial.aircraft is decision.aircraft else " "
         mass = f"{trial.aircraft.takeoff_mass:.3f} kg" if trial.aircraft else "no aircraft"
-        print(f" {mark} {trial.value:.3f}  {mass}")
+        print(f" {mark} {trial.value:.3g}  {mass}")
 
 print(f"{steps.gap:.2%} heavier than solving everything together")
 ```

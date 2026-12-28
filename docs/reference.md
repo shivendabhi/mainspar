@@ -234,6 +234,7 @@ Sizing finds these numbers, and every other dimension follows from them. You can
 | `wing_taper` | | Tip chord divided by root chord |
 | `wing_thickness` | | Airfoil thickness divided by chord |
 | `wing_camber` | | Height of the camber line divided by chord |
+| `wing_skin` | m | Thickness of the wing skin that carries load, all layers together. The skin is the shell, both faces of the sandwich box, or the balsa sheeting, by `Style.wing` |
 | `wing_x` | m | Distance of the wing quarter chord behind the nose |
 | `tail_arm` | m | Distance from the wing quarter chord to the tail quarter chord |
 | `tail_span` | m | Span of the horizontal tail. For a V tail, that of the horizontal tail that it replaces |
