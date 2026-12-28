@@ -46,6 +46,7 @@ VARIABLES = {
     "taper": (0.4, 1.0, (0.45, 0.95), None),
     "thickness": (0.09, 0.18, (0.10, 0.16), None),
     "camber": (0.02, 0.05, (0.025, 0.045), 0.05),
+    "skin": (0.00012, 0.0012, (0.00012, 0.00036), None),
     "wing_x": (0.15, 4.0, (0.45, 0.8), None),
     "tail_arm": (0.3, 6.0, (0.8, 1.5), None),
     "tail_span": (0.15, 4.0, (0.5, 1.0), None),
@@ -71,6 +72,7 @@ class Plane:
     motors: int
     wing: Surface
     camber: Any
+    wing_skin: Any
     wing_x: Any
     tail: Surface
     tail_dihedral: Any
@@ -112,6 +114,7 @@ def make_plane(concept, x):
         motors=concept.motors,
         wing=wing,
         camber=x["camber"],
+        wing_skin=x["skin"],
         wing_x=x["wing_x"],
         tail=Surface(tail_span, tail_span / 4, tail_span / 4, 0.10),
         tail_dihedral=dihedral,
@@ -294,7 +297,7 @@ def _halton(index, base):
     return value
 
 
-_PRIMES = (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79)
+_PRIMES = (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83)
 
 
 def starts(concept, count):

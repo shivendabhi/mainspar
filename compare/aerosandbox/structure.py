@@ -10,6 +10,9 @@ from surface import Surface
 STATIONS = 40
 DEPTH_RATIO = 0.85
 AIRFOIL_FULLNESS = 0.685
+# Second moment of area of the skin around the chord line, for a chord, an airfoil thickness,
+# and a skin thickness of one.
+SKIN_SECOND_MOMENT = 0.275387
 GLUE = M["allowance.glue"]
 AS_BUILT = M["allowance.as_built"]
 
@@ -37,8 +40,8 @@ def _ellipse_area(x):
     return (x * onp.sqrt(1 - x**2) + onp.arcsin(x)) / 2 / (onp.pi / 4)
 
 
-def _spar_mass(surface, load, max_deflection):
-    """Two carbon caps and a web, on both sides."""
+def _spar_mass(surface, skin, load, max_deflection):
+    """Two carbon caps and a web, on both sides. The caps bend together with the skin."""
     length = surface.span / 2
     x = onp.linspace(0, 1, STATIONS + 1)
     step = 1 / STATIONS
@@ -54,26 +57,35 @@ def _spar_mass(surface, load, max_deflection):
     def integrate(values):
         return np.sum(values[1:] + values[:-1]) / 2 * length * step
 
-    depth = surface.chord_at(x) * surface.thickness_ratio * DEPTH_RATIO
-    caps = np.maximum(
-        moment * c.SAFETY_FACTOR / depth / M["carbon_caps.strength"], M["practice.cap_area"]
+    chord = surface.chord_at(x)
+    thickness = chord * surface.thickness_ratio
+    depth = thickness * DEPTH_RATIO
+    per_cap_area = depth**2 / 2 * M["carbon_caps.modulus"]
+    skin_stiffness = (
+        SKIN_SECOND_MOMENT * chord * thickness**2 * skin * M["carbon_laminate.modulus"]
     )
-    stiffening = 1.0
+    # The part that strains to its limit first sets the stiffness.
+    least = moment * c.SAFETY_FACTOR * np.maximum(
+        depth / 2 * M["carbon_caps.modulus"] / M["carbon_caps.strength"],
+        thickness / 2 * M["carbon_laminate.modulus"] / M["carbon_laminate.strength"],
+    )
+    caps = np.maximum((least - skin_stiffness) / per_cap_area, M["practice.cap_area"])
     if max_deflection is not None:
-        stiffness = caps * depth**2 / 2 * M["carbon_caps.modulus"]
+        stiffness = caps * per_cap_area + skin_stiffness
         deflection = integrate(moment / stiffness * length * (1 - x))
         stiffening = np.maximum(1.0, deflection / (length * max_deflection))
+        caps = (stiffness * stiffening - skin_stiffness) / per_cap_area
     web = np.maximum(
         shear * c.SAFETY_FACTOR / depth / M["carbon_laminate.shear_strength_45"],
         M["practice.web_laminate"],
     )
-    cap_mass = integrate(caps) * stiffening * M["carbon_caps.density"] * 2
+    cap_mass = integrate(caps) * M["carbon_caps.density"] * 2
     return 2 * (cap_mass + integrate(web * depth) * M["carbon_laminate.density"])
 
 
-def _surface_parts(name, surface, load, max_deflection=None):
+def _surface_parts(name, surface, skin, load, max_deflection=None):
     """Each part as its mass, and how far it is behind the quarter chord in mean chords."""
-    spar = _spar_mass(surface, load, max_deflection)
+    spar = _spar_mass(surface, skin, load, max_deflection)
     root, tip = surface.root_chord, surface.tip_chord
     section_area = (
         (root**2 + root * tip + tip**2) / 3 * surface.thickness_ratio * AIRFOIL_FULLNESS
@@ -84,7 +96,7 @@ def _surface_parts(name, surface, load, max_deflection=None):
         "spar": (spar, 0.0),
         "spar joints": (spar * M["practice.spar_joints"], 0.0),
         "foam core": (section_area * surface.span * M["foam.density"], 0.17),
-        "skin": (wetted_area * _fabric("practice.shell_wing_fabric"), 0.25),
+        "skin": (wetted_area * skin * M["carbon_laminate.density"], 0.25),
         "hinge closeouts": (surface.span * closeouts, 0.25),
     }
     return {f"{name} {part}": value for part, value in parts.items()}
@@ -98,8 +110,8 @@ def _finish(name, parts, position):
     return {key: (mass * AS_BUILT, position(x)) for key, (mass, x) in parts.items()}
 
 
-def _surface_items(name, surface, load, quarter_chord, max_deflection=None):
-    parts = _surface_parts(name, surface, load, max_deflection)
+def _surface_items(name, surface, skin, load, quarter_chord, max_deflection=None):
+    parts = _surface_parts(name, surface, skin, load, max_deflection)
     return _finish(name, parts, lambda x: quarter_chord + x * surface.mean_chord)
 
 
@@ -138,15 +150,17 @@ def items(plane, takeoff_mass, airspeed):
     """Mass and position of every part of the airframe."""
     lift, tail_pressure = limit_loads(plane.wing, takeoff_mass, airspeed)
     tail_x = plane.wing_x + plane.tail_arm
+    skin = M["practice.shell_skin"]
     name = "tail" if plane.fin is None else "horizontal tail"
-    tail = _surface_items(name, plane.tail, tail_pressure * plane.tail.area, tail_x)
+    tail = _surface_items(name, plane.tail, skin, tail_pressure * plane.tail.area, tail_x)
     tail_area = plane.tail.area
     if plane.fin is not None:
         # A fin is half of a surface with twice its span.
         both_fins = Surface(
             2 * plane.fin.span, plane.fin.root_chord, plane.fin.tip_chord, plane.fin.thickness_ratio
         )
-        fins = _surface_items("vertical tail", both_fins, tail_pressure * both_fins.area, tail_x)
+        fin_load = tail_pressure * both_fins.area
+        fins = _surface_items("vertical tail", both_fins, skin, fin_load, tail_x)
         tail.update({key: (mass / 2, x) for key, (mass, x) in fins.items()})
         tail_area = np.maximum(tail_area, plane.fin.area)
     tail_mass = sum(mass for mass, _ in tail.values())
@@ -156,7 +170,9 @@ def items(plane, takeoff_mass, airspeed):
     perimeter = np.pi * (plane.boom_front + plane.boom_rear) / 2
     boom = perimeter * plane.boom_length * wall * M["wrapped_carbon.density"]
     return {
-        **_surface_items("wing", plane.wing, lift, plane.wing_x, c.MAX_TIP_DEFLECTION),
+        **_surface_items(
+            "wing", plane.wing, plane.wing_skin, lift, plane.wing_x, c.MAX_TIP_DEFLECTION
+        ),
         **tail,
         **_body_items(plane),
         "boom": (boom, tail_x - plane.boom_length / 2),
