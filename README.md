@@ -1,16 +1,21 @@
 # mainspar
 
-mainspar is a library that sizes small battery aircraft for a mission. You describe the mission and the aircraft concepts that you allow, such as one motor or two, with or without flaps. mainspar finds the best aircraft of each concept. The best one is the lightest, or the one with the highest score by a formula of yours.
+mainspar sizes small battery aircraft. You describe a mission, how you build, and the concepts you would consider, such as one motor or two. For each concept, mainspar works out the wing, tail, body, motor, propeller, and battery of the best aircraft.
 
-Use it to:
+It is a library, for Python and Rust. Every result is data that you can plot, tabulate, or feed into your own study. You get the mass of each part, each source of drag, the losses in the motor, and the room left in each requirement.
 
-- compare concepts, with a 90% range for each
-- arrive at an aircraft one decision at a time, with a record of what each decision was worth
-- fix any dimension, and size the rest of the aircraft around it
-- see how much each number that went in matters, from the stall speed to the density of the foam
-- correct the models with better numbers, from a scale, a test, or another program
+With mainspar you can:
 
-This is a comparison for an aircraft that carries 2 kg over 100 km in one hour, against a wind of 5 m/s:
+- compare concepts, and see whether the difference between them is larger than what you do not know yet
+- work from the range equation to a finished aircraft one decision at a time, and keep the reason for each decision
+- look for the lightest aircraft, or for the highest value of a formula that you write
+- hold any dimension at a value you choose, and size the rest around it
+- find out which inputs matter most, before you spend time on a test
+- replace a calculated number with one that you measured, and size again
+
+## Example
+
+Which concept should carry 2 kg over 100 km in one hour, against a wind of 5 m/s? `python/examples/deliver.py` compares four of them and prints the takeoff mass of each, with its 90% range:
 
 ```
 Flaps, one motor          7.01 kg, 5.51 to 11.15
@@ -20,47 +25,36 @@ Plain wing, two motors    7.76 kg, 5.76 to 14.10
 Winner: none
 ```
 
-There is no winner, because the ranges are wider than the differences between the concepts.
+Flaps with one motor gives the lightest aircraft, but mainspar does not call it the winner. Its lead is small enough that a better propeller on another concept, or less drag from fittings, could reverse the order. The result also names those inputs, so you know what to test first.
 
-This is an early release for concept studies. Check a design with your own analysis and tests before you build or fly it.
+## Get started
 
-## Quick start in Python
-
-You need Python 3.11 or later and [Rust](https://rustup.rs) 1.93 or later. Clone this repository, and run these commands from its root:
+You need Python 3.11 or later and [Rust](https://rustup.rs) 1.93 or later. Clone this repository, then run these commands from its root:
 
 ```
 python -m pip install ./python
 python python/examples/deliver.py
 ```
 
-The example prints the table above. It takes a minute or two. If the installation stops on Windows, see [Install the Python package](python/README.md).
+The first command compiles the library. The example then takes a minute or two. If the installation stops on Windows, see the [installation notes](python/README.md#windows-with-the-gnu-toolchain).
 
-To size an aircraft for your own mission, follow the [guide](docs/guide.md).
-
-## Quick start in Rust
-
-You need [Rust](https://rustup.rs) 1.93 or later. From the root of the repository, run this command:
+To use the Rust library without Python, run an example with Cargo:
 
 ```
 cargo run --release --example deliver_2kg
 ```
 
-It sizes one concept in a few seconds, and prints the aircraft. The output starts with these lines:
-
-```
-takeoff mass  7.41 kg
-wing span     2.62 m
-wing area     0.711 m2
-airspeed      32.8 m/s
-```
+It sizes one concept in a few seconds and prints the aircraft, part by part.
 
 ## Documentation
 
-- [Guide](docs/guide.md): size aircraft for your own mission, read the results, and run your own studies.
-- [Reference](docs/reference.md): every input and result, with its unit and default.
-- [How mainspar works](docs/how-it-works.md): the models, the comparison, and what this release covers.
-- [Data sources](docs/data-sources.md): where the numbers in `data/` come from.
-- [Contributing](CONTRIBUTING.md): build, test, and change mainspar.
+- The [guide](docs/guide.md) shows how to set up a study of your own and answer questions with it.
+- [How mainspar works](docs/how-it-works.md) explains the method, the models, and what this release covers.
+- The [reference](docs/reference.md) lists every input and result with its unit and default.
+- [Data sources](docs/data-sources.md) says where the numbers in `data/` come from.
+- [Contributing](CONTRIBUTING.md) covers the tests, and where to find things in the code.
+
+mainspar is for concept studies. Check a design with your own analysis and tests before you build or fly it.
 
 ## Licence
 

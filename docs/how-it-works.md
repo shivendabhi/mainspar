@@ -1,84 +1,92 @@
 # How mainspar works
 
-mainspar finds the best aircraft of each concept that flies the mission. It can do so in one search, or one decision at a time. It can then compare the concepts, and takes into account what is not known about each of them.
+A small aircraft is a loop. A heavier battery needs a larger wing, a larger wing has more drag, and more drag needs a heavier battery. You cannot size one part and then the next, because each part depends on all the others. This page explains how mainspar closes that loop, which models it uses, and how it compares concepts.
 
-## Size one concept
+## Close the loop
 
-A small aircraft is a loop. A heavier battery needs a larger wing, the larger wing has more drag, and more drag needs a heavier battery. mainspar gives the whole loop to an optimizer. The optimizer changes 20 numbers together, such as the wing span, airfoil thickness, propeller diameter, battery mass, and airspeed. It looks for the lowest takeoff mass, or the highest score, that meets every requirement.
+mainspar describes an aircraft by 20 numbers, such as the wing span, the airfoil thickness, the propeller diameter, the battery mass, and the cruise airspeed. Every other dimension follows from these. Given the 20 numbers, the models work out the lift, drag, power, energy, and mass, in the order in which an engineer would.
 
-The requirements come from three places:
+For most sets of numbers the result is not an aircraft that can fly. The lift may not equal the weight, or the battery may be too small. mainspar writes each of these conditions as a requirement. The requirements come from three places:
 
-- **Your mission:** stall speed, arrival in time, climb rate, and battery energy.
-- **Physics and the parts:** the lift holds up the sum of the masses, the thrust equals the drag, and the motor and battery stay within their limits.
-- **The design rules:** stability, tail size, loads, and the size of the propeller next to the body.
+- **The mission** sets the stall speed, the arrival time, the climb rate, and the energy that the battery must hold.
+- **Physics and the parts** demand that the lift carries the sum of the masses, that the thrust equals the drag, and that the motor and battery stay within their limits.
+- **The design rules** set the stability, the tail size, the loads, and the size of the propeller next to the body.
 
-The search starts from several points, because one search can stop at an aircraft that is not the best. The points are the same every time, so the same brief gives the same answer.
+An optimizer changes all 20 numbers together until every requirement holds and the aircraft is as light as it can be. Because the requirements close the loop, the models never have to repeat a calculation until it settles. The models also give the slope of every result with respect to every number, so the optimizer knows which way to go instead of trying values at random.
 
-## Arrive at an aircraft step by step
+One search can stop at an aircraft that is good but not the best. mainspar therefore starts from 16 different points and keeps the best answer. The points are the same every time, so the same study gives the same aircraft.
 
-A single search gives an answer and no reasons. The steps give the reasons. They start from the range equation of an electric aircraft:
+## One decision at a time
+
+The optimizer is quick and thorough, but it cannot tell you why the span is 2.4 m. In a design report you have to. The steps reach the aircraft the way that an engineer would argue for it.
+
+They start from the range equation of an electric aircraft:
 
 ```
 range = energy per kilogram of battery × efficiency × lift over drag × battery share of the mass / g
 ```
 
-Each step replaces a guess in this equation by something calculated:
+Every term on the right begins as a guess. The steps replace each guess with something calculated:
 
-1. Guesses for lift over drag, efficiency, and empty mass tell whether the mission can close at all.
-2. A drag estimate replaces the guess for lift over drag, and chooses the airspeed. The stall speed then sets the wing area.
-3. The models work out the first whole aircraft, part by part. Its drag, losses, and masses replace the other guesses.
-4. The wing span, airspeed, airfoil thickness, camber, taper, and tail arm are decided one after another. Each is tried at several values. For each value, mainspar sizes the rest of the aircraft again, so the propeller, motor, battery, and wing chord always fit. The best value stays.
-5. The steps go around, with values closer together, until a round changes nothing.
+1. **Can the mission close?** With guesses for the lift over drag, the efficiency, and the empty mass, the equation gives the battery share. If the battery and the empty mass leave nothing for the payload, no detail will save the design.
+2. **How fast?** A drag estimate replaces the guess for lift over drag. mainspar tries the slowest airspeed that the mission allows and five faster ones, and keeps the lightest.
+3. **What does a whole aircraft look like?** The stall speed gives the wing area, and a guessed aspect ratio gives the span. The models then size every part of this first aircraft. Its drag, losses, and masses replace the remaining guesses.
+4. **Which shape is best?** The span, airspeed, airfoil thickness, camber, taper, and tail arm are settled one after another. Each is tried at up to four values around the current one, and the best stays.
+5. **Does it still hold?** A longer tail arm can change the best span, so the steps go around again with values closer together. They stop when a round changes almost nothing.
 
-At the end, the optimizer solves everything together. The steps give the difference between the two aircraft, so you can see whether they agree.
+At every value in steps 4 and 5, mainspar sizes the rest of the aircraft again. The propeller, motor, battery, and wing chord always fit the shape. This matters most for the span. A longer wing has less induced drag, but its spar is heavier, so a comparison of drag alone would always choose too long a wing.
 
-The record holds every value that was tried, with its whole aircraft. If you disagree with a decision, fix that dimension and take the steps again.
+At the end, the optimizer solves everything together as a check. If both ways lead to the same aircraft, the record of the steps is a true account of why it looks as it does. If you disagree with one of the decisions, fix that dimension and run the steps again.
 
-## What makes an aircraft the best
+## What counts as best
 
-Without a score, the best aircraft is the one with the lowest takeoff mass. With a score, it is the one with the highest value of your formula. The formula can use the takeoff mass, payload mass, distance, flight time, airspeed, energy, and size of the wing. An aircraft that misses a requirement has no score.
+Without other instructions, the best aircraft is the lightest. Takeoff mass is a good stand-in for cost and difficulty, and it needs no weighing of one goal against another.
 
-A mission has one payload mass and one distance. A score can open a range for each of them, and then the search chooses them too.
+A mission often has a goal of its own, such as contest points, area mapped, or hours in the air. You can write that goal as a score, and the optimizer then looks for the highest score. A score can also leave the payload mass or the distance open. The search then chooses how much to carry and how far, together with the shape of the aircraft.
 
 ## The models
 
-| Model | Method |
+A search works out thousands of aircraft, so each model has to be fast. The methods below keep the physics that shapes a small aircraft and leave out the detail that a slower program would add.
+
+| Subject | Method |
 |---|---|
-| Lift and induced drag | A vortex lattice of the wing and the tail, in trim ([Zephyr](https://github.com/chrislupp/Zephyr)) |
-| Airfoil drag and greatest lift | A neural network that stands in for the airfoil program XFoil ([Bora](https://github.com/chrislupp/Bora), a port of [NeuralFoil](https://github.com/peterdsharpe/NeuralFoil)). A fit to wind tunnel tests corrects the greatest lift |
+| Lift, trim, and induced drag | A vortex lattice of the wing and tail, from [Zephyr](https://github.com/chrislupp/Zephyr) |
+| Airfoil drag and greatest lift | [Bora](https://github.com/chrislupp/Bora), a port of [NeuralFoil](https://github.com/peterdsharpe/NeuralFoil). It is a neural network trained on the airfoil program XFoil. A fit to wind tunnel tests corrects the greatest lift |
 | Stall | The wing stalls when the first section along its span reaches its greatest lift |
-| Body drag | Handbook formulas for a streamlined body, and a share of drag for fittings |
-| Weight | The flight loads size the wing spar, and the tail loads size the boom. Most other parts have stock sizes, such as those on the drawings of small aircraft. Glue and landing gear are shares of mass |
-| Propeller | Blade strips with the chord of the APC Thin Electric propellers |
-| Motor, speed controller, and battery | A circuit with constants that follow from the mass of each part. The constants are fitted to parts that you can buy |
+| Body drag | Handbook formulas for a streamlined body, plus a share of drag for fittings |
+| Mass | A sum of parts. The flight loads size the wing spar, and the tail loads size the boom. Most other parts use stock sizes. Glue and landing gear are shares of the mass |
+| Propeller | Blade strips, with the chord of the APC Thin Electric propellers |
+| Motor, speed controller, and battery | An electric circuit. Its constants follow from the mass of each part, with fits to parts that you can buy |
 
 The numbers behind the models are in `data/`, and [each one names its source](data-sources.md).
 
-## Correct the models
+### Better numbers
 
-The models are fast, so a search can use them thousands of times. A test, a scale, or a slower program knows one design better. You give mainspar the better number for that design. mainspar works out its own number for the same design, and multiplies its model by the ratio everywhere.
+A scale, a wind tunnel, or a slower program knows more about one design than these models do. When you give mainspar such a number, it works out its own number for the same design and takes the ratio of the two. The ratio then multiplies the model for every aircraft that it tries. Afterwards the model agrees with your number and still knows how the quantity changes with the shape.
 
-The next aircraft is a different design, so its better numbers are a little different. After a few rounds the aircraft stops changing, and the better numbers are those of the aircraft itself.
+The corrected study leads to a slightly different aircraft, with slightly different true numbers. After a few rounds the aircraft stops changing, and then the numbers are those of the aircraft itself.
 
-One ratio makes the numbers right, but not the way that they change with the dimensions. An aircraft can then settle in the wrong place. Better numbers for a few designs next to the aircraft, such as one with a shorter wing, correct that too.
+A single ratio has a weakness. It puts the model right at one point, but not the way that the model changes around it. If the model understates how the wing mass grows with span, the rounds settle on a wing that is too long. Numbers for a few neighbouring designs, such as one with a shorter wing, correct the slope as well. Far from the designs that you checked, even a good slope is a guess, so a correction changes by a factor of 1.5 at most.
 
 ## Compare concepts
 
-Early in a design, much is uncertain. The builder can use more glue than planned, and a battery can hold less energy than its label says. Each uncertain input has a best estimate and a 90% range. mainspar moves each input to both ends of its range and sizes the aircraft again. The changes combine into the 90% range of the takeoff mass or the score.
+Early in a design you do not know how much glue the builder will use, or how much energy the battery really holds. Each uncertain input of the models has a best estimate and a 90% range. mainspar moves each input to both ends of its range, lets the design adapt, and records the change. Together, the changes give the 90% range of the takeoff mass or the score.
 
-Concepts share most of their uncertainty. A battery that holds less energy makes all of them heavier, so it changes their order very little. For this reason, mainspar moves a shared input in all concepts at once, and counts only the change in the difference between them. Some inputs are not shared. Concepts with one motor and with two motors have different propellers, so the uncertainty of each propeller moves alone.
+Overlapping ranges do not make a tie. Concepts share most of what is uncertain. A weaker battery makes all of them heavier and leaves the order almost the same. mainspar moves a shared input in all concepts at once and counts only the change in the difference between them. Other inputs belong to one kind of concept. An aircraft with two motors has different propellers from an aircraft with one, so the uncertainty of each propeller moves alone.
 
-The comparison has one of these results:
+There are three possible answers:
 
-- **A winner:** the lead of the best concept is at least 1%, even at the low end of the range.
-- **A tie:** the low end of the lead is smaller than that. Any of the concepts that tie may be the best.
-- **No clear winner:** a concept does not fly the mission at the best estimate, but may fly it after all.
+- **A winner** leads by at least 1%, even at the low end of the range of its lead.
+- **A tie** means that the low end of the lead is smaller than that, so any of the tied concepts may be the best.
+- **An open question** remains when a concept misses the mission at the best estimate but could fly it if one input turned out better. There is no winner then either.
 
-mainspar also gives the sensitivity to each number that went in. That is the change of the takeoff mass or the score when the number changes a little and the design adapts. It shows what you gain when you relax a requirement, and which uncertain input is worth a test.
+## Sensitivities
+
+A sensitivity is the change of the takeoff mass or the score when one input changes a little and the design adapts. It comes from the slopes that the optimizer already has, so mainspar can give one for every input without sizing the aircraft again. A requirement with room to spare has no effect, and leaves its input out of the list.
 
 ## What release 0.15 covers
 
-This release covers the following aircraft:
+This release covers these aircraft:
 
 - battery aircraft with a fixed wing, one body, and a tail on a boom
 - one motor in the nose, or two on the wing
@@ -87,11 +95,11 @@ This release covers the following aircraft:
 - wood or composite construction
 - takeoff masses from about 1 to 17 kg
 
-These subjects are not part of release 0.15:
+It leaves these subjects out:
 
 - takeoff and landing distance, turns, and descent
 - loss of a motor in flight
 - vertical takeoff
 - loss of battery capacity from cold, age, or high current
-- the choice of a motor, battery, or propeller from a catalogue, because these parts can have any size
+- the choice of a motor, battery, or propeller from a catalogue. These parts can have any size
 - cost, noise, and ease of building

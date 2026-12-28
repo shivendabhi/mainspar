@@ -1,15 +1,18 @@
-//! Sizes small battery aircraft for a mission, and compares concepts.
+//! Sizes small battery aircraft for a mission.
 //!
-//! All quantities are in SI units, and angles are in radians.
-//!
-//! Describe the mission in a [`Brief`](sizing::Brief). Then use one of these functions:
+//! A [`Brief`](sizing::Brief) describes the mission, the way you build, and what counts as
+//! best. A [`Concept`](design::Concept) is one kind of aircraft, such as one motor and a
+//! wing with flaps. With both, you can ask different questions:
 //!
 //! - [`sizing::size`] finds the best aircraft of one concept, and [`sizing::sweep`] does so
 //!   for a list of briefs.
-//! - [`steps::walk`] arrives at an aircraft one decision at a time.
-//! - [`study::compare`] sizes several concepts and ranks them, with 90% ranges.
-//! - [`study::sensitivities`] says how much each number that went in matters.
-//! - [`corrections::refine`] corrects the models with better numbers.
+//! - [`sizing::evaluate`] works out what an aircraft of given dimensions does.
+//! - [`steps::walk`] arrives at an aircraft one decision at a time, and keeps a record.
+//! - [`study::compare`] ranks several concepts, with a 90% range for each.
+//! - [`study::sensitivities`] tells how much each input matters.
+//! - [`corrections::refine`] corrects the models with better numbers for a design.
+//!
+//! All quantities are in SI units, and angles are in radians.
 //!
 //! ```no_run
 //! use mainspar::aero::{Aerodynamics, Grid};

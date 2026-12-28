@@ -1,10 +1,53 @@
-# Inputs and results
+# Reference
 
-This page lists what you give to mainspar and what you get back. All quantities are in SI units. The names are those of the Python package. The Rust types have the same fields, except where this page says otherwise.
+This page lists every input and result of the Python package. All quantities are in SI units, and angles are in radians. In a table of inputs, an empty default means that you must give a value.
+
+**Inputs:** [Study](#study), [Mission](#mission), [Concept](#concept), [Style](#style), [Avionics](#avionics), [Rules](#rules), [Score](#score)
+
+**Results:** [Result](#result), [Aircraft](#aircraft), [Requirement](#requirement), [Steps](#steps), [Sensitivity](#sensitivity)
+
+The Rust types have the same fields under the same names, except where a section says otherwise.
+
+## Study
+
+A study is a mission, and how to size an aircraft for it.
+
+| Input | Unit | Allowed values | Default | Meaning |
+|---|---|---|---|---|
+| `mission` | | [`Mission`](#mission) | | The flight |
+| `concepts` | | [`Concept`](#concept) list | `()` | What `solve` compares |
+| `style` | | [`Style`](#style) | | How the aircraft is built |
+| `avionics` | | [`Avionics`](#avionics) | | Equipment that mainspar does not estimate |
+| `battery_voltage` | V | Above 0 | | Voltage of the full battery with no current |
+| `rules` | | [`Rules`](#rules) | `Rules()` | Design margins |
+| `score` | | [`Score`](#score) | `None` | What to look for. `None` is the least takeoff mass |
+| `fixed` | | Within the range of the models | `{}` | [Unknowns](#unknowns) to hold, by name |
+| `corrections` | | | `()` | Better numbers. `corrected` and `refine` fill this in |
+| `starts` | | 1 to 1000 | 16 | Points from which the optimizer starts. More take longer, and are less likely to miss the best aircraft |
+
+### Methods
+
+| Method | Returns |
+|---|---|
+| `solve()` | A [`Result`](#result) that compares every concept |
+| `size(concept)` | The best [`Aircraft`](#aircraft), or a [`NoAircraft`](#noaircraft) |
+| `evaluate(concept, design)` | The [`Aircraft`](#aircraft) with the dimensions `design` on this mission, whether or not it meets the requirements |
+| `steps(concept, guesses=None)` | The [`Steps`](#steps) to an aircraft |
+| `sensitivities(concept, aircraft)` | A list of [`Sensitivity`](#sensitivity), with the largest change for 1% first. `None` when the result does not change smoothly |
+| `corrected(concept, design, numbers, source="")` | A new study, with the models corrected by `numbers` for `design` |
+| `refine(concept, numbers, along=..., rounds=6, source="")` | The aircraft of each round, and the corrected study |
+
+`design` is an `Aircraft`, or a dictionary with a value for each of its [unknowns](#unknowns). The guide lists [what you can correct](guide.md#use-better-numbers). By default, `refine` looks at neighbours along `wing_span`, `wing_chord`, `wing_thickness`, and `airspeed`.
+
+The function `sweep(studies, concept)` sizes one aircraft for each study, and returns them in a list.
+
+Every method raises a `ValueError` when an input is not valid.
+
+In Rust, `sizing::Brief` holds these inputs, and `starts` is an argument of the functions that search. The brief also holds the [`properties`](guide.md#change-a-material) of the materials.
 
 ## Mission
 
-A mission is a flight in one direction at a constant airspeed.
+A mission is a flight in one direction at a constant airspeed, with a climb at the start.
 
 | Input | Unit | Allowed values | Default | Meaning |
 |---|---|---|---|---|
@@ -24,9 +67,11 @@ A mission is a flight in one direction at a constant airspeed.
 
 The distance must be at least as long as the climb covers at the lowest cruise airspeed.
 
-In Rust, `Mission` has no defaults, and `payload` holds the `mass` and the `size`.
+In Rust, `Mission` has no defaults, and its field `payload` holds the `mass` and the `size`.
 
 ## Concept
+
+A concept is one kind of aircraft to size.
 
 | Input | Values | Default | Meaning |
 |---|---|---|---|
@@ -35,11 +80,11 @@ In Rust, `Mission` has no defaults, and `payload` holds the `mass` and the `size
 | `motors` | `1`, `2` | | One motor in the nose, or two on the wing |
 | `tail` | `"conventional"`, `"vee"` | `"conventional"` | A horizontal tail with a fin, or a V tail |
 
-In Rust, `study::Entry` holds the name, and `design::Concept` holds the fields `lift`, `motors`, and `tail`.
+In Rust, `study::Entry` holds the name, and `design::Concept` holds `lift`, `motors`, and `tail`.
 
 ## Style
 
-The style tells how the aircraft is built. It holds for every concept in the study.
+The style is how you build. Every concept of a study has the same style.
 
 | Input | Value | Construction |
 |---|---|---|
@@ -60,48 +105,11 @@ The style tells how the aircraft is built. It holds for every concept in the stu
 | `power` | W | Power that the avionics draw for the whole flight |
 | `flap_mass` | kg | Mass of the extra servos and hinges for flaps. Concepts without flaps do not use it |
 
-## Study
-
-| Input | Unit | Allowed values | Default | Meaning |
-|---|---|---|---|---|
-| `mission` | | | | A `Mission` |
-| `concepts` | | | `()` | The concepts that `solve` compares |
-| `style` | | | | A `Style` |
-| `avionics` | | | | An `Avionics` |
-| `battery_voltage` | V | Above 0 | | Voltage of the full battery with no current |
-| `rules` | | | `Rules()` | The design rules in the next section |
-| `score` | | | `None` | A [`Score`](#score). `None` looks for the least takeoff mass |
-| `fixed` | | In the range of the models | `{}` | [Unknowns](#unknowns) that sizing must keep, by name |
-| `corrections` | | | `()` | Better numbers, which `corrected` adds |
-| `starts` | | 1 to 1000 | 16 | Number of points from which the optimizer starts. More starts take longer, and are less likely to miss the best aircraft |
-
-These are the methods of a study:
-
-| Method | Result |
-|---|---|
-| `solve()` | A [`Result`](#result), with every concept |
-| `size(concept)` | An [`Aircraft`](#aircraft), or a `NoAircraft` with the requirements in the way in `limiting` |
-| `evaluate(concept, design)` | The `Aircraft` with the unknowns `design` on the mission of the study, whether it meets the requirements or not |
-| `steps(concept, guesses)` | [`Steps`](#steps) |
-| `sensitivities(concept, aircraft)` | A list of [`Sensitivity`](#sensitivity). It is `None` when the mass or the score does not change smoothly |
-| `corrected(concept, design, numbers, source)` | A new study with better numbers for one design |
-| `refine(concept, numbers, along, rounds, source)` | The aircraft of each round, and the corrected study |
-
-The function `sweep(studies, concept)` sizes one aircraft for each study.
-
-In Rust, `sizing::Brief` holds these inputs, and `starts` is an argument. The brief also has [`properties`](guide.md#change-a-property).
-
-## Score
-
-| Input | Unit | Default | Meaning |
-|---|---|---|---|
-| `formula` | | | Function that takes a [`Flown`](#flown) and gives a number above zero. More is better |
-| `payload_mass` | kg | `None` | Lowest and highest payload mass to try. `None` keeps the one in the mission |
-| `distance` | m | `None` | Lowest and highest distance to try. `None` keeps the one in the mission |
+All three are required, and can be 0.
 
 ## Rules
 
-The rules are the margins of the design. You can leave out any of them. The defaults are assumptions for small aircraft.
+The rules are the margins of the design. The defaults are assumptions for small aircraft.
 
 | Input | Unit | Default | Meaning |
 |---|---|---|---|
@@ -120,38 +128,61 @@ The rules are the margins of the design. You can leave out any of them. The defa
 | `tail_cone` | | 2 | Lowest length of the body behind the payload, divided by its width or height, whichever is larger |
 | `tip_speed` | m/s | 170 | Highest speed of the propeller tips |
 
-The tail arm is the distance from the quarter chord of the wing to that of the tail. For a V tail, the tail volume and the fin volume are those of the horizontal tail and the fin that it replaces. A V tail needs a fin volume of at least 0.004 times the tail volume.
+The tail arm is the distance from the quarter chord of the wing to that of the tail. For a V tail, both volumes are those of the horizontal tail and the fin that it replaces, and the fin volume must be at least 0.004 times the tail volume.
+
+## Score
+
+A score rates an aircraft by a formula of yours. More is better.
+
+| Input | Unit | Default | Meaning |
+|---|---|---|---|
+| `formula` | | | Function of a [`Flown`](#flown). It must give a number above zero and change smoothly |
+| `payload_mass` | kg | `None` | Lowest and highest payload mass to try. `None` keeps that of the mission |
+| `distance` | m | `None` | Lowest and highest distance to try. `None` keeps that of the mission |
 
 ## Result
 
-`Study.solve()` returns a `Result`.
+`Study.solve` returns a `Result`.
 
 | Field | Meaning |
 |---|---|
-| `winner` | Name of the best concept. It is `None` when other concepts tie with it, when no concept flies the mission, or when a concept that failed may fly it after all |
-| `ranked` | A `Contender` for each concept that flies the mission, from the best to the worst |
-| `failed` | A `Failure` for each concept that does not fly the mission |
+| `winner` | Name of the best concept, or `None` when there is no clear one |
+| `ranked` | A [`Contender`](#contender) for each concept that flies the mission, from the best to the worst |
+| `failed` | A [`Failure`](#failure) for each concept that does not |
+
+`winner` is `None` when other concepts tie with the best one, when no concept flies the mission, or when a concept in `failed` may fly it after all.
+
+In Rust, the type is `study::Study`.
 
 ### Contender
 
 | Field | Meaning |
 |---|---|
 | `name` | Name of the concept |
-| `aircraft` | The best [`Aircraft`](#aircraft) of the concept |
-| `merit` | Takeoff mass in kg, or the score, as an `Estimate` |
-| `behind` | How much worse `merit` is than that of the best concept, as an `Estimate` |
+| `aircraft` | Its best [`Aircraft`](#aircraft) |
+| `merit` | Takeoff mass in kg, or the score, as an [`Estimate`](#estimate) |
+| `behind` | How much worse `merit` is than that of the best concept, as an [`Estimate`](#estimate) |
 | `ties` | Whether the concept ties for the first place |
-| `drivers` | The uncertain inputs that move `behind`, from the largest change to the smallest. Each has the name `input`, and the change with the input `at_low` and `at_high` |
+| `drivers` | A list of `Driver`, which are the uncertain inputs that move `behind`. The largest change comes first |
 | `sensitivities` | A list of [`Sensitivity`](#sensitivity), or `None` |
 
-An `Estimate` has a best estimate `value`, and the ends `low` and `high` of its 90% range. When the concept may not be able to fly the mission, the `high` end of the mass is infinite, or the `low` end of the score is zero.
+A `Driver` has the name of the `input`, and the change of `behind` with that input `at_low` and `at_high`, the two ends of its range.
+
+### Estimate
+
+| Field | Meaning |
+|---|---|
+| `value` | Best estimate |
+| `low`, `high` | Ends of the 90% range |
+
+When the concept may not be able to fly the mission, `high` is infinite for a takeoff mass, or `low` is zero for a score.
 
 ### Failure
 
 | Field | Meaning |
 |---|---|
 | `name` | Name of the concept |
-| `limiting` | The [requirements](#requirements) that the closest aircraft misses. It is empty when the search found no aircraft at all |
+| `limiting` | Each [`Requirement`](#requirement) that the closest aircraft misses. Empty when the search found no aircraft at all |
 | `flies_with` | The uncertain inputs that let the concept fly, each alone at one end of its range |
 
 ## Aircraft
@@ -159,22 +190,22 @@ An `Estimate` has a best estimate `value`, and the ends `low` and `high` of its 
 | Field | Meaning |
 |---|---|
 | `takeoff_mass` | In kg |
-| `masses` | Mass of each part in kg, by name. The masses add up to the takeoff mass |
-| `parts` | The same parts, each with `name`, `mass`, `position` behind the nose, to the right, and up, and the `source` of a mass that the models did not calculate |
-| `unknowns` | The numbers that sizing found, by [name](#unknowns) |
-| `flown` | A [`Flown`](#flown) |
-| `design` | The dimensions of the wing, tail, body, motor, propeller, and battery, such as `design.wing.surface.span` |
-| `performance` | Lift, drag by source, static margin, stall, and the power system in cruise and in the climb, such as `performance.drag.induced` |
-| `cruise` | The air, airspeed, and angles in cruise |
-| `requirements` | Every [requirement](#requirements), and how much room is left |
-| `controlling` | Names of the requirements with no room left |
+| `masses` | Dictionary with the mass of each part in kg. They add up to the takeoff mass |
+| `parts` | List of `Part`, with more about the same parts |
+| `unknowns` | Dictionary of the [numbers that sizing found](#unknowns) |
+| `flown` | What the aircraft does on the mission, as a [`Flown`](#flown) |
+| `design` | Dimensions of the wing, tail, body, boom, motor, propeller, and battery, such as `design.wing.surface.span` |
+| `performance` | Lift, each source of drag, static margin, stall, and the power system in cruise and in the climb, such as `performance.drag.induced` |
+| `cruise` | Air, airspeed, and angles in cruise |
+| `requirements` | Every [`Requirement`](#requirement) |
+| `controlling` | Names of the requirements with no room left, without the laws of physics |
 | `at_model_limit` | Names of the unknowns that stopped at the edge of what the models cover |
 
-To see every field of `design`, `performance`, and `cruise` with its unit, read the documentation of the Rust types `Design`, `Performance`, and `Flight`. The names are the same.
+A `Part` has a `name`, a `mass`, a `position` in metres from the nose (aft, right, and up), and a `source`. The source is `None` for a mass that the models calculated.
+
+`design`, `performance`, and `cruise` have the fields of the Rust types `Design`, `Performance`, and `Flight`. `cargo doc --open` shows each field with its unit.
 
 ### Flown
-
-`Flown` is what a score can use.
 
 | Field | Unit | Meaning |
 |---|---|---|
@@ -190,7 +221,7 @@ To see every field of `design`, `performance`, and `cruise` with its unit, read 
 
 ### Unknowns
 
-These are the numbers that sizing finds. Every other dimension follows from them. You can fix all but the last two.
+Sizing finds these numbers, and every other dimension follows from them. You can put any of them in `Study.fixed`, except the last two.
 
 | Name | Unit | Meaning |
 |---|---|---|
@@ -215,6 +246,86 @@ These are the numbers that sizing finds. Every other dimension follows from them
 | `battery_mass` | kg | Mass of the battery |
 | `payload_mass`, `distance` | kg, m | Those of the mission, unless a score opens a range |
 
+### NoAircraft
+
+You get a `NoAircraft` when no aircraft of the concept flies the mission. Its field `limiting` lists each [`Requirement`](#requirement) that the closest aircraft misses. The list is empty when the search found no aircraft at all.
+
+## Requirement
+
+| Field | Meaning |
+|---|---|
+| `name` | One of the names below |
+| `kind` | `"demand"` of the mission, `"balance"` for a law of physics, or `"limit"` of a part or a rule |
+| `excess` | How far the aircraft misses the requirement. Zero or less meets it |
+| `measure` | Unit of `excess`, which is a `"share"` of the limit, `"metres"`, or mean `"chords"` of the wing |
+| `is_tight` | Whether there is no room left |
+
+| Name | What must hold |
+|---|---|
+| `stall speed` | The aircraft can fly at the stall speed of the mission at takeoff mass |
+| `arrival in time` | The cruise airspeed covers the distance within the time limit, against the wind |
+| `climb rate` | The thrust is enough to climb at the climb rate at cruise speed |
+| `battery energy` | The battery holds the energy of the flight and the reserve |
+| `takeoff mass limit`, `wing span limit` | The aircraft stays within the limits of the mission, if it has them |
+| `battery behind the nose` | The battery fits behind the front of the body, with space for the nose |
+| `battery in front of the payload` | The battery and the payload do not overlap |
+| `body length` | The body is long enough for the payload, the avionics, and the tail cone |
+| `tail behind the body` | The tail is behind the end of the body |
+| `static margin` | The aircraft is stable by at least the static margin in the rules |
+| `tail size` | The tail volume is at least that in the rules |
+| `tail lift at the stall`, `tail download at the stall` | The tail can hold the aircraft in trim at the stall |
+| `boom stiffness` | The boom bends no more than the rules allow |
+| `propeller around the body` | The propeller on the nose is large enough next to the body |
+| `propeller tip speed` | The tips are no faster than the rules allow, in cruise and in the climb |
+| `motor voltage`, `motor current`, `battery current` | The motor and the battery stay within their limits, in cruise and in the climb |
+| `climb before arrival` | The aircraft reaches the top of the climb before it arrives |
+| `headwind` | The airspeed is higher than the headwind |
+| `cruise above the stall` | The cruise airspeed is at least the stall margin in the rules times the stall speed |
+| `takeoff mass adds up` | The lift carries the sum of the parts |
+| `thrust in cruise` | The thrust equals the drag |
+
+`motor voltage`, `motor current`, `battery current`, and `propeller tip speed` each appear twice, and end in `in cruise` or `in the climb`.
+
+The battery moves along the body to balance the aircraft. For this reason, `battery behind the nose` and `battery in front of the payload` often control a design.
+
+## Steps
+
+`Study.steps` returns `Steps`.
+
+| Field | Meaning |
+|---|---|
+| `closure` | A `Sketch` from the range equation, with nothing but guesses |
+| `airspeeds` | A `Sketch` with a drag estimate for each airspeed that was tried |
+| `first` | The first whole aircraft. It is `None` when no sketch closes, and a [`NoAircraft`](#noaircraft) when its shape cannot fly the mission |
+| `decisions` | Each `Decision`, in order. Empty when there is no first aircraft |
+| `last` | The aircraft that the steps arrive at |
+| `together` | The aircraft from solving everything together |
+| `gap` | How much heavier `last` is than `together`, as a share. With a score, how much higher the score of `together` is |
+
+| Type | Fields |
+|---|---|
+| `Sketch` | `airspeed`, `lift_to_drag`, `battery_share` of the takeoff mass, and `takeoff_mass`, which is `None` when the mission does not close |
+| `Decision` | `name` of the dimension, its `trials`, the index `chosen` of the best trial, and the best `aircraft` |
+| `Trial` | The `value` that was tried, and the `aircraft` sized around it, or `None` |
+
+### Guesses
+
+The steps start from these assumptions. Pass a dictionary as `guesses` to replace some of them.
+
+| Guess | Default | Meaning |
+|---|---|---|
+| `lift_to_drag` | 12 | Lift divided by drag in cruise, for the first sketch |
+| `efficiency` | 0.6 | Thrust times airspeed, divided by the power from the battery |
+| `empty_share` | 0.35 | Mass without battery, payload, and avionics, divided by takeoff mass |
+| `max_lift` | 1.3 | Lift coefficient of the wing at the stall |
+| `zero_lift_drag` | 0.025 | Drag coefficient without lift |
+| `span_efficiency` | 0.8 | Induced drag of an elliptic lift distribution, divided by that of the aircraft |
+| `aspect_ratio` | 10 | Aspect ratio of the wing |
+| `wing_thickness` | 0.12 | Airfoil thickness divided by chord |
+| `wing_camber` | 0.03 | Height of the camber line divided by chord |
+| `wing_taper` | 0.7 | Tip chord divided by root chord |
+| `tail_arm` | 0.4 | Tail arm divided by wing span |
+
 ## Sensitivity
 
 | Field | Meaning |
@@ -225,7 +336,9 @@ These are the numbers that sizing finds. Every other dimension follows from them
 | `per_unit` | Change of the takeoff mass or the score for one more unit |
 | `per_percent` | Change when the number is 1% larger |
 
-A number that changes nothing is left out. The altitude, the temperature, and the size of the payload are not in the list.
+The changes hold when the design adapts. An input that changes nothing is left out. So are the altitude, the temperature, and the size of the payload.
+
+`name` is an uncertain input of the models, such as `battery.energy_per_mass`, or one of these inputs of the study:
 
 | Name | Input |
 |---|---|
@@ -257,73 +370,3 @@ A number that changes nothing is left out. The altitude, the temperature, and th
 | `propeller over body width` | `propeller_to_body` |
 | `tail cone length` | `tail_cone` |
 | `propeller tip speed` | `tip_speed` |
-
-## Steps
-
-| Field | Meaning |
-|---|---|
-| `closure` | The range equation with nothing but guesses, as a `Sketch` |
-| `airspeeds` | A `Sketch` with a drag estimate for each airspeed that was tried |
-| `first` | The first aircraft that the models worked out. It is `None` when no sketch closes |
-| `decisions` | The decisions in order. Each has a `name`, its `trials`, the place `chosen` among them, and the best `aircraft` |
-| `last` | The aircraft that the steps arrive at |
-| `together` | The aircraft from solving everything together |
-| `gap` | How much heavier `last` is than `together`, as a share. With a score, how much higher the score of `together` is |
-
-A `Sketch` has an `airspeed`, `lift_to_drag`, `battery_share`, and `takeoff_mass`. The takeoff mass is `None` when the mission does not close.
-
-`guesses` replaces any of these assumptions:
-
-| Guess | Default | Meaning |
-|---|---|---|
-| `lift_to_drag` | 12 | Lift divided by drag in cruise, for the first sketch |
-| `efficiency` | 0.6 | Thrust times airspeed, divided by the power from the battery |
-| `empty_share` | 0.35 | Mass without battery, payload, and avionics, divided by takeoff mass |
-| `max_lift` | 1.3 | Lift coefficient of the wing at the stall |
-| `zero_lift_drag` | 0.025 | Drag coefficient without lift |
-| `span_efficiency` | 0.8 | Induced drag of an elliptic lift distribution, divided by that of the aircraft |
-| `aspect_ratio` | 10 | Aspect ratio of the wing |
-| `wing_thickness` | 0.12 | Airfoil thickness divided by chord |
-| `wing_camber` | 0.03 | Height of the camber line divided by chord |
-| `wing_taper` | 0.7 | Tip chord divided by root chord |
-| `tail_arm` | 0.4 | Tail arm divided by wing span |
-
-## Requirements
-
-Each requirement has these fields:
-
-| Field | Meaning |
-|---|---|
-| `name` | A name from the table below |
-| `kind` | `"demand"` of the mission, `"balance"` for a law of physics, or `"limit"` of a part or a rule |
-| `excess` | How far the aircraft misses the requirement. Zero or less meets it |
-| `measure` | Unit of `excess`: `"share"` of the limit, `"metres"`, or mean `"chords"` of the wing |
-| `is_tight` | Whether there is no room left |
-
-These are the names:
-
-| Requirement | What must hold |
-|---|---|
-| `stall speed` | The aircraft can fly at the stall speed of the mission at takeoff mass |
-| `arrival in time` | The cruise airspeed covers the distance within the time limit, against the wind |
-| `climb rate` | The thrust is enough to climb at the climb rate at cruise speed |
-| `battery energy` | The battery holds the energy of the flight and the reserve |
-| `takeoff mass limit`, `wing span limit` | The aircraft stays within the limits of the mission, if it has them |
-| `battery behind the nose` | The battery fits behind the front of the body, with space for the nose |
-| `battery in front of the payload` | The battery and the payload do not overlap |
-| `body length` | The body is long enough for the payload, the avionics, and the tail cone |
-| `tail behind the body` | The tail is behind the end of the body |
-| `static margin` | The aircraft is stable by at least the static margin in the rules |
-| `tail size` | The tail volume is at least that in the rules |
-| `tail lift at the stall`, `tail download at the stall` | The tail can hold the aircraft in trim at the stall |
-| `boom stiffness` | The boom bends no more than the rules allow |
-| `propeller around the body` | The propeller on the nose is large enough next to the body |
-| `propeller tip speed` | The tips are no faster than the rules allow, in cruise and in the climb |
-| `motor voltage`, `motor current`, `battery current` | The motor and the battery stay within their limits, in cruise and in the climb |
-| `climb before arrival` | The aircraft reaches the top of the climb before it arrives |
-| `headwind` | The airspeed is higher than the headwind |
-| `cruise above the stall` | The cruise airspeed is at least the stall margin in the rules times the stall speed |
-| `takeoff mass adds up` | The lift carries the sum of the parts |
-| `thrust in cruise` | The thrust equals the drag |
-
-The battery moves along the body to balance the aircraft, so the two requirements for its position often control the design.
