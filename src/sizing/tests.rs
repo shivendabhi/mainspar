@@ -582,7 +582,7 @@ fn a_sweep_finds_the_aircraft_that_a_fresh_search_finds() {
         panic!("no aircraft at the longest distance");
     };
     let mass = farthest.masses.total();
-    assert!((mass - 8.597).abs() < 0.01, "{mass}");
+    assert!((mass - 8.781).abs() < 0.01, "{mass}");
 }
 
 /// The numbers that sizing gives back describe the whole aircraft.

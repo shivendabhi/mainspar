@@ -207,6 +207,8 @@ def model(opti, concept, x):
         + (climb.chemical_power - level.chemical_power) * climb_time
     )
 
+    twist = structure.fastest_tip_twist(plane, takeoff_mass, airspeed)
+
     half_payload = c.PAYLOAD_SIZE[0] / 2
     half_battery = power.battery_length(plane) / 2
     cone = max(max(c.BODY_WIDTH, c.BODY_HEIGHT) * c.TAIL_CONE, AVIONICS_LENGTH)
@@ -226,6 +228,10 @@ def model(opti, concept, x):
         "tail size": at_least(volume, c.TAIL_VOLUME),
         "boom stiffness": at_most(
             structure.boom_slope(plane, tail_pressure * lifting_area), c.BOOM_SLOPE
+        ),
+        "wing twist": at_most(np.sqrt(twist**2 + 1e-12), c.WING_TWIST),
+        "twist-off speed": at_least(
+            structure.twist_off_airspeed(plane), airspeed * c.SPEED_MARGIN * c.TWIST_OFF_MARGIN
         ),
         "tail lift at the stall": at_most(stall.tail_lift, greatest_tail_lift),
         "tail download at the stall": at_most(-stall.tail_lift, greatest_tail_lift),

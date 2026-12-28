@@ -103,6 +103,7 @@ impl WingStyle {
                 sized_skin: Some(SizedSkin {
                     name: SHEETING,
                     laminate: Solid::named("balsa", properties)?,
+                    shear_modulus: properties.get("balsa.shear_modulus")?,
                     support: SkinSupport::RibsOnly,
                     coverage: properties.get("practice.wood_sheeting_coverage")?,
                     stock_thickness: properties.get("practice.wood_sheeting")?,
@@ -121,6 +122,7 @@ impl WingStyle {
                 sized_skin: Some(SizedSkin {
                     name: "nose box",
                     laminate: Solid::named("carbon_laminate", properties)?,
+                    shear_modulus: properties.get("carbon_laminate.shear_modulus")?,
                     support: SkinSupport::SandwichOnRibs {
                         core: balsa_core("practice.nose_box_core", properties)?,
                         spacing: properties.get("practice.rib_spacing")?,
@@ -320,6 +322,7 @@ fn shell_surface(properties: &Properties) -> Result<SurfaceConstruction, Propert
         sized_skin: Some(SizedSkin {
             name: "skin",
             laminate,
+            shear_modulus: properties.get("carbon_laminate.shear_modulus")?,
             support: SkinSupport::Foam { wrinkling_stress },
             coverage: 1.0,
             stock_thickness: properties.get("practice.shell_skin")?,
@@ -344,6 +347,7 @@ fn wood_spar(properties: &Properties) -> Result<Spar, PropertyError> {
             strength: properties.get("balsa.shear_strength")?,
             ..Solid::named("balsa", properties)?
         },
+        web_shear_modulus: properties.get("balsa.shear_modulus")?,
         web_core: None,
         minimum_web_thickness: properties.get("practice.wood_web_thickness")?,
     })
@@ -358,6 +362,7 @@ fn carbon_spar(properties: &Properties) -> Result<Spar, PropertyError> {
             strength: properties.get("carbon_laminate.shear_strength_45")?,
             ..Solid::named("carbon_laminate", properties)?
         },
+        web_shear_modulus: properties.get("carbon_laminate.shear_modulus_45")?,
         web_core: None,
         minimum_web_thickness: properties.get("practice.web_laminate")?,
     })

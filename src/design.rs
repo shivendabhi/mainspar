@@ -1,5 +1,7 @@
 //! What describes an aircraft: the concept, and the dimensions of its parts.
 
+use std::f64::consts::PI;
+
 use serde::{Deserialize, Serialize};
 
 use crate::Scalar;
@@ -78,6 +80,13 @@ impl<T: Scalar> Surface<T> {
 
     pub fn area(&self) -> T {
         self.span * self.mean_chord()
+    }
+
+    /// Change of the lift coefficient with the angle of attack, for each radian. Helmbold's
+    /// formula for wings that are much longer than their chord.
+    pub fn lift_slope(&self) -> T {
+        let aspect_ratio = self.span / self.mean_chord();
+        aspect_ratio * 2.0 * PI / (aspect_ratio + 2.0)
     }
 
     /// Chord at a fraction of the semispan, from 0 at the root to 1 at the tip.

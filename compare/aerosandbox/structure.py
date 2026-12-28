@@ -13,6 +13,12 @@ AIRFOIL_FULLNESS = 0.685
 # Second moment of area of the skin around the chord line, for a chord, an airfoil thickness,
 # and a skin thickness of one.
 SKIN_SECOND_MOMENT = 0.275387
+# Outline of an airfoil that is 12% thick, for a chord of one.
+OUTLINE = 2.0393
+# Pitching moment of an airfoil for each unit of camber, and how far the lift acts in front of
+# the line that the wing twists around, in chords.
+MOMENT_PER_CAMBER = -2.656
+LIFT_ARM = 0.15
 GLUE = M["allowance.glue"]
 AS_BUILT = M["allowance.as_built"]
 # Stress at which the skin and the web wrinkle on their foam.
@@ -27,13 +33,17 @@ def _fabric(name):
     return M[name] * (1 + M["practice.resin_ratio"])
 
 
+def _lift_slope(wing):
+    aspect_ratio = wing.span / wing.mean_chord
+    return 2 * np.pi * aspect_ratio / (aspect_ratio + 2)
+
+
 def limit_loads(wing, takeoff_mass, airspeed):
     """Lift of the wing, and load on each square metre of tail."""
     weight = takeoff_mass * c.GRAVITY
     fastest = airspeed * c.SPEED_MARGIN
     loading = weight / wing.area
-    aspect_ratio = wing.span / wing.mean_chord
-    lift_slope = 2 * np.pi * aspect_ratio / (aspect_ratio + 2)
+    lift_slope = _lift_slope(wing)
     mass_ratio = 2 * loading / (wing.mean_chord * lift_slope * c.DENSITY * c.GRAVITY)
     alleviation = 0.88 * mass_ratio / (mass_ratio + 5.3)
     gust = 1 + alleviation * lift_slope * fastest * c.GUST_SPEED * c.DENSITY / (2 * loading)
@@ -46,14 +56,76 @@ def _ellipse_area(x):
     return (x * onp.sqrt(1 - x**2) + onp.arcsin(x)) / 2 / (onp.pi / 4)
 
 
+def _schrenk_strips(surface, load):
+    """Lift of each strip of one side, by Schrenk's method."""
+    x = onp.linspace(0, 1, STATIONS + 1)
+    chord_share = surface.chord_at((x[1:] + x[:-1]) / 2) / surface.mean_chord / STATIONS
+    return (chord_share + onp.diff(_ellipse_area(x))) * load / 4
+
+
+def _twist(wing, skin):
+    """Chord in the middle of each strip, and a matrix that turns torques into angles there."""
+    chord = wing.chord_at((onp.arange(STATIONS) + 0.5) / STATIONS)
+    tube = AIRFOIL_FULLNESS * wing.thickness_ratio
+    per_chord = 4 * tube**2 / OUTLINE * skin * M["carbon_laminate.shear_modulus"]
+    half = wing.span / 4 / STATIONS / (per_chord * chord**3)
+    # A torque on strip j turns every strip up to j by all of its length, and itself by the
+    # inner half.
+    before = onp.tril(onp.ones((STATIONS, STATIONS)), -1)
+
+    def angles(torque):
+        beyond = before.T @ torque
+        inner = (beyond + 0.75 * torque) * half
+        outer = (beyond + 0.25 * torque) * half
+        return before @ (inner + outer) + inner
+
+    return chord, angles
+
+
+def fastest_tip_twist(plane, takeoff_mass, airspeed):
+    """Angle that the air turns the wing tips through at the highest airspeed, nose up."""
+    wing = plane.wing
+    chord, angles = _twist(wing, plane.wing_skin)
+    strip = wing.span / 2 / STATIONS
+    lift = _schrenk_strips(wing, takeoff_mass * c.GRAVITY)
+
+    def level_flight(pressure):
+        camber = pressure * plane.camber * MOMENT_PER_CAMBER * chord**2 * strip
+        return angles(camber + lift * chord * LIFT_ARM)
+
+    cruise = 0.5 * c.DENSITY * airspeed**2
+    fastest = cruise * c.SPEED_MARGIN**2
+    without = level_flight(fastest)
+    twist = without
+    for _ in range(5):
+        # The shape is not that of cruise, which moves some of the lift.
+        turned = twist - level_flight(cruise)
+        mean = np.sum(turned * chord) / np.sum(chord)
+        added = fastest * _lift_slope(wing) * strip * LIFT_ARM * chord**2 * (turned - mean)
+        twist = without + angles(added)
+    return twist[STATIONS - 1]
+
+
+def twist_off_airspeed(plane):
+    """Airspeed at which the lift that comes with a twist is enough to hold the twist."""
+    wing = plane.wing
+    chord, angles = _twist(wing, plane.wing_skin)
+    torque = _lift_slope(wing) * wing.span / 2 / STATIONS * LIFT_ARM * chord**2
+    shape = onp.ones(STATIONS)
+    for _ in range(3):
+        following = angles(torque * shape)
+        pressure = np.sum(torque * shape**2) / np.sum(torque * shape * following)
+        shape = following * pressure
+    return np.sqrt(2 * pressure / c.DENSITY)
+
+
 def _spar_mass(surface, skin, load, max_deflection):
     """Two carbon caps and a web, on both sides. The caps bend together with the skin."""
     length = surface.span / 2
     x = onp.linspace(0, 1, STATIONS + 1)
     step = 1 / STATIONS
-    # Lift by Schrenk's method, and its shear and moment from the tip to the root.
-    chord_share = surface.chord_at((x[1:] + x[:-1]) / 2) / surface.mean_chord * step
-    strips = (chord_share + onp.diff(_ellipse_area(x))) * load / 4
+    # Shear and moment from the tip to the root.
+    strips = _schrenk_strips(surface, load)
     beyond = onp.triu(onp.ones((STATIONS, STATIONS)))
     shear = np.concatenate([beyond @ strips, np.zeros(1)])
     moment = np.concatenate(

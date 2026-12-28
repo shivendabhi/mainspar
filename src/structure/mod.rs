@@ -3,6 +3,7 @@
 mod beam;
 mod body;
 mod boom;
+mod flex;
 mod range;
 mod section;
 mod style;
@@ -10,10 +11,13 @@ mod surface;
 
 pub use body::{BodyConstruction, CrossSection, Formers, Plate, PlateSize, Truss};
 pub use boom::{BoomConstruction, boom_slope};
+pub use flex::WingFlex;
 pub use range::mass_range;
 pub use section::{Core, SizedSkin, SkinSupport};
 pub use style::{BodyStyle, Style, TailStyle, WingStyle};
-pub use surface::{Ribs, Skin, Spar, Strip, SurfaceConstruction, SurfaceLoads, surface_items};
+pub use surface::{
+    Ribs, Skin, Spar, SparSection, Strip, SurfaceConstruction, SurfaceLoads, surface_items,
+};
 
 use crate::Scalar;
 use crate::design::{Design, Surface, Tail};
@@ -56,21 +60,18 @@ pub fn mass_list<T: Scalar>(
 ) -> MassList<T> {
     let zero = T::from(0.0);
     let allowances = construction.allowances;
-    let limit = requirements.limit_loads(&design.wing.surface, takeoff_mass);
+    let tail_pressure = requirements
+        .limit_loads(&design.wing.surface, takeoff_mass)
+        .tail_pressure;
     let wing_position = [design.wing.x, zero, zero];
     let tail_x = design.wing.x + design.tail.arm;
 
-    let wing_loads = SurfaceLoads {
-        limit: limit.wing,
-        safety_factor: requirements.safety_factor,
-        max_tip_deflection: requirements.max_tip_deflection,
-    };
     let wing = surface_items(
         "wing",
         &design.wing.surface,
         &construction.wing,
         design.wing.skin,
-        wing_loads,
+        wing_loads(&design.wing.surface, requirements, takeoff_mass),
         wing_position,
     );
     let mut items = finished("wing", wing, allowances);
@@ -78,7 +79,7 @@ pub fn mass_list<T: Scalar>(
     let tail = tail_items(
         &design.tail,
         construction,
-        limit.tail_pressure,
+        tail_pressure,
         requirements.safety_factor,
         tail_x,
     );
@@ -89,7 +90,7 @@ pub fn mass_list<T: Scalar>(
     items.extend(finished("body", body, allowances));
 
     if let Some(boom) = &design.body.boom {
-        let load = boom::tip_load(&design.tail, tail_mass, limit.tail_pressure, requirements);
+        let load = boom::tip_load(&design.tail, tail_mass, tail_pressure, requirements);
         let front = tail_x - boom.length;
         items.push(boom::boom_item(boom, &construction.boom, load, front));
     }
@@ -99,6 +100,18 @@ pub fn mass_list<T: Scalar>(
     }
     items.extend_from_slice(equipment);
     MassList { items }
+}
+
+fn wing_loads<T: Scalar>(
+    wing: &Surface<T>,
+    requirements: &LoadRequirements<T>,
+    takeoff_mass: T,
+) -> SurfaceLoads<T> {
+    SurfaceLoads {
+        limit: requirements.limit_loads(wing, takeoff_mass).wing,
+        safety_factor: requirements.safety_factor,
+        max_tip_deflection: requirements.max_tip_deflection,
+    }
 }
 
 /// The lines of a vee tail, or of a horizontal tail and its fin, with the tail at `x`.

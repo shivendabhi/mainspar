@@ -59,7 +59,7 @@ fn a_concept_with_a_heavy_handicap_loses() {
 #[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
 fn a_concept_that_just_fails_leaves_no_winner() {
     let mut brief = brief();
-    brief.mission.stall_speed = 8.6;
+    brief.mission.stall_speed = 8.7;
     let entries = [
         entry("plain", Lift::Plain, Motors::One),
         entry("flaps", Lift::Flapped, Motors::One),

@@ -9,6 +9,7 @@ density = { value = 140, low = 96, high = 192, unit = "kg/m3", source = "Model A
 modulus = { value = 2.7e9, low = 1.8e9, high = 3.6e9, unit = "Pa", source = "USDA Wood Handbook FPL-GTR-282, table 5-5a, 12% moisture. The table gives values near 179 kg/m3. The value and range are scaled with density. https://research.fs.usda.gov/download/treesearch/62244.pdf" }
 strength = { value = 11.7e6, low = 8.0e6, high = 16e6, unit = "Pa", source = "USDA Wood Handbook FPL-GTR-282, table 5-5a, compression along the grain. The table gives values near 179 kg/m3. The value and range are scaled with density." }
 shear_strength = { value = 1.6e6, low = 1.1e6, high = 2.3e6, unit = "Pa", source = "USDA Wood Handbook FPL-GTR-282, table 5-5a, shear along the grain. The table gives values near 179 kg/m3. The value and range are scaled with density." }
+shear_modulus = { value = 0.135e9, low = 0.073e9, high = 0.214e9, unit = "Pa", source = "USDA Wood Handbook FPL-GTR-282, table 5-1, 0.037 to 0.054 of the modulus along the grain, which is 1.1 times the one from bending." }
 
 [spruce]
 density = { value = 448, low = 400, high = 500, unit = "kg/m3", source = "USDA Wood Handbook FPL-GTR-282, table 5-3a, Sitka spruce at 12% moisture, specific gravity 0.40. The range is an assumption." }
@@ -37,6 +38,8 @@ density = { value = 1500, low = 1400, high = 1600, unit = "kg/m3", source = "Per
 shear_strength_45 = { value = 150e6, low = 80e6, high = 310e6, unit = "Pa", source = "High: Performance Composites table 2 for cured prepreg. The value and low are assumptions for hand layup." }
 strength = { value = 250e6, low = 150e6, high = 570e6, unit = "Pa", source = "High: Performance Composites table 1, fabric in compression. The value and low are assumptions for hand layup." }
 modulus = { value = 50e9, low = 35e9, high = 70e9, unit = "Pa", source = "Assumption for hand-laid 0/90 carbon fabric" }
+shear_modulus = { value = 4e9, low = 3e9, high = 5e9, unit = "Pa", source = "High: Performance Composites, fabric at 0/90, cured prepreg, https://www.performance-composites.com/carbonfibre/mechanicalproperties_2.asp. The value and low are assumptions for hand layup." }
+shear_modulus_45 = { value = 21e9, low = 15e9, high = 30e9, unit = "Pa", source = "High: Performance Composites, fabric at 45 degrees, cured prepreg. The value and low are assumptions for hand layup, which is about 0.7 times as stiff along its fibres." }
 
 [carbon_caps]
 density = { value = 1500, low = 1400, high = 1600, unit = "kg/m3", source = "As for the carbon laminate" }

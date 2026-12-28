@@ -85,6 +85,8 @@ pub(super) const NUMBERS: &[Number] = numbers! {
     "landing load", "g", rules.landing_factor;
     "stall margin", "", rules.stall_margin;
     "speed margin", "", rules.speed_margin;
+    "wing twist", "rad", rules.wing_twist;
+    "twist-off margin", "", rules.twist_off_margin;
     "tail volume", "", rules.tail_volume;
     "fin volume", "", rules.fin_volume;
     "boom slope", "rad", rules.boom_slope;

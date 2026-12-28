@@ -13,6 +13,8 @@ use crate::structure::Spar;
 pub struct SizedSkin {
     pub name: &'static str,
     pub laminate: Solid,
+    /// In the plane of the skin.
+    pub shear_modulus: f64,
     pub support: SkinSupport,
     /// Share of the wetted area.
     pub coverage: f64,
@@ -108,6 +110,30 @@ impl SizedSkin {
     }
 }
 
+/// Torque that turns a unit of length by one radian, for a chord of one. The skin and the web at
+/// its rear edge are a closed tube, and the parts behind it add nothing. Bredt's formula.
+pub(super) fn torsion_stiffness<T: Scalar>(
+    spar: &Spar,
+    skin: &SizedSkin,
+    thickness_ratio: T,
+    skin_thickness: T,
+) -> T {
+    const PIECES: u32 = 40;
+    // Short pieces at the nose, where the airfoil bends most.
+    let place = |piece: u32| skin.coverage * (f64::from(piece) / f64::from(PIECES)).powi(2);
+    let (mut area, mut length) = (T::from(0.0), T::from(0.0));
+    for piece in 0..PIECES {
+        let (front, rear) = (place(piece), place(piece + 1));
+        let heights = [front, rear].map(|x| thickness_ratio * half_thickness(x));
+        area += (heights[0] + heights[1]) * (rear - front);
+        length += ((heights[1] - heights[0]).powi(2) + (rear - front).powi(2)).sqrt() * 2.0;
+    }
+    let web = thickness_ratio * 2.0 * half_thickness(skin.coverage);
+    let give = length / (skin_thickness * skin.shear_modulus)
+        + web / (spar.minimum_web_thickness * spar.web_shear_modulus);
+    area.powi(2) * 4.0 / give
+}
+
 /// Spar caps and a skin that bend as one beam. The web carries only shear, and the camber
 /// of the airfoil adds no stiffness.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -174,8 +200,9 @@ mod tests {
             minimum_cap_area: 0.0,
             depth_ratio: 0.8,
             web_laminate: CARBON,
+            web_shear_modulus: 21e9,
             web_core: None,
-            minimum_web_thickness: 0.0,
+            minimum_web_thickness: 0.0002,
         }
     }
 
@@ -187,6 +214,7 @@ mod tests {
                 strength: 100e6,
                 ..CARBON
             },
+            shear_modulus: 4e9,
             support: SkinSupport::Foam {
                 wrinkling_stress: 200e6,
             },
@@ -276,6 +304,17 @@ mod tests {
     fn a_deep_web_buckles_in_shear() {
         let stress: f64 = BALSA.web_buckling_stress(50e9, 0.1);
         assert!((stress / 148.5e6 - 1.0).abs() < 1e-3, "{stress}");
+    }
+
+    /// Exact integrals along a chord of one and 12% of thickness give an area of 0.08221 and an
+    /// outline of 2.0393 for the whole airfoil, and 0.04662 and 0.9336 with a web of 0.1116 for
+    /// the first 45%.
+    #[test]
+    fn a_closed_tube_matches_the_formula_of_bredt() {
+        for (coverage, expected) in [(1.0, 10603.0), (0.45, 7285.0)] {
+            let found = torsion_stiffness(&spar(), &skin(coverage), 0.12_f64, 0.0002);
+            assert!((found / expected - 1.0).abs() < 0.01, "{found}");
+        }
     }
 
     #[test]

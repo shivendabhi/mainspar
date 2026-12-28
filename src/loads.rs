@@ -1,7 +1,5 @@
 //! Limit loads in flight and on landing.
 
-use std::f64::consts::PI;
-
 use crate::Scalar;
 use crate::design::Surface;
 
@@ -55,8 +53,7 @@ impl<T: Scalar> LoadRequirements<T> {
     /// Pratt's gust formula, as used in FAR 23.341.
     fn gust_factor(&self, wing: &Surface<T>, weight: T) -> T {
         let loading = weight / wing.area();
-        let aspect_ratio = wing.span / wing.mean_chord();
-        let lift_slope = aspect_ratio * 2.0 * PI / (aspect_ratio + 2.0);
+        let lift_slope = wing.lift_slope();
         let mass_ratio =
             loading * 2.0 / (wing.mean_chord() * lift_slope * self.air_density * GRAVITY);
         let alleviation = mass_ratio * 0.88 / (mass_ratio + 5.3);

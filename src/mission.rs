@@ -187,6 +187,11 @@ pub struct Rules {
     pub stall_margin: f64,
     /// Highest airspeed that the structure is built for, divided by the cruise airspeed.
     pub speed_margin: f64,
+    /// Largest angle that the air turns the wing tips through in level flight at the highest
+    /// airspeed, in radians.
+    pub wing_twist: f64,
+    /// Lowest airspeed at which the wing may twist off, divided by the highest airspeed.
+    pub twist_off_margin: f64,
     /// Area of the horizontal tail times tail arm, divided by wing area times mean chord.
     /// For a V tail, the area is that of the level tail it stands for.
     pub tail_volume: f64,
@@ -220,6 +225,10 @@ impl Default for Rules {
             // As on the approach of a light aircraft.
             stall_margin: 1.3,
             speed_margin: 1.25,
+            // As much as the washout of the wing.
+            wing_twist: 0.035,
+            // As the former FAR 23.629 asks of a calculation.
+            twist_off_margin: 1.2,
             // Assumptions, near the low end of what light aircraft have.
             tail_volume: 0.5,
             fin_volume: 0.04,
@@ -258,6 +267,14 @@ impl Rules {
             ),
             (is_positive(self.stall_margin), "a stall margin above zero"),
             (is_positive(self.speed_margin), "a speed margin above zero"),
+            (
+                is_positive(self.wing_twist),
+                "a greatest wing twist above zero",
+            ),
+            (
+                is_positive(self.twist_off_margin),
+                "a margin to the twist-off speed above zero",
+            ),
             (is_positive(self.tail_volume), "a tail volume above zero"),
             (is_positive(self.fin_volume), "a fin volume above zero"),
             (is_positive(self.boom_slope), "a boom slope above zero"),

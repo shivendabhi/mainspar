@@ -12,7 +12,7 @@ use crate::optimize::Values;
 use crate::sizing::geometry::CLEARANCE;
 use crate::sizing::unknowns::{COUNT, NAMES, Unknowns, Variable};
 use crate::sizing::{Aircraft, Brief, Models, Performance, SizingError};
-use crate::structure::Construction;
+use crate::structure::{Construction, WingFlex};
 
 /// One concept to size for a brief, with everything that stays the same while the unknowns
 /// change.
@@ -216,7 +216,16 @@ impl<'a> Problem<'a> {
             &x,
         );
 
-        let requirements = self.requirements(
+        let wing_flex = WingFlex::new(
+            &design.wing,
+            &self.construction.wing,
+            &loads,
+            performance.takeoff_mass(),
+            airspeed,
+        )
+        .expect("every wing style has a spar and a sized skin");
+
+        let mut requirements = self.requirements(
             &design,
             &performance,
             &loads,
@@ -224,6 +233,7 @@ impl<'a> Problem<'a> {
             masses.total(),
             battery_x,
         );
+        requirements.extend(self.twist_limits(&wing_flex, loads.airspeed));
         let flown = Flown {
             takeoff_mass: performance.takeoff_mass(),
             payload_mass: unknowns.payload_mass,
@@ -246,6 +256,7 @@ impl<'a> Problem<'a> {
             design,
             masses,
             cruise,
+            wing_flex,
             performance,
             requirements,
             at_model_limit: self.at_model_limit(unknowns),

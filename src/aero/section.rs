@@ -368,6 +368,10 @@ fn camber_line(x: f64) -> f64 {
     }
 }
 
+/// Moment coefficient of an airfoil about its quarter chord for each unit of camber, nose up.
+/// From the theory of thin airfoils, for this camber line.
+pub(crate) const MOMENT_PER_CAMBER: f64 = -2.656;
+
 /// Slope of the camber line at a fraction of the chord, for a unit camber.
 pub(super) fn camber_slope(x: f64) -> f64 {
     let part = if x < CAMBER_PEAK {

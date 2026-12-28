@@ -1,5 +1,7 @@
 //! Mass of a wing or a tail surface.
 
+use serde::Serialize;
+
 use crate::Scalar;
 use crate::design::Surface;
 use crate::loads::{larger, smaller};
@@ -22,6 +24,7 @@ pub struct Spar {
     pub depth_ratio: f64,
     /// Its strength is the shear strength.
     pub web_laminate: Solid,
+    pub web_shear_modulus: f64,
     /// Between the two halves of the web laminate.
     pub web_core: Option<Core>,
     /// Thickness of all web laminate together where the loads need less.
@@ -104,17 +107,13 @@ pub fn surface_items<T: Scalar>(
     let skin = construction.sized_skin.as_ref();
     let mut items = Vec::new();
     if let Some(spar) = &construction.spar {
-        let mass = spar_mass(
-            spar,
-            skin.map(|skin| (skin, skin_thickness)),
-            surface,
-            loads,
-        );
+        let skin = skin.map(|skin| (skin, skin_thickness));
+        let mass = SizedSpar::new(spar, skin, surface, loads).mass();
         items.push(item("spar", mass, 0.0));
         if construction.spar_joints > 0.0 {
             // The skin is cut where the wing comes apart, so a joint carries what a spar
             // without skin does.
-            let alone = spar_mass(spar, None, surface, loads);
+            let alone = SizedSpar::new(spar, None, surface, loads).mass();
             items.push(item("spar joints", alone * construction.spar_joints, 0.0));
         }
     }
@@ -155,50 +154,123 @@ fn section_area<T: Scalar>(surface: &Surface<T>) -> T {
     mean_square_chord * surface.thickness_ratio * AIRFOIL_FULLNESS
 }
 
-/// Mass of the spar on both sides.
-fn spar_mass<T: Scalar>(
-    spar: &Spar,
-    skin: Option<(&SizedSkin, T)>,
-    surface: &Surface<T>,
-    loads: SurfaceLoads<T>,
-) -> T {
-    let Spar {
-        caps,
-        minimum_cap_area,
-        web_laminate,
-        web_core,
-        minimum_web_thickness,
-        ..
-    } = *spar;
-    let limit = HalfSpan::new(surface, loads.limit);
-    let max_deflection = loads
-        .max_tip_deflection
-        .map(|fraction| limit.length * fraction);
-    let skin = skin.map(|(skin, thickness)| (skin, skin.second_moment(thickness)));
-    let section = |station: &Station<T>| {
-        let chord = surface.chord_at(station.fraction);
-        Section::new(spar, skin, chord, chord * surface.thickness_ratio)
-    };
-    let strong_enough = |station: &Station<T>| {
-        let area = section(station).cap_area_for_moment(station.moment * loads.safety_factor);
-        larger(area, T::from(minimum_cap_area))
-    };
-    let mut stiffening = T::from(1.0);
-    if let Some(max) = max_deflection {
-        let deflection =
-            limit.tip_deflection(|station| section(station).stiffness(strong_enough(station)));
-        stiffening = larger(stiffening, deflection / max);
+/// A spar at one distance from the root.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct SparSection<T> {
+    /// 0 at the root and 1 at the tip.
+    pub fraction: f64,
+    /// Distance between the caps.
+    pub depth: T,
+    /// Of one cap.
+    pub cap_area: T,
+    /// Of all web laminate together.
+    pub web_thickness: T,
+}
+
+/// A spar sized for the loads on it, with or without a skin that helps.
+pub(super) struct SizedSpar<'a, T> {
+    spar: &'a Spar,
+    /// With its [`SizedSkin::second_moment`].
+    skin: Option<(&'a SizedSkin, T)>,
+    surface: &'a Surface<T>,
+    safety_factor: f64,
+    limit: HalfSpan<T>,
+    /// Tip deflection at limit load of a spar that is only strong enough.
+    deflection: T,
+    /// How many times as stiff the spar must be for the limit on its tip deflection.
+    stiffening: T,
+}
+
+impl<'a, T: Scalar> SizedSpar<'a, T> {
+    pub fn new(
+        spar: &'a Spar,
+        skin: Option<(&'a SizedSkin, T)>,
+        surface: &'a Surface<T>,
+        loads: SurfaceLoads<T>,
+    ) -> Self {
+        let zero = T::from(0.0);
+        let mut sized = Self {
+            spar,
+            skin: skin.map(|(skin, thickness)| (skin, skin.second_moment(thickness))),
+            surface,
+            safety_factor: loads.safety_factor,
+            limit: HalfSpan::new(surface, loads.limit),
+            deflection: zero,
+            stiffening: T::from(1.0),
+        };
+        sized.deflection = sized.limit.tip_deflection(|station| {
+            let area = sized.strong_enough(station);
+            sized.section(station).stiffness(area)
+        });
+        if let Some(fraction) = loads.max_tip_deflection {
+            let share = sized.deflection / (sized.limit.length * fraction);
+            sized.stiffening = larger(sized.stiffening, share);
+        }
+        sized
     }
-    // More stiffness everywhere, by the same factor, brings the tip to its limit. A pointed tip
-    // has no stiffness, and keeps `least`.
-    let cap_mass = |station: &Station<T>| {
-        let section = section(station);
-        let least = strong_enough(station);
-        let area = section.cap_area_for_stiffness(section.stiffness(least) * stiffening);
-        larger(area, least) * caps.density * 2.0
-    };
-    let web_mass = |station: &Station<T>| {
-        let depth = section(station).depth;
+
+    fn section(&self, station: &Station<T>) -> Section<T> {
+        let chord = self.surface.chord_at(station.fraction);
+        let thickness = chord * self.surface.thickness_ratio;
+        Section::new(self.spar, self.skin, chord, thickness)
+    }
+
+    /// Area of one cap that carries the loads.
+    fn strong_enough(&self, station: &Station<T>) -> T {
+        let moment = station.moment * self.safety_factor;
+        let area = self.section(station).cap_area_for_moment(moment);
+        larger(area, T::from(self.spar.minimum_cap_area))
+    }
+
+    /// At limit load.
+    pub fn tip_deflection(&self) -> T {
+        self.deflection / self.stiffening
+    }
+
+    /// From the root to the tip.
+    pub fn sections(&self) -> Vec<SparSection<T>> {
+        let stations = self.limit.stations.iter();
+        stations.map(|station| self.sized(station)).collect()
+    }
+
+    /// Of both sides.
+    fn mass(&self) -> T {
+        let Spar {
+            caps,
+            web_laminate,
+            web_core,
+            ..
+        } = self.spar;
+        let core_mass = web_core.map_or(0.0, |core| core.areal_mass());
+        let half = self.limit.integrate(|station| {
+            let part = self.sized(station);
+            let web = (part.web_thickness * web_laminate.density + core_mass) * part.depth;
+            part.cap_area * caps.density * 2.0 + web
+        });
+        half * 2.0
+    }
+
+    fn sized(&self, station: &Station<T>) -> SparSection<T> {
+        let section = self.section(station);
+        // More stiffness everywhere, by the same factor, brings the tip to its limit. A pointed
+        // tip has no stiffness, and keeps `least`.
+        let least = self.strong_enough(station);
+        let area = section.cap_area_for_stiffness(section.stiffness(least) * self.stiffening);
+        SparSection {
+            fraction: station.fraction,
+            depth: section.depth,
+            cap_area: larger(area, least),
+            web_thickness: self.web_thickness(station, section.depth),
+        }
+    }
+
+    fn web_thickness(&self, station: &Station<T>, depth: T) -> T {
+        let Spar {
+            web_laminate,
+            web_core,
+            minimum_web_thickness,
+            ..
+        } = *self.spar;
         let strength = T::from(web_laminate.strength);
         let bearable = web_core.map_or(strength, |core| {
             smaller(
@@ -206,13 +278,9 @@ fn spar_mass<T: Scalar>(
                 core.web_buckling_stress(web_laminate.modulus, depth),
             )
         });
-        let required = station.shear * loads.safety_factor / depth / bearable;
-        let thickness = larger(required, T::from(minimum_web_thickness));
-        let core_mass = web_core.map_or(0.0, |core| core.areal_mass());
-        (thickness * web_laminate.density + core_mass) * depth
-    };
-    let half = limit.integrate(cap_mass) + limit.integrate(web_mass);
-    half * 2.0
+        let required = station.shear * self.safety_factor / depth / bearable;
+        larger(required, T::from(minimum_web_thickness))
+    }
 }
 
 /// Outside area of both sides. Raymer, Aircraft Design, equation 7.12.
@@ -251,6 +319,7 @@ mod tests {
                 density: 0.0,
                 ..CARBON
             },
+            web_shear_modulus: 1e9,
             web_core: None,
             minimum_web_thickness: 0.0,
         }
@@ -262,6 +331,15 @@ mod tests {
             ..LOADS
         };
         spar_mass(spar, None, &WING, loads)
+    }
+
+    fn spar_mass(
+        spar: &Spar,
+        skin: Option<(&SizedSkin, f64)>,
+        surface: &Surface<f64>,
+        loads: SurfaceLoads<f64>,
+    ) -> f64 {
+        SizedSpar::new(spar, skin, surface, loads).mass()
     }
 
     #[test]
@@ -309,6 +387,7 @@ mod tests {
             support: SkinSupport::Foam {
                 wrinkling_stress: 250e6,
             },
+            shear_modulus: 4e9,
             coverage: 1.0,
             stock_thickness: 0.0002,
         };
@@ -352,6 +431,7 @@ mod tests {
                     strength: 50e6,
                     ..CARBON
                 },
+                web_shear_modulus: 1e9,
                 web_core,
                 minimum_web_thickness,
             };
