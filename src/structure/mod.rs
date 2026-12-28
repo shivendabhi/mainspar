@@ -111,6 +111,7 @@ fn wing_loads<T: Scalar>(
         limit: requirements.limit_loads(wing, takeoff_mass).wing,
         safety_factor: requirements.safety_factor,
         max_tip_deflection: requirements.max_tip_deflection,
+        bending_stiffness: requirements.wing_stiffness.bending,
     }
 }
 
@@ -129,6 +130,7 @@ fn tail_items<T: Scalar>(
             limit: pressure * surface.area(),
             safety_factor,
             max_tip_deflection: None,
+            bending_stiffness: T::from(1.0),
         };
         let position = [x, zero, height];
         let parts = surface_items(
@@ -183,6 +185,7 @@ mod tests {
     use super::*;
     use crate::design::{Battery, Body, Boom, Motor, Power, Propeller, Wing};
     use crate::loads::GRAVITY;
+    use crate::loads::WingStiffness;
     use crate::material::{Layup, Solid};
 
     /// Skins of 0.5 kg/m2 on flat surfaces, so that areas are easy to check.
@@ -297,6 +300,7 @@ mod tests {
             wing_max_lift: 1.5,
             tail_max_lift: 0.75,
             max_tip_deflection: None,
+            wing_stiffness: WingStiffness::calculated(),
         }
     }
 

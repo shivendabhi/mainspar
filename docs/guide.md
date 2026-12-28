@@ -258,6 +258,8 @@ The numbers belong to the aircraft that you pass, here `best`. You can correct t
 | `"drag"` | Drag of the whole aircraft in cruise, in newtons |
 | `"stall lift"` | Most lift that the aircraft makes at the stall speed, in newtons |
 | `"energy"` | Energy that the flight takes out of the battery, in joules, in level flight at the cruise airspeed |
+| `"wing bending stiffness"` | How stiff the wing is in bending, as a multiple of what mainspar calculates for the same parts without corrections |
+| `"wing twist stiffness"` | How stiff the wing is in twist, as a multiple of what mainspar calculates for the same parts without corrections |
 | `"wing skin"`, `"wing"`, or another name from `best.masses` | Mass of one part, or of all parts whose names start with that word, in kilograms |
 
 `second` is a slightly different aircraft, so its true numbers differ a little too. Measure or calculate them again, and correct again, until the aircraft stops changing.

@@ -4,7 +4,7 @@
 
 use mainspar::Scalar;
 use mainspar::design::{Battery, Body, Boom, Design, Motor, Power, Propeller, Surface, Tail, Wing};
-use mainspar::loads::LoadRequirements;
+use mainspar::loads::{LoadRequirements, WingStiffness};
 use mainspar::mass::MassList;
 use mainspar::material::{Estimate, Properties, PropertyError};
 use mainspar::structure::{
@@ -192,6 +192,7 @@ fn requirements<T: Scalar>(manoeuvre_factor: f64) -> LoadRequirements<T> {
         wing_max_lift: 1.4,
         tail_max_lift: 0.8,
         max_tip_deflection: None,
+        wing_stiffness: WingStiffness::calculated(),
     }
 }
 

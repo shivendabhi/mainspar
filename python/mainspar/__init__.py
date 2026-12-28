@@ -577,8 +577,9 @@ class Study:
 
         The keys of ``numbers`` are ``"drag"`` in cruise, ``"stall lift"``, ``"energy"`` for
         the flight with the propeller at the speed that holds the airspeed, and any part of the
-        mass list. ``"wing"`` stands for all the lines that
-        start with that word.
+        mass list. ``"wing"`` stands for all the lines that start with that word.
+        ``"wing bending stiffness"`` and ``"wing twist stiffness"`` are multiples of what the
+        formulas give for the same parts without corrections.
 
         The models then agree exactly with the numbers of the last design. The designs before
         it tell how a correction changes with the dimensions, by a factor of 1.5 at most.

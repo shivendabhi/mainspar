@@ -35,6 +35,10 @@ pub enum Quantity {
     /// What the flight takes out of the battery, in joules, with the propeller at the speed
     /// that holds the airspeed.
     Energy,
+    /// Bending stiffness of the wing, divided by what the formulas give for the same parts.
+    WingBending,
+    /// Twist stiffness of the wing, divided by what the formulas give for the same parts.
+    WingTwist,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -391,6 +395,7 @@ impl Quantity {
             Self::Drag => Ok(performance.drag.total()),
             Self::StallLift => Ok(performance.stall.lift()),
             Self::Energy => Ok(performance.energy_used),
+            Self::WingBending | Self::WingTwist => Ok(1.0),
         }
     }
 }

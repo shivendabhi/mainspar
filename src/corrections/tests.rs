@@ -324,3 +324,24 @@ fn a_check_uses_the_distance_that_the_design_flew() {
     brief.correct(concept, &design, numbers);
     evaluate(&brief, concept, &models, &design).unwrap();
 }
+
+/// A wing that is less stiff than the formulas say bends and twists further.
+#[test]
+fn a_softer_wing_bends_and_twists_further() {
+    let (concept, models) = (Concept::default(), models());
+    let design = middle(&brief());
+    let flex = |numbers: Vec<BetterNumber>| {
+        let mut brief = brief();
+        brief.correct(concept, &design, numbers);
+        let aircraft = evaluate(&brief, concept, &models, &design).unwrap();
+        aircraft.wing_flex
+    };
+    let calculated = flex(vec![]);
+    let softer = flex(vec![
+        number(Quantity::WingBending, 0.8),
+        number(Quantity::WingTwist, 0.5),
+    ]);
+    let near = |ratio: f64, expected: f64| assert!((ratio - expected).abs() < 1e-9, "{ratio}");
+    near(softer.tip_rise / calculated.tip_rise, 1.0 / 0.8);
+    near(softer.tip_twist / calculated.tip_twist, 1.0 / 0.5);
+}

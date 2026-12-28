@@ -85,6 +85,8 @@ pub struct SurfaceLoads<T> {
     pub safety_factor: f64,
     /// Largest tip deflection at limit load, divided by the semispan.
     pub max_tip_deflection: Option<f64>,
+    /// Stiffness of the surface divided by what the formulas give for the same parts.
+    pub bending_stiffness: T,
 }
 
 /// Mass items for a surface with its quarter chord at `quarter_chord`. The laminate of its
@@ -201,7 +203,7 @@ impl<'a, T: Scalar> SizedSpar<'a, T> {
         sized.deflection = sized.limit.tip_deflection(|station| {
             let area = sized.strong_enough(station);
             sized.section(station).stiffness(area)
-        });
+        }) / loads.bending_stiffness;
         if let Some(fraction) = loads.max_tip_deflection {
             let share = sized.deflection / (sized.limit.length * fraction);
             sized.stiffening = larger(sized.stiffening, share);
@@ -303,6 +305,7 @@ mod tests {
         limit: 200.0,
         safety_factor: 1.5,
         max_tip_deflection: None,
+        bending_stiffness: 1.0,
     };
     const CARBON: Solid = Solid {
         density: 1600.0,

@@ -92,6 +92,7 @@ fn wing_section(properties: &Properties) -> Result<MassList<f64>, PropertyError>
         limit: 0.0,
         safety_factor: 1.0,
         max_tip_deflection: None,
+        bending_stiffness: 1.0,
     };
     let mut items = surface_items("section", &surface, &construction, 0.0, unloaded, [0.0; 3]);
     let parts: f64 = items.iter().map(|item| item.mass).sum();

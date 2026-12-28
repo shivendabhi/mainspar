@@ -8,6 +8,7 @@ use crate::aero::Flight;
 use crate::corrections::{Correction, CorrectionError, Quantity, ratio};
 use crate::design::Concept;
 use crate::goal::Flown;
+use crate::loads::{LoadRequirements, WingStiffness};
 use crate::optimize::Values;
 use crate::sizing::geometry::CLEARANCE;
 use crate::sizing::unknowns::{COUNT, NAMES, Unknowns, Variable};
@@ -206,7 +207,13 @@ impl<'a> Problem<'a> {
         };
 
         // Mass. The loads follow from the takeoff mass, and the parts must add up to it.
-        let loads = self.brief.rules.loads(mission, airspeed);
+        let loads = LoadRequirements {
+            wing_stiffness: WingStiffness {
+                bending: correction(&Quantity::WingBending),
+                twist: correction(&Quantity::WingTwist),
+            },
+            ..self.brief.rules.loads(mission, airspeed)
+        };
         let (masses, battery_x) = self.weigh(
             &design,
             unknowns.payload_mass,

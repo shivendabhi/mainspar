@@ -56,7 +56,8 @@ impl<T: Scalar> WingFlex<T> {
         let tube = Tube {
             wing,
             root_stiffness: wing.surface.root_chord.powi(3)
-                * torsion_stiffness(spar, skin, wing.surface.thickness_ratio, wing.skin),
+                * torsion_stiffness(spar, skin, wing.surface.thickness_ratio, wing.skin)
+                * requirements.wing_stiffness.twist,
         };
         let weight = takeoff_mass * GRAVITY;
         let pressure = |airspeed: T| airspeed.powi(2) * (0.5 * requirements.air_density);
@@ -195,6 +196,7 @@ mod tests {
 
     use super::*;
     use crate::design::Surface;
+    use crate::loads::WingStiffness;
     use crate::material::Properties;
     use crate::structure::{BodyStyle, Style, TailStyle, WingStyle};
 
@@ -273,6 +275,7 @@ mod tests {
             wing_max_lift: 1.5,
             tail_max_lift: 0.8,
             max_tip_deflection: None,
+            wing_stiffness: WingStiffness::calculated(),
         };
         let flex = WingFlex::new(&wing, &construction, &requirements, 3.0, 24.0).unwrap();
         assert!(flex.tip_twist < 0.0);
