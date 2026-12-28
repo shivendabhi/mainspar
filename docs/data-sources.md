@@ -1,18 +1,27 @@
 # Data sources
 
-mainspar uses published data where it exists. Each number in `data/` names its source, or says that it is an assumption. Most numbers also have a 90% range. The range comes from the spread of the sources, or it is a judgement. The source text of the number says which.
+Every number that the models use is in `data/`, next to its source. Most of them also have a 90% range. The range comes from the spread of the sources, or it is a judgement, and the source text says which. A number without a published source starts its text with "Assumption".
 
-| File or folder | Holds |
+| Path | Contents |
 |---|---|
 | `data/materials.toml` | Materials, stock sizes, and allowances for glue, joints, and landing gear |
 | `data/aerodynamics.toml` | Ranges of the aerodynamic model |
-| `data/power.toml` | Motors, speed controllers, batteries, and propellers |
-| `data/propellers.toml` | Propeller shapes and wind tunnel measurements |
-| `data/aircraft/` | Published aircraft and the weights of their parts |
+| `data/power.toml` | Motors, speed controllers, batteries, and propeller masses |
+| `data/propellers.toml` | Propeller shapes, and wind tunnel measurements that the tests use |
+| `data/aircraft/` | Published aircraft, with the weights of their parts |
 
-## Aircraft
+## Airfoils, bodies, and propellers
 
-The weighed parts of most of these aircraft set the ranges of the weight model. The numbers come from the reports, each with a link and a page. The reports belong to their authors and are not in this repository.
+The aerodynamic and power models, and their tests, use these sources:
+
+- **Airfoils:** M. S. Selig and others, *Summary of Low-Speed Airfoil Data*, volumes 1, 2, 3, and 5, University of Illinois at Urbana-Champaign. Also NACA Report 824.
+- **Propellers:** the [UIUC Propeller Data Site](https://m-selig.ae.illinois.edu/props/propDB.html), University of Illinois at Urbana-Champaign.
+- **Wings, bodies, and V tails:** NACA Technical Notes 614 and 1270, and NACA Reports 540, 586, and 823.
+- **Whole aircraft in a wind tunnel:** [FliTePlat](https://doi.org/10.1017/aer.2023.61).
+
+## Weighed aircraft
+
+A mass built up from parts needs an allowance for what a drawing leaves out, such as extra glue. That allowance comes from aircraft whose builders weighed the parts and published the result. The table links to each report. The reports belong to their authors, so this repository holds only numbers from them.
 
 | Aircraft | Span | Wing |
 |---|---|---|
@@ -50,19 +59,10 @@ The weighed parts of most of these aircraft set the ranges of the weight model. 
 | [UBI Aeronautics Team Bock](https://aircargochallenge.de/images/document/26348325/13-WuMIKRcv9tc6bAkWNCo0hw.pdf) | 2.92 m | Composite shell |
 | [Xtra2 UPV XTRA28 Lince](https://aircargochallenge.de/images/document/26348297/02-j26SiqGeuvtQe-38uw651Q.pdf) | 2.38 m | Composite shell |
 
-Each aircraft has a folder.
+Each aircraft has a folder in `data/aircraft/` with up to three files:
 
-- `inputs.toml` holds dimensions, materials, loads, and carried equipment, as the source gives them.
-- `airframe.toml` holds the same facts in one format and in SI units, for the weight model. Cajun Jet has none.
-- `measured.toml` holds the weights.
+- `inputs.toml` has the dimensions, materials, loads, and equipment as the report prints them.
+- `airframe.toml` has the same facts in SI units and in one format, for the weight model. The Cajun Jet does not have this file.
+- `measured.toml` has the weights.
 
-Every value in `inputs.toml` and `measured.toml` gives a PDF page number. Where a report disagrees with itself, the record keeps both values.
-
-## Airfoils, bodies, and propellers
-
-The aerodynamic and power models, and their tests, use these sources:
-
-- **Airfoils:** M. S. Selig and others, *Summary of Low-Speed Airfoil Data*, volumes 1, 2, 3, and 5, University of Illinois at Urbana-Champaign. Also NACA Report 824.
-- **Propellers:** the [UIUC Propeller Data Site](https://m-selig.ae.illinois.edu/props/propDB.html), University of Illinois at Urbana-Champaign.
-- **Wings, bodies, and V tails:** NACA Technical Notes 614 and 1270, and NACA Reports 540, 586, and 823.
-- **Whole aircraft in a wind tunnel:** [FliTePlat](https://doi.org/10.1017/aer.2023.61).
+Every value in `inputs.toml` and `measured.toml` gives its page in the PDF. Where a report gives two different values for the same thing, the file keeps both.

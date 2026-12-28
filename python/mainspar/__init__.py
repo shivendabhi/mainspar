@@ -1,17 +1,17 @@
-"""Sizes small battery aircraft for a mission, and compares concepts.
+"""Sizes small battery aircraft for a mission.
 
-Describe a mission in a :class:`Study`. Its methods answer different questions:
+A :class:`Study` describes the mission, the way you build, and what counts as best. Its
+methods answer different questions:
 
-- :meth:`Study.solve` compares concepts, with ranges.
+- :meth:`Study.solve` compares concepts, with a 90% range for each.
 - :meth:`Study.size` finds the best aircraft of one concept, and :func:`sweep` does so for
   a list of studies.
-- :meth:`Study.steps` arrives at an aircraft one decision at a time.
 - :meth:`Study.evaluate` works out what an aircraft of given dimensions does.
-- :meth:`Study.sensitivities` says how much each number that went in matters.
+- :meth:`Study.steps` arrives at an aircraft one decision at a time, and keeps a record.
+- :meth:`Study.sensitivities` tells how much each input matters.
 - :meth:`Study.corrected` and :meth:`Study.refine` correct the models with better numbers.
 
-All quantities are in SI units: metres, kilograms, seconds, watts, joules, volts, and kelvin.
-Angles are in radians.
+All quantities are in SI units, and angles are in radians.
 """
 
 from __future__ import annotations

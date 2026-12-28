@@ -1,10 +1,12 @@
-# The same study in AeroSandbox
+# The same sizing problem in AeroSandbox
 
-This folder sizes the aircraft of `examples/compare_concepts.rs`, and one with a V tail, with [AeroSandbox](https://github.com/peterdsharpe/AeroSandbox) in place of mainspar. The equations and constants are the same, so it checks the arithmetic and the solver of mainspar, and not its models. You do not need it to use mainspar.
+This folder writes the equations of mainspar a second time, in Python, and solves them with [AeroSandbox](https://github.com/peterdsharpe/AeroSandbox). If both programs arrive at the same aircraft, an error in the arithmetic or the optimizer of mainspar is unlikely. The equations and constants are the same in both, so agreement says nothing about how well the models match real aircraft.
 
-## Run the study
+It covers the four concepts of `examples/compare_concepts.rs`, and one with a V tail. You do not need it to use mainspar.
 
-You need Python 3.12. From this folder, run these commands:
+## Run the check
+
+You need Python 3.12. From this folder, run:
 
 ```
 python -m pip install -r requirements.txt
@@ -12,15 +14,15 @@ python check.py
 python study.py
 ```
 
-- `check.py` calculates the parts of the aircraft in `designs.toml`, and compares them with those of mainspar.
-- `study.py` sizes every concept from the same starting points as mainspar, and compares the answers. It takes several minutes. CasADi prints warnings about `NaN` while it searches, and you can ignore them when the table has a mass for every concept.
+- `check.py` takes the aircraft in `designs.toml`, calculates each one again, and compares every result.
+- `study.py` sizes every concept from the same starting points as mainspar, and compares the aircraft that the two programs find. It takes several minutes. CasADi prints warnings about `NaN` during the search. Ignore them if the table has a mass for every concept.
 
 ## Update the designs
 
-`designs.toml` holds the answers of mainspar. After a change to a model, write it again from the root of the repository:
+`designs.toml` holds the aircraft that mainspar found. After a change to a model or a requirement, make the same change in this folder. Then write the file again from the root of the repository:
 
 ```
 cargo run --release --example export_designs > compare/aerosandbox/designs.toml
 ```
 
-Windows PowerShell 5.1 writes `>` in a different encoding, so use another shell there.
+Use a shell other than Windows PowerShell 5.1, which writes the file in another encoding.
