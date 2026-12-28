@@ -15,6 +15,7 @@ use thiserror::Error;
 
 use crate::Scalar;
 use crate::design::Concept;
+use crate::goal::Goal;
 use crate::mass::{Basis, MassItem, MassList, SourceId};
 use crate::material::Properties;
 use crate::sizing::{
@@ -56,22 +57,22 @@ pub enum CorrectionError {
     NotPositive(f64),
 }
 
-/// The designs that have better numbers. [`Brief::correct`] adds one.
+/// The designs that have better numbers.
 #[derive(Debug, Clone, Default)]
 pub struct Corrections(Vec<Check>);
 
 /// One design, and what is known about it.
 #[derive(Debug, Clone)]
 struct Check {
-    /// What the design was sized for, without corrections.
+    /// What the design was sized for, without corrections and without a score.
     brief: Arc<Brief>,
     concept: Concept,
     unknowns: Unknowns<f64>,
     numbers: Vec<BetterNumber>,
 }
 
-impl Brief {
-    /// Corrects the models with better numbers for one design of this brief.
+impl Corrections {
+    /// Adds better numbers for one design. `brief` is what the design was sized for.
     ///
     /// The design is an aircraft from sizing, or one near it. The models then agree exactly
     /// with the numbers of the last design. The designs before it tell how a correction
@@ -79,22 +80,39 @@ impl Brief {
     /// first give numbers for the same aircraft with a shorter wing.
     ///
     /// A correction also applies to other concepts, unless they do not have the part.
+    pub fn add(
+        &mut self,
+        brief: &Brief,
+        concept: Concept,
+        design: &Unknowns<f64>,
+        numbers: Vec<BetterNumber>,
+    ) {
+        let uncorrected = Brief {
+            corrections: Self::default(),
+            goal: Goal::Lightest,
+            ..brief.clone()
+        };
+        self.0.push(Check {
+            brief: Arc::new(uncorrected),
+            concept,
+            unknowns: *design,
+            numbers,
+        });
+    }
+}
+
+impl Brief {
+    /// Corrects the models with better numbers for one design of this brief. See
+    /// [`Corrections::add`].
     pub fn correct(
         &mut self,
         concept: Concept,
         design: &Unknowns<f64>,
         numbers: Vec<BetterNumber>,
     ) {
-        let uncorrected = Self {
-            corrections: Corrections::default(),
-            ..self.clone()
-        };
-        self.corrections.0.push(Check {
-            brief: Arc::new(uncorrected),
-            concept,
-            unknowns: *design,
-            numbers,
-        });
+        let mut corrections = std::mem::take(&mut self.corrections);
+        corrections.add(self, concept, design, numbers);
+        self.corrections = corrections;
     }
 }
 

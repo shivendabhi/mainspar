@@ -15,7 +15,7 @@ mod blade;
 mod motor;
 mod polar;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 pub use blade::{BladeGeometry, Rotor, Station};
@@ -65,7 +65,7 @@ pub enum PowerError {
 ///
 /// Thrust, powers, and losses are totals over all motors. Torque, motor current,
 /// and motor voltage are those of one motor, and all motors are alike.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct OperatingPoint<T> {
     pub thrust: T,
     pub shaft_torque: T,
@@ -88,7 +88,7 @@ pub struct OperatingPoint<T> {
 ///
 /// They hold for a motor that drives its propeller. At an airspeed so high that
 /// the propeller drives the motor, the controller loss turns negative.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Losses<T> {
     pub propeller: T,
     pub motor: T,

@@ -1,5 +1,6 @@
 //! An aircraft from guesses and hand equations.
 
+use serde::{Deserialize, Serialize};
 use std::f64::consts::PI;
 
 use crate::design::Battery;
@@ -8,7 +9,8 @@ use crate::sizing::{Brief, Models, Unknowns};
 
 /// What an engineer assumes before there is an aircraft. The defaults are assumptions for
 /// a small battery aircraft.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct Guesses {
     /// In cruise. The first sketch uses it, before there is a wing.
     pub lift_to_drag: f64,
@@ -52,7 +54,7 @@ impl Default for Guesses {
 }
 
 /// An aircraft of a few numbers, from the range equation.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Sketch {
     pub airspeed: f64,
     pub lift_to_drag: f64,

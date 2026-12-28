@@ -4,6 +4,7 @@
 //! greatest lift of its airfoil. The lift that the other strips still have to give
 //! is not counted.
 
+use serde::Serialize;
 use std::f64::consts::PI;
 
 use zephyr_vlm::core::Vec3;
@@ -16,7 +17,7 @@ use crate::aero::{AeroError, Aerodynamics, Air, body, wing_airfoil};
 use crate::design::{Design, Lift, Wing};
 
 /// The wing alone at its stall.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct WingStall<T> {
     /// Angle of attack of the root, in radians.
     pub angle: T,
@@ -27,7 +28,7 @@ pub struct WingStall<T> {
 }
 
 /// The aircraft at its stall, with the tail holding it in trim.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Stall<T> {
     pub wing: WingStall<T>,
     /// Lift of the tail, which is negative when the tail pushes down.

@@ -1,10 +1,10 @@
 //! What describes an aircraft: the concept, and the dimensions of its parts.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::Scalar;
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 pub enum Lift {
     /// A wing without flaps.
     #[default]
@@ -13,7 +13,7 @@ pub enum Lift {
     Flapped,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 pub enum Motors {
     /// In the nose.
     #[default]
@@ -31,7 +31,9 @@ impl Motors {
     }
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize)]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize, Serialize,
+)]
 #[serde(rename_all = "kebab-case")]
 pub enum TailShape {
     /// A horizontal tail and a fin.
@@ -41,7 +43,7 @@ pub enum TailShape {
 }
 
 /// One kind of aircraft. The default has a plain wing, one motor, and a conventional tail.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize)]
 pub struct Concept {
     pub lift: Lift,
     pub motors: Motors,
@@ -51,7 +53,7 @@ pub struct Concept {
 /// The continuous choices.
 ///
 /// Positions are measured from the nose: x aft, y to the right, z up.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Design<T> {
     pub wing: Wing<T>,
     pub tail: Tail<T>,
@@ -60,7 +62,7 @@ pub struct Design<T> {
 }
 
 /// A straight-tapered lifting surface, from tip to tip.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Surface<T> {
     pub span: T,
     pub root_chord: T,
@@ -84,7 +86,7 @@ impl<T: Scalar> Surface<T> {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Wing<T> {
     pub surface: Surface<T>,
     /// Position of the quarter chord, which is straight across the span.
@@ -97,7 +99,7 @@ pub struct Wing<T> {
 
 /// A tail with one lifting surface and at most one fin. The aerodynamics, the structure, and
 /// the limits of the tail read only this, and take no account of the [`TailShape`].
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Tail<T> {
     /// The surface that trims the aircraft. Its span is measured along its halves.
     pub surface: Surface<T>,
@@ -125,7 +127,7 @@ impl<T: Scalar> Tail<T> {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Body<T> {
     pub length: T,
     pub width: T,
@@ -137,7 +139,7 @@ pub struct Body<T> {
 /// Average perimeter of a body divided by its largest one.
 pub(crate) const BODY_FULLNESS: f64 = 0.8;
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Boom<T> {
     /// Booms that share the tail load equally.
     pub count: u32,
@@ -148,14 +150,14 @@ pub struct Boom<T> {
 
 /// One battery drives every motor. All motors are the same, and so are all
 /// propellers.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Power<T> {
     pub motor: Motor<T>,
     pub propeller: Propeller<T>,
     pub battery: Battery<T>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Motor<T> {
     pub mass: T,
     /// Torque for each ampere, in newton metres. It is also the voltage for each
@@ -163,14 +165,14 @@ pub struct Motor<T> {
     pub torque_constant: T,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Propeller<T> {
     pub diameter: T,
     /// Distance that the blade angles would screw forward in one turn.
     pub pitch: T,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Battery<T> {
     pub mass: T,
     /// Voltage of the full pack with no current.

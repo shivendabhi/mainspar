@@ -8,9 +8,10 @@ use crate::loads::GRAVITY;
 use crate::mass::MassList;
 use crate::power::OperatingPoint;
 use crate::sizing::{Requirement, Unknowns};
+use serde::Serialize;
 
 /// One aircraft, and what it does on the mission.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Aircraft<T = f64> {
     /// The numbers that sizing found, and those that the brief fixed.
     pub unknowns: Unknowns<T>,
@@ -18,6 +19,7 @@ pub struct Aircraft<T = f64> {
     /// What the goal can rate.
     pub flown: Flown<T>,
     /// See [`Goal::log_burden`].
+    #[serde(skip)]
     pub(crate) log_burden: T,
     /// The parts, with better masses in place. They add up to the takeoff mass.
     pub masses: MassList<T>,
@@ -37,7 +39,7 @@ impl Aircraft {
 }
 
 /// What [`size`](super::size) finds.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub enum Outcome {
     /// The best aircraft of the concept.
     Solved(Box<Aircraft>),
@@ -50,7 +52,7 @@ pub enum Outcome {
 }
 
 /// What the aircraft does on its mission.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Performance<T> {
     /// In cruise, in newtons.
     pub lift: T,

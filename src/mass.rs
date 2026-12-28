@@ -1,11 +1,12 @@
 //! The mass list. The aircraft mass is the sum of its lines and nothing else.
 
+use serde::Serialize;
 use std::borrow::Cow;
 
 use crate::Scalar;
 
 /// A component, or a component and one of its parts, such as `wing spar`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
 pub struct PartName(pub Cow<'static, str>);
 
 impl From<&'static str> for PartName {
@@ -21,11 +22,11 @@ impl From<String> for PartName {
 }
 
 /// Names the file or document that states a mass.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
 pub struct SourceId(pub String);
 
 /// Where a mass came from.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub enum Basis {
     Calculated,
     Sourced(SourceId),
@@ -36,7 +37,7 @@ pub enum Basis {
     },
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct MassItem<T> {
     pub name: PartName,
     pub mass: T,
@@ -57,7 +58,7 @@ impl<T> MassItem<T> {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct MassList<T> {
     pub items: Vec<MassItem<T>>,
 }

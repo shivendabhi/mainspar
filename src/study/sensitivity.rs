@@ -6,9 +6,10 @@ use crate::material::Bound;
 use crate::optimize::multipliers;
 use crate::parallel::try_in_parallel;
 use crate::sizing::{Aircraft, Brief, Models, Problem, SizingError};
+use serde::Serialize;
 
 /// How much the takeoff mass or the score changes with one number.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Sensitivity {
     /// A number of the brief, such as `stall speed`, or one that the models read, such as
     /// `battery.energy_per_mass`.

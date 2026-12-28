@@ -19,6 +19,7 @@ mod lattice;
 mod section;
 mod stall;
 
+use serde::Serialize;
 use thiserror::Error;
 use zephyr_vlm::core::Vec3;
 
@@ -32,7 +33,7 @@ use crate::material::{Bound, Properties, PropertyError};
 use geometry::sheets;
 use lattice::{Flow, Lattice, drag_direction, lift_direction};
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Air {
     /// In kg/m^3.
     pub density: f64,
@@ -41,7 +42,7 @@ pub struct Air {
 }
 
 /// One steady flight condition.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Flight<T> {
     pub air: Air,
     /// In m/s.
@@ -84,7 +85,7 @@ impl<T: Scalar> Forces<T> {
 }
 
 /// Drag of the whole aircraft, in newtons.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Drag<T> {
     pub induced: T,
     /// Airfoil drag of the wing, tail, and fin.

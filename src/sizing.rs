@@ -20,7 +20,7 @@ pub use brief::{Avionics, Brief};
 pub(crate) use problem::Problem;
 pub use requirements::{Kind, Measure, Requirement};
 pub(crate) use search::Found;
-pub use unknowns::Unknowns;
+pub use unknowns::{NAMES, Unknowns};
 
 use crate::aero::{AeroError, Aerodynamics};
 use crate::corrections::CorrectionError;

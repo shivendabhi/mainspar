@@ -21,6 +21,7 @@ mod sketch;
 use crate::design::Concept;
 use crate::parallel::try_in_parallel;
 use crate::sizing::{Aircraft, Brief, Models, Outcome, Problem, SizingError, Unknowns, size};
+use serde::Serialize;
 
 pub use sketch::{Guesses, Sketch};
 
@@ -37,7 +38,7 @@ pub const DECIDED: [&str; 6] = [
 ];
 
 /// How an aircraft came about.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Steps {
     /// The range equation with nothing but guesses.
     pub closure: Sketch,
@@ -53,7 +54,7 @@ pub struct Steps {
 }
 
 /// One dimension, tried at several values around the one before it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Decision {
     /// One of [`DECIDED`].
     pub name: &'static str,
@@ -63,7 +64,7 @@ pub struct Decision {
     pub chosen: usize,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Trial {
     pub value: f64,
     /// The aircraft sized around this value. It is `None` where the search found none that

@@ -8,9 +8,10 @@ use crate::sizing::geometry::{AVIONICS_LENGTH, NOSE_LENGTH};
 use crate::sizing::problem::Problem;
 use crate::sizing::{Performance, Unknowns};
 use crate::structure::boom_slope;
+use serde::Serialize;
 
 /// One requirement of a sized aircraft.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Requirement<T> {
     pub name: &'static str,
     pub kind: Kind,
@@ -21,7 +22,7 @@ pub struct Requirement<T> {
 }
 
 /// Where a requirement comes from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub enum Kind {
     /// The mission asks for it.
     Demand,
@@ -32,7 +33,7 @@ pub enum Kind {
 }
 
 /// What the excess of a requirement is measured in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub enum Measure {
     /// A share of the limit.
     Share,

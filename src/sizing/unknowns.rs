@@ -19,7 +19,8 @@ macro_rules! unknowns {
             $($(#[$doc])* pub $field: T,)*
         }
 
-        pub(crate) const NAMES: [&str; COUNT] = [$(stringify!($field)),*];
+        /// The names of the fields of [`Unknowns`], in order.
+        pub const NAMES: [&str; COUNT] = [$(stringify!($field)),*];
         pub(crate) const COUNT: usize = [$(stringify!($field)),*].len();
 
         impl<T> Unknowns<T> {

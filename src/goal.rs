@@ -3,6 +3,8 @@
 use std::fmt;
 use std::sync::Arc;
 
+use serde::Serialize;
+
 use crate::Scalar;
 use crate::material::Estimate;
 
@@ -61,7 +63,7 @@ impl fmt::Debug for Score {
 macro_rules! flown {
     ($($(#[$doc:meta])* $field:ident,)*) => {
         /// What an aircraft does on its mission, and what it takes to do it.
-        #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
+        #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
         pub struct Flown<T = f64> {
             $($(#[$doc])* pub $field: T,)*
         }
