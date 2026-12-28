@@ -11,7 +11,7 @@ mod surface;
 pub use body::{BodyConstruction, CrossSection, Formers, Plate, PlateSize, Truss};
 pub use boom::{BoomConstruction, boom_slope};
 pub use range::mass_range;
-pub use section::StressedSkin;
+pub use section::{Core, SizedSkin, SkinSupport};
 pub use style::{BodyStyle, Style, TailStyle, WingStyle};
 pub use surface::{Ribs, Skin, Spar, Strip, SurfaceConstruction, SurfaceLoads, surface_items};
 
@@ -185,7 +185,7 @@ mod tests {
             spar_joints: 0.0,
             ribs: None,
             foam_core: None,
-            stressed_skin: None,
+            sized_skin: None,
             skins: vec![Skin {
                 name: "skin",
                 layup: Layup { areal_mass: 0.5 },

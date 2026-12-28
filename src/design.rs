@@ -95,7 +95,7 @@ pub struct Wing<T> {
     pub camber: T,
     /// Angle by which the tip points down from the root, in radians.
     pub washout: T,
-    /// Thickness of the skin that carries load, all layers together.
+    /// Thickness of the skin, all layers together.
     pub skin: T,
 }
 

@@ -73,7 +73,7 @@ unknowns! {
     wing_thickness,
     /// Height of the airfoil's camber line, divided by chord.
     wing_camber,
-    /// Thickness of the wing skin that carries load, all layers together.
+    /// Thickness of the wing skin, all layers together.
     wing_skin,
     /// Distance of the wing quarter chord behind the nose.
     wing_x,

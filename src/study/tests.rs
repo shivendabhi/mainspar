@@ -128,7 +128,7 @@ fn the_low_end_of_the_mass_rises_with_the_distance() {
         ("surface.section_drag", Bound::Low),
     ];
     let models = models();
-    let [near, far] = [240e3, 285e3].map(|distance| {
+    let [near, far] = [235e3, 274e3].map(|distance| {
         let mut brief = brief();
         // The same speed over the ground.
         brief.mission.time_limit *= distance / brief.mission.distance;

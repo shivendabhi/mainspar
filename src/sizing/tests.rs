@@ -323,7 +323,10 @@ fn an_impossible_mission_names_the_demands_in_the_way() {
     };
     // 48 hours leave time to fly at any speed, but 12 hours need 33 m/s.
     assert_eq!(limiting(48.0), ["battery energy"]);
-    assert_eq!(limiting(12.0), ["arrival in time", "battery energy"]);
+    assert_eq!(
+        limiting(12.0),
+        ["stall speed", "arrival in time", "battery energy"]
+    );
 }
 
 /// These unknowns follow from the requirements below, once the others are given.
@@ -579,7 +582,7 @@ fn a_sweep_finds_the_aircraft_that_a_fresh_search_finds() {
         panic!("no aircraft at the longest distance");
     };
     let mass = farthest.masses.total();
-    assert!((mass - 8.431).abs() < 0.01, "{mass}");
+    assert!((mass - 8.597).abs() < 0.01, "{mass}");
 }
 
 /// The numbers that sizing gives back describe the whole aircraft.

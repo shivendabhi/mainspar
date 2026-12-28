@@ -8,7 +8,7 @@ use mainspar::loads::LoadRequirements;
 use mainspar::mass::MassList;
 use mainspar::material::{Estimate, Properties, PropertyError};
 use mainspar::structure::{
-    BodyStyle, Construction, Style, TailStyle, WingStyle, mass_list, mass_range,
+    BodyStyle, Construction, SkinSupport, Style, TailStyle, WingStyle, mass_list, mass_range,
 };
 use nalgebra::SVector;
 use num_dual::gradient;
@@ -254,6 +254,30 @@ fn harder_loads_never_make_a_lighter_aircraft() {
     });
 }
 
+/// The construction with ribs and sandwich cores for a wing `scale` times as large. The core of
+/// the web has no mass, because no load sizes it.
+fn with_scaled_cores(mut construction: Construction, scale: f64) -> Construction {
+    if let Some(core) = construction
+        .wing
+        .spar
+        .as_mut()
+        .and_then(|spar| spar.web_core.as_mut())
+    {
+        core.density = 0.0;
+        core.thickness *= scale;
+    }
+    if let Some(SkinSupport::SandwichOnRibs { core, spacing }) = construction
+        .wing
+        .sized_skin
+        .as_mut()
+        .map(|skin| &mut skin.support)
+    {
+        core.thickness *= scale;
+        *spacing *= scale;
+    }
+    construction
+}
+
 /// Enlarging every dimension by `k` and the mass by `k^3` multiplies the root
 /// moment by `k^4` and the cap force by `k^3`. Spar mass then grows as `k^4`.
 #[test]
@@ -275,12 +299,13 @@ fn spars_sized_by_strength_follow_the_square_cube_law() {
                 _ => K,
             };
         }
-        let spar = |sample: &Sample| {
+        let spar = |sample: &Sample, scale: f64| {
+            let construction = with_scaled_cores(construction.clone(), scale);
             let list = weigh(&sample.point, sample, &construction, sample.load_factor);
             let spar = list.items.iter().find(|item| item.name.0 == "wing spar");
             spar.unwrap().mass
         };
-        let growth = spar(&enlarged) / spar(&sample);
+        let growth = spar(&enlarged, K) / spar(&sample, 1.0);
         assert!(
             (growth / K.powi(4) - 1.0).abs() < 1e-9,
             "{growth} for {sample:?}"

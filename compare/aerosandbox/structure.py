@@ -15,6 +15,12 @@ AIRFOIL_FULLNESS = 0.685
 SKIN_SECOND_MOMENT = 0.275387
 GLUE = M["allowance.glue"]
 AS_BUILT = M["allowance.as_built"]
+# Stress at which the skin and the web wrinkle on their foam.
+WRINKLING_STRESS = M["foam.wrinkling_factor"] * onp.cbrt(
+    M["carbon_laminate.modulus"] * M["foam.modulus"] * M["foam.shear_modulus"]
+)
+SKIN_STRESS = min(M["carbon_laminate.strength"], WRINKLING_STRESS)
+WEB_STRESS = min(M["carbon_laminate.shear_strength_45"], WRINKLING_STRESS)
 
 
 def _fabric(name):
@@ -67,7 +73,7 @@ def _spar_mass(surface, skin, load, max_deflection):
     if skin is not None:
         modulus = M["carbon_laminate.modulus"]
         skin_stiffness = SKIN_SECOND_MOMENT * chord * thickness**2 * skin * modulus
-        per_moment = np.maximum(per_moment, thickness / 2 * modulus / M["carbon_laminate.strength"])
+        per_moment = np.maximum(per_moment, thickness / 2 * modulus / SKIN_STRESS)
     least = moment * c.SAFETY_FACTOR * per_moment
     caps = np.maximum((least - skin_stiffness) / per_cap_area, M["practice.cap_area"])
     if max_deflection is not None:
@@ -76,7 +82,7 @@ def _spar_mass(surface, skin, load, max_deflection):
         stiffening = np.maximum(1.0, deflection / (length * max_deflection))
         caps = (stiffness * stiffening - skin_stiffness) / per_cap_area
     web = np.maximum(
-        shear * c.SAFETY_FACTOR / depth / M["carbon_laminate.shear_strength_45"],
+        shear * c.SAFETY_FACTOR / depth / WEB_STRESS,
         M["practice.web_laminate"],
     )
     cap_mass = integrate(caps) * M["carbon_caps.density"] * 2

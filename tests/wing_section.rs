@@ -53,7 +53,7 @@ fn wing_section(properties: &Properties) -> Result<MassList<f64>, PropertyError>
         spar: None,
         spar_joints: 0.0,
         foam_core: None,
-        stressed_skin: None,
+        sized_skin: None,
         ribs: Some(Ribs {
             // Six ribs.
             spacing: 0.1,

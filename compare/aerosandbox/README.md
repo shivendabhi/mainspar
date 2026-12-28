@@ -1,6 +1,6 @@
 # The same sizing problem in AeroSandbox
 
-This folder writes the equations of mainspar a second time, in Python, and solves them with [AeroSandbox](https://github.com/peterdsharpe/AeroSandbox). If both programs arrive at the same aircraft, an error in the arithmetic or the optimizer of mainspar is unlikely. The equations and constants are the same in both, so agreement says nothing about how well the models match real aircraft.
+This folder writes the equations of mainspar a second time, in Python, and solves them with [AeroSandbox](https://github.com/peterdsharpe/AeroSandbox). If both programs arrive at the same aircraft, an error in the arithmetic or the optimizer of mainspar is unlikely. It covers aircraft with moulded shells, as in the examples. The equations and constants are the same in both, so agreement says nothing about how well the models match real aircraft.
 
 It covers the four concepts of `examples/compare_concepts.rs`, and one with a V tail. You do not need it to use mainspar.
 

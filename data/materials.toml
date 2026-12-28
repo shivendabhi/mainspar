@@ -20,6 +20,9 @@ density = { value = 680, low = 620, high = 730, unit = "kg/m3", source = "Assump
 
 [foam]
 density = { value = 28, low = 25, high = 35, unit = "kg/m3", source = "Assumption, light extruded polystyrene for wing cores" }
+modulus = { value = 12e6, low = 8e6, high = 20e6, unit = "Pa", source = "Dow Styrofoam LBH-X-P, 33 kg/m3, across a board in compression. 12 MPa for 30 mm boards, 15 MPa up to 80 mm, and 20 MPa above. The low is an assumption for lighter foam. https://cdn.shopify.com/s/files/1/0440/8983/5680/files/UK-STYROFOAM-LBH-X-P-291-71525-0715.pdf" }
+shear_modulus = { value = 5e6, low = 2.6e6, high = 8e6, unit = "Pa", source = "High: Dow Styrofoam LBH-X-P. Low: Owens Corning Pinkcore 15, 370 psi at least. The value lies between them. https://files.constantcontact.com/9c1c0226001/b8820e29-6207-49bb-aa59-5b4c5f74b438.pdf" }
+wrinkling_factor = { value = 0.5, low = 0.33, high = 0.75, unit = "wrinkling stress / cube root of the three moduli", source = "Hoff and Mautner, for faces that are not quite flat, in NASA CR-1999-208994. Low: practice in aeronautics. High: about the lowest of the hand-laid glass skins in compression, 0.73 to 0.90. Both from Gashe and others, 2025, https://doi.org/10.3390/ma18184286" }
 
 [pultruded_carbon]
 density = { value = 1500, low = 1500, high = 1600, unit = "kg/m3", source = "Tap Plastics, pultruded carbon rods and tubes, pages 1 and 2, https://www.tapplastics.com/image/pdf/Pultruded_Carbon_Rods__Tubes.pdf" }
@@ -71,6 +74,7 @@ wood_sheeting_coverage = { value = 0.3, low = 0.3, high = 0.3, unit = "share of 
 spar_joints = { value = 0.25, low = 0.25, high = 0.25, unit = "joint mass / spar mass", source = "Assumption, for joiners and overlaps" }
 nose_box_skin = { value = 0.00024, low = 0.00024, high = 0.00024, unit = "m", source = "90 g/m2 carbon with as much resin, as on UBI Bock and ASAT Daedalus, on each side of the core. Both sides together" }
 nose_box_core = { value = 0.0015, low = 0.0015, high = 0.0015, unit = "m", source = "Balsa core. Beihang and UBI Bock have 1 mm. The value is an assumption" }
+web_core = { value = 0.0015, low = 0.0015, high = 0.0015, unit = "m", source = "Assumption, the same balsa as the core of the nose box" }
 nose_box_coverage = { value = 0.45, low = 0.45, high = 0.45, unit = "share of the outside surface", source = "Assumption. Beihang sheets 65%" }
 shell_skin = { value = 0.0002, low = 0.0002, high = 0.0002, unit = "m", source = "Assumption, 150 g/m2 carbon with as much resin. ASAT Daedalus has 90 g/m2, and common twill is 200 g/m2" }
 resin_ratio = { value = 1.0, low = 1.0, high = 1.0, unit = "resin mass / fibre mass", source = "Assumption for hand layup" }

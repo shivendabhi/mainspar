@@ -1,25 +1,103 @@
 //! What carries the bending of a wing or tail at one distance from the root.
 
+use std::f64::consts::PI;
+
 use crate::Scalar;
 use crate::aero::half_thickness;
-use crate::loads::larger;
-use crate::material::{Layup, Solid};
+use crate::loads::{larger, smaller};
+use crate::material::Solid;
 use crate::structure::Spar;
 
-/// Skin that carries bending together with the spar caps, from the leading edge backwards.
+/// Skin whose thickness is a dimension of the design, from the leading edge backwards.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct StressedSkin {
+pub struct SizedSkin {
     pub name: &'static str,
     pub laminate: Solid,
-    /// What the skin holds besides `laminate`, which adds mass and no stiffness.
-    pub core: Layup,
+    pub support: SkinSupport,
     /// Share of the wetted area.
     pub coverage: f64,
     /// Thickness of all laminate together, where nothing else sets it.
     pub stock_thickness: f64,
 }
 
-impl StressedSkin {
+/// What keeps a skin from buckling when the wing bends.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum SkinSupport {
+    /// Foam behind all of it. The skin wrinkles at this stress.
+    Foam { wrinkling_stress: f64 },
+    /// Ribs, with half of the laminate on each side of a core.
+    SandwichOnRibs { core: Core, spacing: f64 },
+    /// Only ribs. The skin buckles early, and leaves the bending to the spar.
+    RibsOnly,
+}
+
+/// A light sheet between two faces, which adds no stiffness of its own.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Core {
+    pub density: f64,
+    pub thickness: f64,
+}
+
+impl Core {
+    pub(super) fn areal_mass(&self) -> f64 {
+        self.density * self.thickness
+    }
+
+    /// Bending stiffness of a plate with faces of this modulus, for each unit of width and
+    /// of face thickness. Face thickness is that of both faces together.
+    fn plate_stiffness(&self, modulus: f64) -> f64 {
+        modulus * self.thickness.powi(2) / 4.0
+    }
+
+    /// Stress at which a long sandwich web buckles in shear, with simply supported edges.
+    /// Timoshenko and Gere, Theory of Elastic Stability, section 9.7.
+    pub(super) fn web_buckling_stress<T: Scalar>(&self, modulus: f64, depth: T) -> T {
+        const LONG_PLATE: f64 = 5.35;
+        depth.powi(-2) * (LONG_PLATE * PI.powi(2) * self.plate_stiffness(modulus))
+    }
+}
+
+/// Stress at which skin on a deep foam core wrinkles. Hoff and Mautner, 1945, whose `factor`
+/// is 0.5.
+pub(super) fn wrinkling_stress(factor: f64, skin: f64, foam: f64, foam_shear: f64) -> f64 {
+    factor * (skin * foam * foam_shear).cbrt()
+}
+
+impl SizedSkin {
+    /// Mass of each square metre.
+    pub(super) fn areal_mass<T: Scalar>(&self, skin_thickness: T) -> T {
+        let core = match self.support {
+            SkinSupport::SandwichOnRibs { core, .. } => core.areal_mass(),
+            SkinSupport::Foam { .. } | SkinSupport::RibsOnly => 0.0,
+        };
+        skin_thickness * self.laminate.density + core
+    }
+
+    /// Greatest strain in compression, or `None` for a skin that carries no bending.
+    fn greatest_strain<T: Scalar>(&self, chord: T) -> Option<T> {
+        let Solid {
+            modulus, strength, ..
+        } = self.laminate;
+        let stress = match self.support {
+            SkinSupport::RibsOnly => return None,
+            SkinSupport::Foam { wrinkling_stress } => T::from(wrinkling_stress),
+            SkinSupport::SandwichOnRibs { core, spacing } => {
+                // A flat plate between two ribs, simply supported all around. Timoshenko and
+                // Gere, section 9.2, without the stiffness in twist, which is small for cloth
+                // with its fibres along and across the span. A plate longer than it is wide
+                // buckles in more than one half wave.
+                let width = chord * self.coverage;
+                let waves = if width.re() > spacing {
+                    width.powi(-4) * spacing.powi(2) + spacing.powi(-2)
+                } else {
+                    width.powi(-2) * 2.0
+                };
+                waves * (PI.powi(2) * core.plate_stiffness(modulus))
+            }
+        };
+        Some(smaller(stress, T::from(strength)) / modulus)
+    }
+
     /// Second moment of area of both sides around the chord line, for a chord and an airfoil
     /// thickness of one.
     pub(super) fn second_moment<T: Scalar>(&self, skin_thickness: T) -> T {
@@ -45,18 +123,16 @@ pub(super) struct Section<T> {
 }
 
 impl<T: Scalar> Section<T> {
-    /// `skin` is its laminate and its [`StressedSkin::second_moment`].
-    pub fn new(spar: &Spar, skin: Option<(Solid, T)>, chord: T, thickness: T) -> Self {
+    /// `skin` comes with its [`SizedSkin::second_moment`].
+    pub fn new(spar: &Spar, skin: Option<(&SizedSkin, T)>, chord: T, thickness: T) -> Self {
         let depth = thickness * spar.depth_ratio;
         let caps = depth * 0.5 * (spar.caps.modulus / spar.caps.strength);
-        let (skin_stiffness, least_per_moment) = match skin {
-            Some((laminate, second_moment)) => (
-                chord * thickness.powi(2) * second_moment * laminate.modulus,
-                larger(
-                    caps,
-                    thickness * 0.5 * (laminate.modulus / laminate.strength),
-                ),
-            ),
+        let working = skin.and_then(|(skin, second_moment)| {
+            let stiffness = chord * thickness.powi(2) * second_moment * skin.laminate.modulus;
+            Some((stiffness, skin.greatest_strain(chord)?))
+        });
+        let (skin_stiffness, least_per_moment) = match working {
+            Some((stiffness, strain)) => (stiffness, larger(caps, thickness * 0.5 / strain)),
             None => (T::from(0.0), caps),
         };
         Self {
@@ -98,19 +174,22 @@ mod tests {
             minimum_cap_area: 0.0,
             depth_ratio: 0.8,
             web_laminate: CARBON,
+            web_core: None,
             minimum_web_thickness: 0.0,
         }
     }
 
-    fn skin(coverage: f64) -> StressedSkin {
-        StressedSkin {
+    fn skin(coverage: f64) -> SizedSkin {
+        SizedSkin {
             name: "skin",
             laminate: Solid {
                 modulus: 50e9,
                 strength: 100e6,
                 ..CARBON
             },
-            core: Layup::default(),
+            support: SkinSupport::Foam {
+                wrinkling_stress: 200e6,
+            },
             coverage,
             stock_thickness: 0.0002,
         }
@@ -120,7 +199,7 @@ mod tests {
     fn section() -> Section<f64> {
         let skin = skin(1.0);
         let second_moment = skin.second_moment(0.0002);
-        Section::new(&spar(), Some((skin.laminate, second_moment)), 0.25, 0.03)
+        Section::new(&spar(), Some((&skin, second_moment)), 0.25, 0.03)
     }
 
     /// The thickness formula squared is a polynomial in the root of x. Its integral over
@@ -149,5 +228,63 @@ mod tests {
         let area: f64 = section.cap_area_for_moment(100.0);
         assert!((section.stiffness(area) * 0.002 / 0.015 - 100.0).abs() < 1e-9);
         assert!(section.cap_area_for_moment(80.0) < 0.0);
+    }
+
+    /// 0.5 * (50 GPa * 12 MPa * 5 MPa)^(1/3) = 0.5 * 144.22 MPa.
+    #[test]
+    fn soft_foam_lets_a_skin_wrinkle_before_it_is_crushed() {
+        let wrinkling_stress = wrinkling_stress(0.5, 50e9, 12e6, 5e6);
+        assert!((wrinkling_stress / 72.11e6 - 1.0).abs() < 1e-3);
+        let skin = SizedSkin {
+            support: SkinSupport::Foam { wrinkling_stress },
+            ..skin(1.0)
+        };
+        let strain = skin.greatest_strain(0.25_f64).unwrap();
+        assert!((strain - 1.4422e-3).abs() < 1e-6, "{strain}");
+    }
+
+    const BALSA: Core = Core {
+        density: 140.0,
+        thickness: 0.0015,
+    };
+
+    /// Faces 1.5 mm apart: D is 50 GPa * 0.0015^2 / 4 = 28125 N m for each metre of face
+    /// thickness. Between ribs 75 mm apart, a 100 mm wide plate buckles at
+    /// pi^2 * D * (1 / 0.075^2 + 0.075^2 / 0.1^4) = 64.96 MPa, and a 50 mm wide one at
+    /// pi^2 * D * 2 / 0.05^2 = 222.1 MPa.
+    #[test]
+    fn a_sandwich_buckles_between_its_ribs() {
+        let skin = SizedSkin {
+            laminate: Solid {
+                strength: 300e6,
+                ..skin(0.5).laminate
+            },
+            support: SkinSupport::SandwichOnRibs {
+                core: BALSA,
+                spacing: 0.075,
+            },
+            ..skin(0.5)
+        };
+        for (chord, expected) in [(0.2, 64.96e6), (0.1, 222.1e6)] {
+            let stress: f64 = skin.greatest_strain(chord).unwrap() * 50e9;
+            assert!((stress / expected - 1.0).abs() < 1e-3, "{stress}");
+        }
+    }
+
+    /// 5.35 * pi^2 * 28125 / 0.1^2 = 148.5 MPa.
+    #[test]
+    fn a_deep_web_buckles_in_shear() {
+        let stress: f64 = BALSA.web_buckling_stress(50e9, 0.1);
+        assert!((stress / 148.5e6 - 1.0).abs() < 1e-3, "{stress}");
+    }
+
+    #[test]
+    fn a_skin_on_ribs_only_leaves_the_bending_to_the_caps() {
+        let skin = SizedSkin {
+            support: SkinSupport::RibsOnly,
+            ..skin(1.0)
+        };
+        let with = Section::new(&spar(), Some((&skin, 1e-3)), 0.25, 0.03);
+        assert_eq!(with, Section::new(&spar(), None, 0.25, 0.03));
     }
 }
