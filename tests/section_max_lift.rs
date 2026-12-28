@@ -60,7 +60,8 @@ const NOT_IN_THE_FIT: &[Tested] = &[
 
 /// A NACA 23015 with a sealed plain flap of 25% chord gains this much from 20 degrees of flap at a
 /// Reynolds number of 609,000. Read from figure 5 of NACA Technical Note 763 (Ames, 1940), between
-/// 15 and 30 degrees, where the greatest lift coefficient goes from 1.09 to 1.50.
+/// 15 and 30 degrees, where the greatest lift coefficient goes from 1.09 to 1.50. That is for a wing with an aspect
+/// ratio of 6. The test assumes that a section gains the same share.
 const FLAP_GAIN: f64 = 1.38;
 
 #[test]
