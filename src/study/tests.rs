@@ -5,7 +5,6 @@ use super::*;
 use crate::design::{Lift, Motors, TailShape};
 use crate::fixtures::{brief, models};
 use crate::parallel::in_parallel;
-use crate::structure::{BodyStyle, Style, TailStyle, WingStyle};
 
 fn entry(name: &str, lift: Lift, motors: Motors) -> Entry {
     Entry {
@@ -342,49 +341,6 @@ fn a_range_has_no_negative_mass_and_counts_each_input_once() {
     let same_way = spread([[0.1, 0.2]].into_iter(), 1.0);
     assert_eq!(same_way.low, 1.0);
     assert!((same_way.high.ln() - 0.2).abs() < 1e-12);
-}
-
-#[test]
-#[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
-fn trades_follow_the_mission_and_match_a_fresh_sizing() {
-    let (brief, models) = (brief(), models());
-    let entries = [entry("flaps", Lift::Flapped, Motors::One)];
-    let study = compare(&brief, &entries, &models, 8).unwrap();
-    let trades = trades(&brief, &study, &models).unwrap();
-    let names: Vec<_> = trades.iter().map(|trade| trade.name).collect();
-    assert_eq!(names, ["distance", "stall speed", "time limit"]);
-    for trade in &trades {
-        let masses: Vec<f64> = trade.curves[0].masses.iter().map(|m| m.unwrap()).collect();
-        println!("{} {masses:.3?}", trade.name);
-        let rises = trade.name == "distance";
-        assert!(masses.windows(2).all(|pair| (pair[1] > pair[0]) == rises));
-    }
-    let mut far = brief.clone();
-    far.mission.distance *= 1.2;
-    let again = compare(&far, &entries, &models, 8).unwrap().ranked[0]
-        .mass
-        .value;
-    let curve = trades[0].curves[0].masses[4].unwrap();
-    assert!((curve / again - 1.0).abs() < 1e-3, "{curve} {again}");
-}
-
-/// The expected mass is that of a fresh search at the longest distance.
-#[test]
-#[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
-fn a_trade_finds_the_aircraft_that_a_fresh_search_finds() {
-    let (mut brief, models) = (brief(), models());
-    brief.style = Style {
-        wing: WingStyle::WoodRibs,
-        tail: TailStyle::Film,
-        body: BodyStyle::WoodFrame,
-        landing_gear: true,
-    };
-    let entries = [entry("flaps", Lift::Flapped, Motors::Two)];
-    let study = compare(&brief, &entries, &models, 2).unwrap();
-    let trades = trades(&brief, &study, &models).unwrap();
-    let distance = trades.iter().find(|t| t.name == "distance").unwrap();
-    let mass = distance.curves[0].masses[4].unwrap();
-    assert!((mass - 8.597).abs() < 0.01, "{mass}");
 }
 
 #[test]

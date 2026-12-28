@@ -174,7 +174,7 @@ The Rust library also returns these:
 
 - **To settle a tie,** look at the first entries of `contender.drivers`. They show which measurement tells you the most about the order, such as a test of your propeller.
 - **To check whether the design is at the edge of the models,** look at `contender.aircraft.at_model_limit`. A design could be lighter past that edge, but mainspar does not look there.
-- **To see how the mass changes with the mission,** call `study::trades`. It changes the three most expensive numbers of the mission by up to 20%.
+- **To see how the mass changes with the mission,** call `sizing::sweep` with one brief for each value. It can vary any number of the brief, and any dimension that you fix.
 
 To read the documentation of every type, run `cargo doc --open` in the repository.
 

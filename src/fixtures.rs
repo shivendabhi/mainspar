@@ -4,7 +4,7 @@ use crate::aero::{Aerodynamics, Grid};
 use crate::material::Properties;
 use crate::mission::{Mission, Payload, Rules};
 use crate::power::PowerModel;
-use crate::sizing::{Avionics, Brief, Models};
+use crate::sizing::{Avionics, Brief, Models, Unknowns};
 use crate::structure::{BodyStyle, Style, TailStyle, WingStyle};
 use crate::updates::MassUpdates;
 
@@ -40,6 +40,7 @@ pub(crate) fn brief() -> Brief {
             flap_mass: 0.08,
         },
         battery_voltage: 25.2,
+        fixed: Unknowns::default(),
         updates: MassUpdates::default(),
     }
 }

@@ -9,7 +9,6 @@
 //! so do two propellers. Such an input moves alone in the concepts that have the same part.
 
 mod cost;
-mod trade;
 mod uncertainty;
 
 use crate::design::Concept;
@@ -19,7 +18,6 @@ use crate::sizing::{Aircraft, Brief, Found, Models, Problem, Requirement, Sizing
 use uncertainty::Input;
 
 pub use cost::Cost;
-pub use trade::{Curve, Trade, trades};
 
 /// One concept to compare, with the name that the results use.
 #[derive(Debug, Clone, PartialEq)]
@@ -76,8 +74,6 @@ pub struct Contender {
     /// What the numbers of the mission and the rules cost, from the most expensive to
     /// the cheapest. It is `None` when the mass does not change smoothly.
     pub costs: Option<Vec<Cost>>,
-    /// The scaled unknowns of the aircraft, to start other searches from.
-    unknowns: Vec<f64>,
 }
 
 impl Contender {
@@ -279,7 +275,7 @@ impl Moved<'_> {
             entry,
             aircraft,
             mass,
-            x,
+            ..
         } = self.solved;
         let growths = self.growths().map(|ends| ends.map(f64::ln));
         let relative_growths = self
@@ -296,7 +292,6 @@ impl Moved<'_> {
             behind: above(lightest.solved.mass, spread(relative_growths, *mass)),
             drivers: drivers(inputs, self.changes, lightest.changes),
             costs: self.solved.costs(brief, models)?,
-            unknowns: x.clone(),
         })
     }
 

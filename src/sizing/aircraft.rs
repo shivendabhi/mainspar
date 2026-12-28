@@ -6,11 +6,13 @@ use crate::design::Design;
 use crate::loads::GRAVITY;
 use crate::mass::MassList;
 use crate::power::OperatingPoint;
-use crate::sizing::Requirement;
+use crate::sizing::{Requirement, Unknowns};
 
 /// One aircraft, and what it does on the mission.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Aircraft<T = f64> {
+    /// The numbers that sizing found, and those that the brief fixed.
+    pub unknowns: Unknowns<T>,
     pub design: Design<T>,
     /// The parts, with the known masses in place. They add up to the takeoff mass.
     pub masses: MassList<T>,
@@ -19,7 +21,7 @@ pub struct Aircraft<T = f64> {
     pub cruise: Flight<T>,
     pub performance: Performance<T>,
     pub requirements: Vec<Requirement<T>>,
-    /// Dimensions that stopped at the edge of what the models cover. They hold the design
+    /// Unknowns that stopped at the edge of what the models cover. They hold the design
     /// back as much as a requirement does.
     pub at_model_limit: Vec<&'static str>,
 }

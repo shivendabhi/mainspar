@@ -8,7 +8,7 @@ use crate::aero::Flight;
 use crate::design::Concept;
 use crate::optimize::Values;
 use crate::sizing::geometry::CLEARANCE;
-use crate::sizing::unknowns::{COUNT, Unknowns, Variable};
+use crate::sizing::unknowns::{COUNT, NAMES, Unknowns, Variable};
 use crate::sizing::weighing::Weighed;
 use crate::sizing::{Aircraft, Brief, Models, Performance, SizingError};
 use crate::structure::Construction;
@@ -27,7 +27,12 @@ pub(crate) struct Problem<'a> {
     /// Width and height of the body, around the payload.
     pub(super) section: [f64; 2],
     pub(super) variables: [Variable; COUNT],
-    /// Of the scaled unknowns.
+    /// The unknowns that the brief gives.
+    given: [Option<f64>; COUNT],
+    /// Places of the other unknowns. The optimizer sees only these, scaled, and calls them
+    /// `x`.
+    pub(super) free: Vec<usize>,
+    /// Of `x`.
     pub(super) bounds: Vec<(f64, f64)>,
 }
 
@@ -46,6 +51,21 @@ impl<'a> Problem<'a> {
             .size
             .map(|size| size + 2.0 * CLEARANCE);
         let variables = Unknowns::of(concept.lift).into_array();
+        let given = brief.fixed.into_array();
+        for (index, value) in given.iter().enumerate() {
+            let (low, high) = variables[index].range;
+            if let Some(value) = *value
+                && !(low..=high).contains(&value)
+            {
+                return Err(SizingError::FixedOutOfRange {
+                    name: NAMES[index],
+                    value,
+                    low,
+                    high,
+                });
+            }
+        }
+        let free: Vec<usize> = (0..COUNT).filter(|&index| given[index].is_none()).collect();
         Ok(Self {
             brief,
             concept,
@@ -54,8 +74,13 @@ impl<'a> Problem<'a> {
             flap_hardware: properties.get("allowance.flap_hardware")?,
             section: construction.body.cross_section.around(width, height),
             construction,
-            bounds: variables.iter().map(Variable::bounds).collect(),
+            bounds: free
+                .iter()
+                .map(|&index| variables[index].bounds())
+                .collect(),
             variables,
+            given,
+            free,
         })
     }
 
@@ -142,6 +167,7 @@ impl<'a> Problem<'a> {
             battery_x,
         );
         Ok(Aircraft {
+            unknowns: *unknowns,
             design,
             masses,
             calculated,
@@ -152,43 +178,46 @@ impl<'a> Problem<'a> {
         })
     }
 
+    /// The free unknowns that touch an end of their range.
     fn at_model_limit<T: Scalar>(&self, unknowns: &Unknowns<T>) -> Vec<&'static str> {
         const TOUCHING: f64 = 1e-6;
-        let limits = self.variables.iter().zip(&self.bounds);
-        unknowns
-            .into_array()
+        let unknowns = unknowns.into_array();
+        self.free
             .iter()
-            .zip(limits)
-            .filter(|(value, (variable, (low, high)))| {
-                let x = variable.scaled(value.re());
+            .zip(&self.bounds)
+            .filter(|&(&index, (low, high))| {
+                let x = self.variables[index].scaled(unknowns[index].re());
                 x - low < TOUCHING || high - x < TOUCHING
             })
-            .map(|(_, (variable, _))| variable.name)
+            .map(|(&index, _)| NAMES[index])
             .collect()
     }
 
-    /// The aircraft that the scaled unknowns `x` stand for.
+    /// The aircraft that `x` stands for.
     pub(crate) fn aircraft(&self, x: &[f64]) -> Result<Aircraft, SizingError> {
-        self.evaluate(&self.unscaled(|i| x[i]))
+        self.evaluate(&self.unknowns(x))
     }
 
     /// The logarithm of takeoff mass and every requirement, with gradients with respect to
-    /// the scaled unknowns `x`. `None` where the models have no value.
+    /// `x`. `None` where the models have no value.
     pub(crate) fn values(&self, x: &[f64]) -> Option<Values> {
         type Dual = DualSVec64<COUNT>;
         let slopes = |value: &Dual| {
             let slopes = value.eps.unwrap_generic(Const::<COUNT>, U1);
-            let slopes = slopes.as_slice();
+            let slopes = &slopes.as_slice()[..self.free.len()];
             slopes
                 .iter()
                 .all(|slope| slope.is_finite())
                 .then(|| slopes.to_vec())
         };
-        let unknowns = self.unscaled(|i| {
-            let mut slope = SVector::zeros();
-            slope[i] = 1.0;
-            Dual::new(x[i], Derivative::some(slope))
-        });
+        let x: Vec<Dual> = (x.iter().enumerate())
+            .map(|(place, x)| {
+                let mut slope = SVector::zeros();
+                slope[place] = 1.0;
+                Dual::new(*x, Derivative::some(slope))
+            })
+            .collect();
+        let unknowns = self.unknowns(&x);
         let aircraft = self.evaluate(&unknowns).ok()?;
         let objective = num_dual::DualNum::ln(&aircraft.performance.takeoff_mass());
         let excesses = || aircraft.requirements.iter().map(|r| &r.excess);
@@ -200,8 +229,25 @@ impl<'a> Problem<'a> {
         })
     }
 
-    pub(super) fn unscaled<T: Scalar>(&self, x: impl Fn(usize) -> T) -> Unknowns<T> {
-        Unknowns::from_array(std::array::from_fn(|i| self.variables[i].unscaled(x(i))))
+    fn unknowns<T: Scalar>(&self, x: &[T]) -> Unknowns<T> {
+        let mut x = x.iter();
+        Unknowns::from_array(std::array::from_fn(|index| match self.given[index] {
+            Some(value) => T::from(value),
+            None => self.variables[index].unscaled(*x.next().expect("a value for each unknown")),
+        }))
+    }
+
+    /// The `x` nearest to an aircraft of another brief.
+    pub(crate) fn nearest(&self, unknowns: &Unknowns<f64>) -> Vec<f64> {
+        let unknowns = unknowns.into_array();
+        self.free
+            .iter()
+            .zip(&self.bounds)
+            .map(|(&index, &(low, high))| {
+                let x = self.variables[index].scaled(unknowns[index]);
+                x.clamp(low, high)
+            })
+            .collect()
     }
 
     pub(crate) fn bounds(&self) -> &[(f64, f64)] {

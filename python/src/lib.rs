@@ -8,7 +8,7 @@ use mainspar::design::{Concept, Lift, Motors, TailShape};
 use mainspar::material::{Estimate, Properties};
 use mainspar::mission::{Mission, Rules};
 use mainspar::power::PowerModel;
-use mainspar::sizing::{Avionics, Brief, Kind, Models, Requirement, SizingError};
+use mainspar::sizing::{Avionics, Brief, Kind, Models, Requirement, SizingError, Unknowns};
 use mainspar::structure::Style;
 use mainspar::study::{Contender, Entry, Study, compare};
 use mainspar::updates::MassUpdates;
@@ -125,6 +125,7 @@ fn solve(py: Python<'_>, input: &str) -> PyResult<String> {
         properties: Properties::standard(),
         avionics: input.avionics,
         battery_voltage: input.battery_voltage,
+        fixed: Unknowns::default(),
         updates: MassUpdates::default(),
     };
     let entries = input

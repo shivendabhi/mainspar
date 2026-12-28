@@ -4,7 +4,7 @@ use mainspar::aero::{Aerodynamics, Grid};
 use mainspar::material::Properties;
 use mainspar::mission::{Mission, Payload, Rules};
 use mainspar::power::PowerModel;
-use mainspar::sizing::{Avionics, Brief, Models};
+use mainspar::sizing::{Avionics, Brief, Models, Unknowns};
 use mainspar::structure::{BodyStyle, Style, TailStyle, WingStyle};
 use mainspar::updates::MassUpdates;
 
@@ -39,6 +39,7 @@ pub fn brief() -> Brief {
             flap_mass: 0.08,
         },
         battery_voltage: 25.2,
+        fixed: Unknowns::default(),
         updates: MassUpdates::default(),
     }
 }

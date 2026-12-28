@@ -4,27 +4,34 @@ use std::cell::RefCell;
 
 use crate::optimize::{Minimum, TOLERANCE, meet_constraints, minimize};
 use crate::parallel::in_parallel;
-use crate::sizing::SizingError;
 use crate::sizing::problem::Problem;
 use crate::sizing::requirements::{Kind, Requirement};
-use crate::sizing::unknowns::{COUNT, Unknowns};
+use crate::sizing::unknowns::{COUNT, NAMES};
+use crate::sizing::{Outcome, SizingError};
 
 /// For one search. Most need about 40.
 pub(super) const MAX_EVALUATIONS: usize = 150;
 
 /// What the searches from every starting point found.
 pub(crate) enum Found {
-    /// The scaled unknowns of the lightest aircraft.
+    /// The `x` of the lightest aircraft.
     Lightest(Vec<f64>),
     /// The demands in the way, as in [`Outcome::DoesNotClose`](crate::sizing::Outcome).
     Nothing {
         limiting: Vec<Requirement<f64>>,
-        /// The scaled unknowns of the aircraft that misses them by the least.
+        /// The `x` of the aircraft that misses them by the least.
         closest: Option<Vec<f64>>,
     },
 }
 
 impl Problem<'_> {
+    pub(crate) fn size(&self, starts: usize) -> Result<Outcome, SizingError> {
+        Ok(match self.search(starts)? {
+            Found::Lightest(x) => Outcome::Solved(Box::new(self.aircraft(&x)?)),
+            Found::Nothing { limiting, .. } => Outcome::DoesNotClose { limiting },
+        })
+    }
+
     pub(crate) fn search(&self, starts: usize) -> Result<Found, SizingError> {
         let points = self.starting_points(starts.max(1))?;
         let found = in_parallel(&points, |start| self.solve(start));
@@ -83,13 +90,13 @@ impl Problem<'_> {
         let mut failure = None;
         for index in 1..=count * TRIES {
             let point: Vec<f64> = self
-                .variables
+                .free
                 .iter()
-                .zip(PRIMES)
-                .map(|(variable, base)| {
+                .map(|&place| {
+                    let variable = &self.variables[place];
                     let (low, high) = variable.usual;
                     let (low, high) = (variable.scaled(low), variable.scaled(high));
-                    low + (high - low) * halton(index + SKIPPED, base)
+                    low + (high - low) * halton(index + SKIPPED, PRIMES[place])
                 })
                 .collect();
             match self.aircraft(&point) {
@@ -111,20 +118,18 @@ impl Problem<'_> {
     /// Drag has a valley at each end of the camber range, because laminar flow is
     /// lost suddenly in between. One search does not cross from one to the other.
     pub(super) fn solve(&self, start: &[f64]) -> Option<Minimum> {
-        let start: [f64; COUNT] = start.try_into().expect("a value for each unknown");
-        let camber = Unknowns::from_array(self.variables).wing_camber;
+        let search =
+            |start: &[f64]| minimize(|x| self.values(x), start, &self.bounds, MAX_EVALUATIONS);
+        let camber = |&index: &usize| NAMES[index] == "wing_camber";
+        let Some(place) = self.free.iter().position(camber) else {
+            return search(start);
+        };
+        let camber = self.variables[self.free[place]];
         let (little, much) = camber.usual;
         best([little, much].into_iter().filter_map(|value| {
-            let start = Unknowns {
-                wing_camber: camber.scaled(value),
-                ..Unknowns::from_array(start)
-            };
-            minimize(
-                |x| self.values(x),
-                &start.into_array(),
-                &self.bounds,
-                MAX_EVALUATIONS,
-            )
+            let mut start = start.to_vec();
+            start[place] = camber.scaled(value);
+            search(&start)
         }))
     }
 
@@ -165,21 +170,21 @@ impl Problem<'_> {
         let demands: Vec<usize> = (0..requirements.len())
             .filter(|&index| requirements[index].kind == Kind::Demand)
             .collect();
-        let count = demands.len();
+        let (unknowns, count) = (self.free.len(), demands.len());
         let mut bounds = self.bounds.clone();
         bounds.extend(vec![(0.0, LARGEST_MISS); count]);
         // After the unknowns of the aircraft comes one miss for each demand.
         let relaxed = |x: &[f64]| {
-            let (x, misses) = x.split_at(COUNT);
+            let (x, misses) = x.split_at(unknowns);
             let mut values = self.values(x)?;
             values.objective = misses.iter().sum();
-            values.objective_gradient = [vec![0.0; COUNT], vec![1.0; count]].concat();
+            values.objective_gradient = [vec![0.0; unknowns], vec![1.0; count]].concat();
             for slopes in &mut values.constraint_gradients {
                 slopes.extend(vec![0.0; count]);
             }
             for (place, (miss, &demand)) in misses.iter().zip(&demands).enumerate() {
                 values.constraints[demand] -= miss;
-                values.constraint_gradients[demand][COUNT + place] = -1.0;
+                values.constraint_gradients[demand][unknowns + place] = -1.0;
             }
             Some(values)
         };
@@ -191,7 +196,7 @@ impl Problem<'_> {
             let start: Vec<f64> = start.iter().copied().chain(misses).collect();
             minimize(relaxed, &start, &bounds, MAX_EVALUATIONS)
         });
-        best(found.into_iter().flatten()).map(|closest| closest.x[..COUNT].to_vec())
+        best(found.into_iter().flatten()).map(|closest| closest.x[..unknowns].to_vec())
     }
 }
 

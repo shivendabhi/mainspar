@@ -3,6 +3,7 @@
 use nalgebra::{SMatrix, SVector};
 
 use super::search::MAX_EVALUATIONS;
+use super::unknowns::NAMES;
 use super::*;
 use crate::aero::Grid;
 use crate::design::{Lift, Motors, TailShape};
@@ -11,6 +12,7 @@ use crate::mass::SourceId;
 use crate::mission::Mission;
 use crate::optimize::{Values, minimize};
 use crate::parallel::in_parallel;
+use crate::structure::{BodyStyle, Style, TailStyle, WingStyle};
 use crate::updates::{KnownMass, MassUpdates};
 
 fn lightest(brief: &Brief, starts: usize) -> Aircraft {
@@ -238,7 +240,7 @@ fn everything_fits_into_the_sized_aircraft() {
     assert!(cone > 2.0 * body.height - 1e-6, "{cone}");
     let propeller = aircraft.design.power.propeller.diameter;
     assert!(propeller > 2.0 * body.width - 1e-6, "{propeller}");
-    assert_eq!(aircraft.at_model_limit, ["wing taper", "wing camber"]);
+    assert_eq!(aircraft.at_model_limit, ["wing_taper", "wing_camber"]);
 }
 
 /// The search that explains a failure also finds the lightest aircraft, if there is one.
@@ -355,13 +357,13 @@ fn an_impossible_mission_names_the_demands_in_the_way() {
 
 /// These unknowns follow from the requirements below, once the others are given.
 const FOLLOWING: [&str; 7] = [
-    "angle of attack",
-    "tail angle",
-    "shaft speed in cruise",
-    "shaft speed in the climb",
-    "wing chord",
-    "wing position",
-    "battery mass",
+    "angle",
+    "tail_angle",
+    "cruise_shaft_speed",
+    "climb_shaft_speed",
+    "wing_chord",
+    "wing_x",
+    "battery_mass",
 ];
 const HELD: [&str; 7] = [
     "takeoff mass adds up",
@@ -373,17 +375,14 @@ const HELD: [&str; 7] = [
     "battery in front of the payload",
 ];
 
-/// Place of an unknown in the array that the optimizer sees.
-fn place(problem: &Problem, name: &str) -> usize {
-    let mut variables = problem.variables.iter();
-    variables
-        .position(|variable| variable.name == name)
-        .unwrap()
+/// Place of an unknown in the array that the optimizer sees, when all are free.
+fn place(name: &str) -> usize {
+    NAMES.iter().position(|known| *known == name).unwrap()
 }
 
 /// Newton steps on the requirements, which `slsqp` has no part in.
 fn close(problem: &Problem, mut x: Vec<f64>) -> Option<Values> {
-    let columns = FOLLOWING.map(|name| place(problem, name));
+    let columns = FOLLOWING.map(place);
     let requirements = problem.aircraft(&x).ok()?.requirements;
     let rows = HELD.map(|name| requirements.iter().position(|r| r.name == name).unwrap());
     for _ in 0..20 {
@@ -413,14 +412,14 @@ fn a_small_case_matches_brute_force() {
     let mut centre = problem.solve(start).unwrap().x;
     // A little room, so that the given dimensions do not decide the answer.
     for (name, room) in [
-        ("tail span", 0.05),
-        ("body length", 0.05),
-        ("boom diameter", 0.05),
-        ("motor torque constant", -0.05),
+        ("tail_span", 0.05),
+        ("body_length", 0.05),
+        ("boom_diameter", 0.05),
+        ("torque_constant", -0.05),
     ] {
-        centre[place(&problem, name)] += room;
+        centre[place(name)] += room;
     }
-    let free = ["wing span", "wing thickness"].map(|name| place(&problem, name));
+    let free = ["wing_span", "wing_thickness"].map(place);
 
     const STEPS: i32 = 6;
     let grid: Vec<Vec<f64>> = (-STEPS..=STEPS)
@@ -439,7 +438,7 @@ fn a_small_case_matches_brute_force() {
         .map(|values| values.objective.exp())
         .fold(f64::INFINITY, f64::min);
 
-    let following = FOLLOWING.map(|name| place(&problem, name));
+    let following = FOLLOWING.map(place);
     for (index, x) in centre.iter().enumerate() {
         if !following.contains(&index) && !free.contains(&index) {
             problem.bounds[index] = (*x, *x);
@@ -522,7 +521,7 @@ fn gradients_of_the_whole_aircraft_match_numerical_differences() {
             );
             let slopes = [vec![values.objective_gradient], values.constraint_gradients].concat();
             let here = at(&point);
-            for (index, variable) in problem.variables.iter().enumerate() {
+            for (index, unknown) in NAMES.iter().enumerate() {
                 let moved = |step: f64| {
                     let mut x = point.clone();
                     x[index] += step;
@@ -538,11 +537,95 @@ fn gradients_of_the_whole_aircraft_match_numerical_differences() {
                     let slack = SLACK * (1.0 + slope.abs());
                     assert!(
                         (low - slack..=high + slack).contains(&slope),
-                        "{name} with {}: {slope} is not in {low} to {high}",
-                        variable.name
+                        "{name} with {unknown}: {slope} is not in {low} to {high}"
                     );
                 }
             }
         }
     }
+}
+
+/// A given span holds, and the rest adapts. A little shorter or longer than the best is
+/// heavier, and the best itself changes nothing.
+#[test]
+#[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
+fn a_fixed_span_holds_and_the_rest_adapts() {
+    let free = lightest(&brief(), 4);
+    let best = free.unknowns.wing_span;
+    let spans = [0.8, 1.0, 1.2].map(|share| best * share);
+    let briefs = spans.map(|span| {
+        let mut brief = brief();
+        brief.fixed.wing_span = Some(span);
+        brief
+    });
+    let sized = sweep(&briefs, Concept::default(), &models(), 4).unwrap();
+    let masses: Vec<f64> = sized
+        .iter()
+        .zip(spans)
+        .map(|(outcome, span)| {
+            let Outcome::Solved(aircraft) = outcome else {
+                panic!("no aircraft with a span of {span} m");
+            };
+            assert_eq!(aircraft.design.wing.surface.span, span);
+            assert!(aircraft.requirements.iter().all(|r| r.excess < 1e-6));
+            aircraft.masses.total()
+        })
+        .collect();
+    println!("{spans:.2?} m, {masses:.3?} kg");
+    assert!((masses[1] / free.masses.total() - 1.0).abs() < 1e-5);
+    assert!(masses[0] > masses[1] && masses[2] > masses[1]);
+}
+
+/// The expected mass is that of a fresh search at the longest distance.
+#[test]
+#[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
+fn a_sweep_finds_the_aircraft_that_a_fresh_search_finds() {
+    let concept = Concept {
+        lift: Lift::Flapped,
+        motors: Motors::Two,
+        ..Concept::default()
+    };
+    let briefs = [100e3, 110e3, 120e3].map(|distance| Brief {
+        mission: Mission {
+            distance,
+            ..brief().mission
+        },
+        style: Style {
+            wing: WingStyle::WoodRibs,
+            tail: TailStyle::Film,
+            body: BodyStyle::WoodFrame,
+            landing_gear: true,
+        },
+        ..brief()
+    });
+    let sized = sweep(&briefs, concept, &models(), 2).unwrap();
+    let Some(Outcome::Solved(farthest)) = sized.last() else {
+        panic!("no aircraft at the longest distance");
+    };
+    let mass = farthest.masses.total();
+    assert!((mass - 8.597).abs() < 0.01, "{mass}");
+}
+
+/// The numbers that sizing gives back describe the whole aircraft.
+#[test]
+fn an_aircraft_can_be_made_again_from_its_unknowns() {
+    let (models, brief) = (models(), brief());
+    let concept = Concept::default();
+    let problem = Problem::new(&brief, concept, &models).unwrap();
+    let aircraft = problem
+        .aircraft(&problem.starting_points(1).unwrap()[0])
+        .unwrap();
+    let again = evaluate(&brief, concept, &models, &aircraft.unknowns).unwrap();
+    assert_eq!(aircraft, again);
+}
+
+#[test]
+fn a_fixed_number_outside_the_models_is_an_error() {
+    let mut brief = brief();
+    brief.fixed.wing_span = Some(20.0);
+    let error = size(&brief, Concept::default(), &models(), 1).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "`wing_span` can be fixed from 0.8 to 12, and not at 20"
+    );
 }

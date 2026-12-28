@@ -13,7 +13,7 @@
 //! use mainspar::material::Properties;
 //! use mainspar::mission::{Mission, Payload, Rules};
 //! use mainspar::power::PowerModel;
-//! use mainspar::sizing::{Avionics, Brief, Models, Outcome, size};
+//! use mainspar::sizing::{Avionics, Brief, Models, Outcome, Unknowns, size};
 //! use mainspar::structure::{BodyStyle, Style, TailStyle, WingStyle};
 //! use mainspar::updates::MassUpdates;
 //!
@@ -48,6 +48,7 @@
 //!         flap_mass: 0.08,
 //!     },
 //!     battery_voltage: 25.2,
+//!     fixed: Unknowns::default(),
 //!     updates: MassUpdates::default(),
 //! };
 //! let models = Models {

@@ -20,6 +20,7 @@ pub use brief::{Avionics, Brief};
 pub(crate) use problem::Problem;
 pub use requirements::{Kind, Measure, Requirement};
 pub(crate) use search::Found;
+pub use unknowns::Unknowns;
 
 use crate::aero::{AeroError, Aerodynamics};
 use crate::design::Concept;
@@ -37,6 +38,13 @@ pub enum SizingError {
     Property(#[from] PropertyError),
     #[error(transparent)]
     Brief(#[from] BriefError),
+    #[error("`{name}` can be fixed from {low} to {high}, and not at {value}")]
+    FixedOutOfRange {
+        name: &'static str,
+        value: f64,
+        low: f64,
+        high: f64,
+    },
     #[error("the wing makes no lift in cruise")]
     NoLift,
     #[error("no starting point has a value. The last one failed because {0}")]
@@ -61,11 +69,46 @@ pub fn size(
     models: &Models,
     starts: usize,
 ) -> Result<Outcome, SizingError> {
-    let problem = Problem::new(brief, concept, models)?;
-    Ok(match problem.search(starts)? {
-        Found::Lightest(x) => Outcome::Solved(Box::new(problem.aircraft(&x)?)),
-        Found::Nothing { limiting, .. } => Outcome::DoesNotClose { limiting },
-    })
+    Problem::new(brief, concept, models)?.size(starts)
+}
+
+/// Sizes one aircraft for each brief, such as briefs with a longer and longer wing.
+///
+/// Each search starts from the aircraft before it, which is faster than [`size`]. So put
+/// the briefs in an order in which the aircraft changes little by little.
+pub fn sweep(
+    briefs: &[Brief],
+    concept: Concept,
+    models: &Models,
+    starts: usize,
+) -> Result<Vec<Outcome>, SizingError> {
+    let mut last: Option<Unknowns<f64>> = None;
+    briefs
+        .iter()
+        .map(|brief| {
+            let problem = Problem::new(brief, concept, models)?;
+            let near = last.and_then(|last| problem.search_near(&problem.nearest(&last)));
+            let outcome = match near {
+                Some(best) => Outcome::Solved(Box::new(problem.aircraft(&best.x)?)),
+                None => problem.size(starts)?,
+            };
+            if let Outcome::Solved(aircraft) = &outcome {
+                last = Some(aircraft.unknowns);
+            }
+            Ok(outcome)
+        })
+        .collect()
+}
+
+/// Works one aircraft through the mission as it is, and changes nothing. Its requirements
+/// tell what it misses.
+pub fn evaluate(
+    brief: &Brief,
+    concept: Concept,
+    models: &Models,
+    unknowns: &Unknowns<f64>,
+) -> Result<Aircraft, SizingError> {
+    Problem::new(brief, concept, models)?.evaluate(unknowns)
 }
 
 #[cfg(test)]
