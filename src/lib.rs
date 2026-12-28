@@ -75,6 +75,7 @@ mod optimize;
 mod parallel;
 pub mod power;
 pub mod sizing;
+pub mod steps;
 pub mod structure;
 pub mod study;
 pub mod updates;

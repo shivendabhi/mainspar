@@ -117,7 +117,7 @@ impl Problem<'_> {
     ///
     /// Drag has a valley at each end of the camber range, because laminar flow is
     /// lost suddenly in between. One search does not cross from one to the other.
-    pub(super) fn solve(&self, start: &[f64]) -> Option<Minimum> {
+    pub(crate) fn solve(&self, start: &[f64]) -> Option<Minimum> {
         let search =
             |start: &[f64]| minimize(|x| self.values(x), start, &self.bounds, MAX_EVALUATIONS);
         let camber = |&index: &usize| NAMES[index] == "wing_camber";

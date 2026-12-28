@@ -1,5 +1,7 @@
 //! The numbers that sizing finds.
 
+use std::ops::{Index, IndexMut};
+
 use serde::{Deserialize, Serialize};
 
 use crate::Scalar;
@@ -22,6 +24,21 @@ macro_rules! unknowns {
         impl<T> Unknowns<T> {
             pub(crate) fn from_array([$($field),*]: [T; COUNT]) -> Self {
                 Self { $($field),* }
+            }
+
+            /// The value of the field that has this name.
+            pub fn get(&self, name: &str) -> Option<&T> {
+                match name {
+                    $(stringify!($field) => Some(&self.$field),)*
+                    _ => None,
+                }
+            }
+
+            pub fn get_mut(&mut self, name: &str) -> Option<&mut T> {
+                match name {
+                    $(stringify!($field) => Some(&mut self.$field),)*
+                    _ => None,
+                }
             }
 
             pub(crate) fn into_array(self) -> [T; COUNT] {
@@ -67,6 +84,23 @@ unknowns! {
     /// Pitch divided by diameter.
     propeller_pitch,
     battery_mass,
+}
+
+/// `unknowns["wing_span"]` is `unknowns.wing_span`. It panics on a name that is not a field.
+impl<T> Index<&str> for Unknowns<T> {
+    type Output = T;
+
+    fn index(&self, name: &str) -> &T {
+        self.get(name)
+            .unwrap_or_else(|| panic!("no unknown is named `{name}`"))
+    }
+}
+
+impl<T> IndexMut<&str> for Unknowns<T> {
+    fn index_mut(&mut self, name: &str) -> &mut T {
+        self.get_mut(name)
+            .unwrap_or_else(|| panic!("no unknown is named `{name}`"))
+    }
 }
 
 /// The range of one unknown, and how the optimizer sees it.
