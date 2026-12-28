@@ -111,6 +111,8 @@ It leaves these subjects out:
 - takeoff and landing distance, turns, and descent
 - loss of a motor in flight
 - flutter, fatigue, and the way that a bending wing softens a gust
+- control reversal, where a twisting wing cancels the effect of its ailerons
+- skins with stiffeners, metal structures, and 3D-printed parts
 - vertical takeoff
 - loss of battery capacity from cold, age, or high current
 - the choice of a motor, battery, or propeller from a catalogue. These parts can have any size
