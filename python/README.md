@@ -1,6 +1,6 @@
 # mainspar for Python
 
-This package sizes small battery aircraft for a mission and compares concepts.
+This package sizes small battery aircraft for a mission, and compares concepts.
 
 ## Install the package
 

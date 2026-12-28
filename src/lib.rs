@@ -4,8 +4,12 @@
 //!
 //! Describe the mission in a [`Brief`](sizing::Brief). Then use one of these functions:
 //!
-//! - [`sizing::size`] finds the lightest aircraft of one concept.
+//! - [`sizing::size`] finds the best aircraft of one concept, and [`sizing::sweep`] does so
+//!   for a list of briefs.
+//! - [`steps::walk`] arrives at an aircraft one decision at a time.
 //! - [`study::compare`] sizes several concepts and ranks them, with 90% ranges.
+//! - [`study::sensitivities`] says how much each number that went in matters.
+//! - [`corrections::refine`] corrects the models with better numbers.
 //!
 //! ```no_run
 //! use mainspar::aero::{Aerodynamics, Grid};

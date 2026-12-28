@@ -68,7 +68,7 @@ const SMALLEST_LEAD: f64 = 0.01;
 pub struct Contender {
     pub entry: Entry,
     pub aircraft: Aircraft,
-    /// The takeoff mass or the score, whichever the [`Goal`](crate::goal::Goal) asks for,
+    /// The takeoff mass or the score, whichever the [`Goal`] asks for,
     /// with its 90% range. When the concept may not be able to fly the mission, the high end
     /// of the mass is infinite, or the low end of the score is zero.
     pub merit: Estimate,

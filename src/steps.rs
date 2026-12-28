@@ -101,7 +101,7 @@ impl Decision {
 }
 
 /// Walks from `guesses` to an aircraft of one concept. `starts` is that of
-/// [`size`](crate::sizing::size).
+/// [`size`].
 pub fn walk(
     brief: &Brief,
     concept: Concept,
