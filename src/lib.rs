@@ -87,6 +87,7 @@ pub mod material;
 pub mod mission;
 mod optimize;
 mod parallel;
+pub mod parts;
 pub mod power;
 pub mod sizing;
 pub mod steps;

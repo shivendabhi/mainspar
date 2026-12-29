@@ -90,6 +90,16 @@ impl WingStyle {
         (thinnest, 10.0 * thinnest)
     }
 
+    /// From one skin that you can build to the next. One more layer of carbon, on both faces of
+    /// a nose box, or a balsa sheet that is 1/32 in thicker.
+    pub(crate) fn skin_step(self) -> f64 {
+        let (thinnest, _) = self.skin_range();
+        match self {
+            Self::WoodRibs => 0.5 * thinnest,
+            Self::CarbonSparRibs | Self::Shell => thinnest,
+        }
+    }
+
     fn construction(self, properties: &Properties) -> Result<SurfaceConstruction, PropertyError> {
         let film = film(properties)?;
         let ribs = Some(wood_ribs(properties)?);

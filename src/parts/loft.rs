@@ -1,0 +1,253 @@
+//! Solids that run in straight lines from one section of the wing to the next.
+
+pub(super) type Point = [f64; 2];
+
+/// One smooth edge of a section, from its first point to its last.
+///
+/// These are the control points of a cubic B-spline with two knots at each joint. Two edges
+/// with as many points can be blended point by point, and so can the curves.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct Edge(pub Vec<Point>);
+
+impl Edge {
+    /// A smooth curve through at least three points at equal steps of some parameter.
+    pub fn through(points: &[Point]) -> Self {
+        let last = points.len() - 1;
+        let slope = |i: usize| -> Point {
+            [0, 1].map(|k| {
+                let p = |i: usize| points[i][k];
+                match i {
+                    0 => 0.5 * (4.0 * p(1) - 3.0 * p(0) - p(2)),
+                    i if i == last => 0.5 * (3.0 * p(i) - 4.0 * p(i - 1) + p(i - 2)),
+                    i => 0.5 * (p(i + 1) - p(i - 1)),
+                }
+            })
+        };
+        let beside = |i: usize, share: f64| -> Point {
+            let slope = slope(i);
+            [0, 1].map(|k| points[i][k] + share * slope[k])
+        };
+        let mut control = vec![points[0]];
+        for i in 0..last {
+            control.extend([beside(i, 1.0 / 3.0), beside(i + 1, -1.0 / 3.0)]);
+        }
+        control.push(points[last]);
+        Self(control)
+    }
+
+    pub fn line(from: Point, to: Point) -> Self {
+        let part = |share: f64| [0, 1].map(|k| from[k] + share * (to[k] - from[k]));
+        Self(vec![from, part(1.0 / 3.0), part(2.0 / 3.0), to])
+    }
+
+    pub fn reversed(mut self) -> Self {
+        self.0.reverse();
+        self
+    }
+
+    pub fn moved(&self, by: impl Fn(Point) -> Point) -> Self {
+        Self(self.0.iter().map(|&point| by(point)).collect())
+    }
+
+    pub fn start(&self) -> Point {
+        self.0[0]
+    }
+
+    pub fn end(&self) -> Point {
+        self.0[self.0.len() - 1]
+    }
+
+    pub fn is_line(&self) -> bool {
+        self.0.len() == 4
+    }
+
+    /// Integral along the edge of `f` of a point and the step to the next one.
+    fn integral(&self, f: impl Fn(Point, Point) -> f64) -> f64 {
+        /// Gauss points and weights from 0 to 1, exact up to the ninth power.
+        const GAUSS: [[f64; 2]; 5] = [
+            [0.046910077030668, 0.118463442528095],
+            [0.230765344947158, 0.239314335249683],
+            [0.5, 0.284444444444444],
+            [0.769234655052842, 0.239314335249683],
+            [0.953089922969332, 0.118463442528095],
+        ];
+        let control = &self.0;
+        let pieces = control.len() / 2 - 1;
+        let joint = |i: usize| match i {
+            0 => self.start(),
+            i if i == pieces => self.end(),
+            i => mean(control[2 * i], control[2 * i + 1]),
+        };
+        let mut total = 0.0;
+        for i in 0..pieces {
+            let bezier = [
+                joint(i),
+                control[2 * i + 1],
+                control[2 * i + 2],
+                joint(i + 1),
+            ];
+            for [t, weight] in GAUSS {
+                let s = 1.0 - t;
+                let sum = |factors: [f64; 4]| -> Point {
+                    [0, 1].map(|k| (0..4).map(|j| factors[j] * bezier[j][k]).sum())
+                };
+                let place = sum([s * s * s, 3.0 * s * s * t, 3.0 * s * t * t, t * t * t]);
+                let step = sum([
+                    -3.0 * s * s,
+                    3.0 * s * (s - 2.0 * t),
+                    3.0 * t * (2.0 * s - t),
+                    3.0 * t * t,
+                ]);
+                total += weight * f(place, step);
+            }
+        }
+        total
+    }
+}
+
+fn mean(a: Point, b: Point) -> Point {
+    [0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])]
+}
+
+/// Joins edges to a loop, with a line across each gap.
+pub(super) fn closed(edges: Vec<Edge>) -> Vec<Edge> {
+    let mut all: Vec<Edge> = Vec::new();
+    let first = edges[0].start();
+    for edge in edges {
+        if let Some(last) = all.last().map(Edge::end) {
+            all.extend(gap(last, edge.start()));
+        }
+        all.push(edge);
+    }
+    all.extend(gap(all[all.len() - 1].end(), first));
+    all
+}
+
+fn gap(from: Point, to: Point) -> Option<Edge> {
+    /// In metres.
+    const TOUCHING: f64 = 1e-9;
+    let distance = (to[0] - from[0]).hypot(to[1] - from[1]);
+    (distance > TOUCHING).then(|| Edge::line(from, to))
+}
+
+/// A cut through a solid at one distance `y` from the middle of the wing. Points are x aft and
+/// z up.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct Section {
+    pub y: f64,
+    /// Closed loops with the solid on their left. The first is the outside, and the others are
+    /// holes.
+    pub loops: Vec<Vec<Edge>>,
+}
+
+impl Section {
+    /// Area, and the integrals of x and z over it.
+    pub fn moments(&self) -> [f64; 3] {
+        let edges = || self.loops.iter().flatten();
+        [
+            edges().map(|edge| edge.integral(|p, d| p[0] * d[1])).sum(),
+            edges()
+                .map(|edge| edge.integral(|p, d| 0.5 * p[0] * p[0] * d[1]))
+                .sum(),
+            edges()
+                .map(|edge| edge.integral(|p, d| -0.5 * p[1] * p[1] * d[0]))
+                .sum(),
+        ]
+    }
+
+    fn halfway(&self, other: &Self) -> Self {
+        let between =
+            |a: &Edge, b: &Edge| Edge(a.0.iter().zip(&b.0).map(|(a, b)| mean(*a, *b)).collect());
+        let loops = self.loops.iter().zip(&other.loops);
+        Self {
+            y: 0.5 * (self.y + other.y),
+            loops: loops
+                .map(|(a, b)| a.iter().zip(b).map(|(a, b)| between(a, b)).collect())
+                .collect(),
+        }
+    }
+}
+
+/// A solid through sections with the same loops and edges, in the order of `y`.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct Loft(pub Vec<Section>);
+
+impl Loft {
+    /// Volume, and the centre of gravity as x, y, z.
+    pub fn volume(&self) -> (f64, [f64; 3]) {
+        let mut sums = [0.0; 4];
+        for pair in self.0.windows(2) {
+            // Simpson's rule is exact here. Points move in straight lines, so the area changes
+            // with the square of the distance, and the other integrals with its cube.
+            let width = (pair[1].y - pair[0].y) / 6.0;
+            for (section, weight) in [
+                (&pair[0], 1.0),
+                (&pair[0].halfway(&pair[1]), 4.0),
+                (&pair[1], 1.0),
+            ] {
+                let [area, x, z] = section.moments();
+                for (sum, value) in sums.iter_mut().zip([area, x, area * section.y, z]) {
+                    *sum += width * weight * value;
+                }
+            }
+        }
+        let [volume, x, y, z] = sums;
+        (volume, [x / volume, y / volume, z / volume])
+    }
+
+    /// The same solid on the other side of the wing.
+    pub fn mirrored(&self) -> Self {
+        let sections = self.0.iter().rev().cloned();
+        Self(
+            sections
+                .map(|section| Section {
+                    y: -section.y,
+                    ..section
+                })
+                .collect(),
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn square(y: f64, side: f64) -> Section {
+        let corners = [[0.0, 0.0], [side, 0.0], [side, side], [0.0, side]];
+        let edges = (0..4).map(|i| Edge::line(corners[i], corners[(i + 1) % 4]));
+        Section {
+            y,
+            loops: vec![edges.collect()],
+        }
+    }
+
+    /// A pyramid of height 3 on a square of side 2, without its upper half.
+    #[test]
+    fn a_cut_pyramid_has_its_exact_volume_and_centre() {
+        let (volume, centre) = Loft(vec![square(0.0, 2.0), square(1.5, 1.0)]).volume();
+        assert!((volume - 3.5).abs() < 1e-12, "{volume}");
+        // Of the whole, 4 at 0.75, less the tip, 0.5 at 1.875.
+        assert!((centre[1] - (4.0 * 0.75 - 0.5 * 1.875) / 3.5).abs() < 1e-12);
+        let (left, other) = Loft(vec![square(0.0, 2.0), square(1.5, 1.0)])
+            .mirrored()
+            .volume();
+        assert!((left - volume).abs() < 1e-12 && (other[1] + centre[1]).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_smooth_edge_follows_a_circle() {
+        let points: Vec<_> = (0..=40)
+            .map(|i| (f64::from(i) * std::f64::consts::PI / 40.0).sin_cos())
+            .map(|(sin, cos)| [cos, sin])
+            .collect();
+        let half = closed(vec![Edge::through(&points)]);
+        let [area, x, z] = Section {
+            y: 0.0,
+            loops: vec![half],
+        }
+        .moments();
+        assert!((area - std::f64::consts::FRAC_PI_2).abs() < 1e-5, "{area}");
+        assert!(x.abs() < 1e-9 && (z - 2.0 / 3.0).abs() < 1e-5, "{x} {z}");
+    }
+}
