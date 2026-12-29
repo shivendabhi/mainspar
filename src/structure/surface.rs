@@ -87,6 +87,16 @@ pub struct SurfaceLoads<T> {
     pub bending_stiffness: T,
 }
 
+/// Parts of a surface, as its lines in the mass list name them after the surface.
+pub(crate) const SPAR: &str = "spar";
+pub(crate) const RIBS: &str = "ribs";
+pub(crate) const FOAM_CORE: &str = "foam core";
+
+/// Centre of the airfoil section behind the quarter chord, divided by chord.
+const SECTION_CENTRE: f64 = 0.17;
+/// Of a part that covers the whole chord.
+const MID_CHORD: f64 = 0.25;
+
 /// Mass items for a surface with its quarter chord at `quarter_chord`. The laminate of its
 /// sized skin is `skin_thickness` thick.
 pub fn surface_items<T: Scalar>(
@@ -110,7 +120,7 @@ pub fn surface_items<T: Scalar>(
     if let Some(spar) = &construction.spar {
         let skin = skin.map(|skin| (skin, skin.second_moment(airfoil, skin_thickness)));
         let mass = SizedSpar::new(spar, skin, surface, loads).mass();
-        items.push(item("spar", mass, 0.0));
+        items.push(item(SPAR, mass, 0.0));
         if construction.spar_joints > 0.0 {
             // The skin is cut where the wing comes apart, so a joint carries what a spar
             // without skin does.
@@ -122,23 +132,23 @@ pub fn surface_items<T: Scalar>(
         let count = count_at_spacing(surface.span, ribs.spacing);
         let mass =
             section_area(surface, airfoil) * count * ribs.layup.areal_mass * ribs.solid_fraction;
-        items.push(item("ribs", mass, 0.17));
+        items.push(item(RIBS, mass, SECTION_CENTRE));
     }
     if let Some(density) = construction.foam_core {
         let mass = section_area(surface, airfoil) * surface.span * density;
-        items.push(item("foam core", mass, 0.17));
+        items.push(item(FOAM_CORE, mass, SECTION_CENTRE));
     }
     if let Some(skin) = skin {
         let mass = wetted_area(surface) * skin.areal_mass(skin_thickness) * skin.coverage;
-        items.push(item(skin.name, mass, 0.25));
+        items.push(item(skin.name, mass, MID_CHORD));
     }
     for skin in &construction.skins {
         let mass = wetted_area(surface) * skin.layup.areal_mass * skin.coverage;
-        items.push(item(skin.name, mass, 0.25));
+        items.push(item(skin.name, mass, MID_CHORD));
     }
     for strip in &construction.strips {
         let mass = surface.span * strip.linear_mass;
-        items.push(item(strip.name, mass, 0.25));
+        items.push(item(strip.name, mass, MID_CHORD));
     }
     items
 }

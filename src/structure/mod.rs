@@ -15,6 +15,7 @@ pub use flex::WingFlex;
 pub use range::mass_range;
 pub use section::{Core, SizedSkin, SkinSupport};
 pub use style::{BodyStyle, Style, TailStyle, WingStyle};
+pub(crate) use surface::{FOAM_CORE, RIBS, SPAR};
 pub use surface::{
     Ribs, Skin, Spar, SparSection, Strip, SurfaceConstruction, SurfaceLoads, surface_items,
 };

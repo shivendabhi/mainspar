@@ -4,7 +4,9 @@ use super::loft::{Edge, Loft, Point, Section, closed};
 use super::profile::{Profile, Side, bisect};
 use super::{CapSize, PartsError, ROUNDING, STRETCHES, WingPart, WingParts};
 use crate::sizing::{Aircraft, Brief, SizingError};
-use crate::structure::{Core, Ribs, SkinSupport, SparSection, SurfaceConstruction, WingStyle};
+use crate::structure::{
+    Core, FOAM_CORE, RIBS, Ribs, SPAR, SkinSupport, SparSection, SurfaceConstruction, WingStyle,
+};
 
 /// A sheet that a part is cut from or laid up with.
 struct Sheet {
@@ -278,7 +280,7 @@ impl<'a> Layout<'a> {
             let solid = self.along(&self.places(), |distance| {
                 Ok(vec![self.cap(side, &cut(distance))])
             })?;
-            parts.extend(self.pair(name, "wing spar", self.cap_density, solid));
+            parts.extend(self.pair(name, &wing(SPAR), self.cap_density, solid));
         }
         for (stretch, layers) in self.webs.iter().enumerate() {
             let places = &self.places()[stretch..=stretch + 1];
@@ -289,7 +291,7 @@ impl<'a> Layout<'a> {
                     Ok(vec![self.web_loop(&cut(distance), ends)])
                 })?;
                 let name = format!("web{} {}", sheet.name, stretch + 1);
-                parts.extend(self.pair(&name, "wing spar", sheet.density, web));
+                parts.extend(self.pair(&name, &wing(SPAR), sheet.density, web));
                 front += sheet.thickness;
             }
         }
@@ -300,7 +302,7 @@ impl<'a> Layout<'a> {
                     let core = self.filling(end, &cut(distance));
                     Ok(vec![core.ok_or(misfit("core", distance))?])
                 })?;
-                parts.extend(self.pair(name, "wing foam core", density, core));
+                parts.extend(self.pair(name, &wing(FOAM_CORE), density, core));
             }
         }
         let (ribs, rib_spacing) = self.rib_parts(&caps, &mut parts)?;
@@ -401,7 +403,7 @@ impl<'a> Layout<'a> {
     }
 
     fn skin_parts(&self, parts: &mut Vec<WingPart>) -> Result<(), PartsError> {
-        let line = format!("wing {}", self.skin_name);
+        let line = wing(self.skin_name);
         let mut inset = 0.0;
         for sheet in &self.skin {
             let ends = [inset, inset + sheet.thickness];
@@ -464,7 +466,7 @@ impl<'a> Layout<'a> {
             let ends = [-0.5, 0.5].map(|share| middle + share * self.rib_thickness);
             for (name, loops) in self.rib(&self.cut(caps, middle), ribs.solid_fraction)? {
                 let solid = Loft(ends.map(|y| self.section(middle, y, &loops)).to_vec());
-                let line = "wing ribs";
+                let line = &wing(RIBS);
                 if index == 0 {
                     parts.push(self.part(format!("middle rib {name}"), line, density, solid));
                 } else {
@@ -542,6 +544,11 @@ fn cap_between(caps: &[CapSize], distance: f64) -> CapSize {
 
 /// Least height inside a skin that foam still fills.
 const LEAST_CORE: f64 = 0.0005;
+
+/// A line of the mass list.
+fn wing(part: &str) -> String {
+    format!("wing {part}")
+}
 
 fn misfit(part: &'static str, distance: f64) -> PartsError {
     PartsError::DoesNotFit { part, distance }
