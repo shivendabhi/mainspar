@@ -1,10 +1,10 @@
 [package]
 name = "mainspar"
-version = "0.3.0"
-edition = "2024"
-rust-version = "1.93"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
 description = "Sizes small battery aircraft for a mission and compares concepts"
-license = "GPL-3.0-or-later"
+license.workspace = true
 readme = "README.md"
 publish = false
 
@@ -20,6 +20,13 @@ zephyr-vlm = { version = "=0.9.0", default-features = false }
 
 [workspace]
 members = ["python"]
+
+# The Python package takes its version from here too.
+[workspace.package]
+version = "0.3.0"
+edition = "2024"
+rust-version = "1.93"
+license = "GPL-3.0-or-later"
 
 [lints.rust]
 unsafe_code = "forbid"

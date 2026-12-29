@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "mainspar"
-version = "0.3.0"
+dynamic = ["version"]
 description = "Sizes small battery aircraft for a mission and compares concepts"
 license = "GPL-3.0-or-later"
 requires-python = ">=3.11"
