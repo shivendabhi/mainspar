@@ -9,6 +9,7 @@ methods answer different questions:
 - :meth:`Study.evaluate` works out what an aircraft of given dimensions does.
 - :meth:`Study.steps` arrives at an aircraft one decision at a time, and keeps a record.
 - :meth:`Study.sensitivities` tells how much each input matters.
+- :meth:`Study.build` turns the wing into parts, and writes them to a CAD file.
 - :meth:`Study.corrected` and :meth:`Study.refine` correct the models with better numbers.
 
 All quantities are in SI units, and angles are in radians.
@@ -31,6 +32,8 @@ __all__ = [
     "Airfoil",
     "AirfoilResult",
     "Avionics",
+    "Built",
+    "CapSize",
     "Concept",
     "Contender",
     "Correction",
@@ -54,6 +57,8 @@ __all__ = [
     "Study",
     "Style",
     "Trial",
+    "WingPart",
+    "WingParts",
     "WingPoint",
     "sweep",
 ]
@@ -485,6 +490,66 @@ class CustomAirfoil:
 
 
 @dataclass(frozen=True)
+class CapSize:
+    """One spar cap at a distance from the middle of the wing, in metres."""
+
+    distance: float
+    width: float
+    height: float
+
+
+@dataclass(frozen=True)
+class WingPart:
+    """One solid of the wing."""
+
+    name: str
+    line: str
+    """Name in ``Aircraft.masses`` of the line that the part belongs to."""
+    mass: float
+    volume: float
+    """In cubic metres."""
+    centre: tuple[float, float, float]
+    """Centre of gravity in metres from the nose, along x aft, y right, and z up."""
+
+
+@dataclass(frozen=True)
+class WingParts:
+    """The wing as parts that you can build."""
+
+    parts: list[WingPart]
+    caps: list[CapSize]
+    """At the root, at the tip, and at three places between them. The edges of a cap are
+    straight from one place to the next."""
+    web_thicknesses: list[float]
+    """Of the web between each two places, laminate and core together."""
+    ribs: int
+    rib_spacing: float | None
+    """``None`` for a wing without ribs."""
+    _step: str = field(repr=False)
+
+    @property
+    def masses(self) -> dict[str, float]:
+        """Kilograms for each line of ``Aircraft.masses`` that has parts."""
+        masses: dict[str, float] = {}
+        for part in self.parts:
+            masses[part.line] = masses.get(part.line, 0.0) + part.mass
+        return masses
+
+    def write(self, path: str | PathLike[str]) -> None:
+        """Writes every part as a solid to a STEP file, which CAD programs open."""
+        Path(path).write_text(self._step, encoding="ascii")
+
+
+@dataclass(frozen=True)
+class Built:
+    """An aircraft with real wing parts."""
+
+    aircraft: Aircraft
+    """Its mass list has the masses of the parts, and it meets every requirement."""
+    wing: WingParts
+
+
+@dataclass(frozen=True)
 class Sketch:
     """An aircraft of a few numbers, from the range equation."""
 
@@ -704,6 +769,30 @@ class Study:
             _native.sensitivities(self._case(), _concept(concept), _design(aircraft))
         )
         return None if found is None else [Sensitivity(**own) for own in found]
+
+    def build(self, concept: Concept, aircraft: Aircraft, *, rounds: int = 6) -> Built:
+        """Turns the wing of an aircraft into parts, and sizes the aircraft again with their
+        masses and with a skin and a web from stock.
+
+        It repeats this until the takeoff mass or the score stays the same, for at most
+        ``rounds``.
+        """
+        design = json.dumps(aircraft.unknowns)
+        answer = json.loads(_native.build(self._case(), _concept(concept), design, rounds))
+        wing = answer["built"]["wing"]
+        return Built(
+            aircraft=_aircraft(answer["built"]["aircraft"]),
+            wing=WingParts(
+                parts=[
+                    WingPart(**own | {"centre": tuple(own["centre"])}) for own in wing["parts"]
+                ],
+                caps=[CapSize(**own) for own in wing["caps"]],
+                web_thicknesses=wing["web_thicknesses"],
+                ribs=wing["ribs"],
+                rib_spacing=wing["rib_spacing"],
+                _step=answer["step"],
+            ),
+        )
 
     def steps(self, concept: Concept, guesses: Mapping[str, float] | None = None) -> Steps:
         """Arrives at an aircraft one decision at a time, and keeps a record of it.

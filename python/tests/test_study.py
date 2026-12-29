@@ -132,6 +132,21 @@ class StudyTest(unittest.TestCase):
         self.assertLess(steps.last.takeoff_mass, steps.first.takeoff_mass)
         self.assertEqual(steps.decisions[0].name, "wing_span")
 
+    def test_a_built_wing_has_parts_and_a_step_file(self):
+        ideal = STUDY.size(PLAIN)
+        built = STUDY.build(PLAIN, ideal)
+        self.assertAlmostEqual(built.aircraft.takeoff_mass, ideal.takeoff_mass, delta=0.05)
+        self.assertTrue(all(own.excess < 1e-6 for own in built.aircraft.requirements))
+        self.assertIn("wing skin", built.wing.masses)
+        for line, mass in built.wing.masses.items():
+            self.assertAlmostEqual(mass, built.aircraft.masses[line], delta=0.005)
+        self.assertEqual((built.wing.ribs, built.wing.rib_spacing), (0, None))
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "wing.step")
+            built.wing.write(path)
+            solids = path.read_text().count("MANIFOLD_SOLID_BREP")
+        self.assertEqual(solids, len(built.wing.parts))
+
     def test_a_score_opens_the_distance(self):
         score = Score(lambda flown: flown.distance / 1e3, distance=(20e3, 500e3))
         mission = replace(STUDY.mission, max_takeoff_mass=8.0)

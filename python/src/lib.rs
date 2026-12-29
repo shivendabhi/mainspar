@@ -12,6 +12,7 @@ use mainspar::goal::{Flown, Goal, Range, Score};
 use mainspar::mass::SourceId;
 use mainspar::material::{Estimate, Properties};
 use mainspar::mission::{Mission, Rules};
+use mainspar::parts::{self, PartsError};
 use mainspar::power::PowerModel;
 use mainspar::sizing::{self, Avionics, Brief, Models, NAMES, SizingError, Unknowns};
 use mainspar::steps::{self, Guesses};
@@ -36,6 +37,15 @@ impl From<PyErr> for Stop {
 impl From<Stop> for PyErr {
     fn from(stop: Stop) -> Self {
         stop.0
+    }
+}
+
+impl From<PartsError> for Stop {
+    fn from(error: PartsError) -> Self {
+        match error {
+            PartsError::Sizing(error) => error.into(),
+            _ => Self(PyValueError::new_err(error.to_string())),
+        }
     }
 }
 
@@ -465,6 +475,24 @@ fn walk(
     })
 }
 
+#[pyfunction]
+fn build(
+    py: Python<'_>,
+    case: Case,
+    concept: &str,
+    design: &str,
+    rounds: usize,
+) -> Result<String, Stop> {
+    let raised = Raised::default();
+    let concept = parse::<ConceptInput>(concept)?.concept()?;
+    let (brief, design) = (brief(case, &raised)?, complete(parse(design)?)?);
+    raised.run(py, |models| {
+        let ideal = sizing::evaluate(&brief, concept, models, &design)?;
+        let built = parts::build(&brief, concept, models, &ideal, rounds)?;
+        Ok(json!({ "built": value(&built), "step": built.wing.step() }))
+    })
+}
+
 /// `numbers` takes a design as JSON, and returns [`Numbers`] as JSON.
 #[pyfunction]
 fn refine(
@@ -500,6 +528,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(compare, module)?)?;
     module.add_function(wrap_pyfunction!(sweep, module)?)?;
     module.add_function(wrap_pyfunction!(evaluate, module)?)?;
+    module.add_function(wrap_pyfunction!(build, module)?)?;
     module.add_function(wrap_pyfunction!(sensitivities, module)?)?;
     module.add_function(wrap_pyfunction!(walk, module)?)?;
     module.add_function(wrap_pyfunction!(refine, module)?)
