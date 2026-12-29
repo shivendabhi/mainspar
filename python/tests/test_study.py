@@ -70,6 +70,8 @@ class StudyTest(unittest.TestCase):
         self.assertGreater(slopes["distance"], 0.0)
         self.assertLess(slopes["battery.energy_per_mass"], 0.0)
         self.assertFalse(plain.ties)
+        alone = STUDY.sensitivities(PLAIN, aircraft)
+        self.assertEqual(alone[0].name, plain.sensitivities[0].name)
 
     def test_sizing_keeps_a_fixed_span_and_an_aircraft_can_be_flown_again(self):
         studies = [replace(STUDY, fixed={"wing_span": span}) for span in (2.6, 3.0, 3.4)]
@@ -94,6 +96,8 @@ class StudyTest(unittest.TestCase):
         self.assertAlmostEqual(wing.surface.thickness_ratio, airfoil.thickness)
         with self.assertRaisesRegex(ValueError, "the outline of `Half` has 10 points"):
             Airfoil("Half", points[:10])
+        # Lists, as other programs give them, make the same airfoil.
+        self.assertEqual(hash(Airfoil("Own", [list(at) for at in airfoil.outline])), hash(airfoil))
 
     def test_airfoils_are_ranked_or_not_judged(self):
         thin = Airfoil("thin", _outline(camber=0.025, thickness=0.10))

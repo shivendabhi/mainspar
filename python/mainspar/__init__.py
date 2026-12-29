@@ -6,6 +6,8 @@ methods answer different questions:
 - :meth:`Study.solve` compares concepts, with a 90% range for each.
 - :meth:`Study.size` finds the best aircraft of one concept, and :func:`sweep` does so for
   a list of studies.
+- :meth:`Study.airfoils` ranks airfoils for one concept, and :meth:`Study.custom_airfoil`
+  changes one a little.
 - :meth:`Study.evaluate` works out what an aircraft of given dimensions does.
 - :meth:`Study.steps` arrives at an aircraft one decision at a time, and keeps a record.
 - :meth:`Study.sensitivities` tells how much each input matters.
@@ -142,7 +144,9 @@ class Airfoil:
     """Greatest thickness, divided by chord."""
 
     def __post_init__(self) -> None:
-        camber, thickness = _native.proportions(self.name, self.outline)
+        outline = tuple((float(x), float(y)) for x, y in self.outline)
+        camber, thickness = _native.proportions(self.name, outline)
+        object.__setattr__(self, "outline", outline)
         object.__setattr__(self, "camber", camber)
         object.__setattr__(self, "thickness", thickness)
 
@@ -153,7 +157,8 @@ class Airfoil:
         return cls(*_native.parse_dat(Path(path).read_text(encoding="utf-8", errors="replace")))
 
     def write(self, path: str | PathLike[str]) -> None:
-        """Writes the name and the outline to a coordinate file."""
+        """Writes the name and the outline to a coordinate file, which has no place for
+        ``lift_limit``."""
         points = (f"{x:.6f} {y:.6f}\n" for x, y in self.outline)
         Path(path).write_text(f"{self.name}\n{''.join(points)}", encoding="utf-8")
 
@@ -161,7 +166,7 @@ class Airfoil:
         limit = self.lift_limit
         return {
             "name": self.name,
-            "outline": list(self.outline),
+            "outline": self.outline,
             "lift_limit": None if limit is None else limit._input(),
         }
 
@@ -449,10 +454,10 @@ class RankedAirfoil:
     ties: bool
     """Whether the airfoil may be as good as the best. It is then behind by less than errors of
     10% in the drag of the airfoil and in its greatest lift are worth."""
-    merit_at_low_reynolds: float | None
+    merit_at_low_reynolds: float | None = None
     """For an airfoil that ties, ``merit`` when the wing and tail act as they do at 70% of their
     Reynolds number. ``None`` when that gives no aircraft."""
-    merit_when_rough: float | None
+    merit_when_rough: float | None = None
     """The same with turbulent flow from 5% of the chord, as on a rough or dirty surface."""
 
 
@@ -707,7 +712,7 @@ class Study:
                     behind=own["behind"],
                     points=[WingPoint(**point) for point in own["points"]],
                     ties=own["tie"] is not None,
-                    **(own["tie"] or dict.fromkeys(_TIE)),
+                    **(own["tie"] or {}),
                 )
                 for own in found["ranked"]
             ],
@@ -776,8 +781,9 @@ class Study:
 
         It repeats this until the takeoff mass or the score stays the same.
         """
-        design = json.dumps(aircraft.unknowns)
-        answer = json.loads(_native.build(self._case(), _concept(concept), design))
+        answer = json.loads(
+            _native.build(self._case(), _concept(concept), _design(aircraft))
+        )
         wing = answer["built"]["wing"]
         return Built(
             aircraft=_aircraft(answer["built"]["aircraft"]),
@@ -869,6 +875,8 @@ class Study:
 
         The result is the aircraft of each round, and the corrected study.
         """
+        if rounds < 1:
+            raise ValueError("refine needs at least one round")
         study = self
 
         def answer(design: str) -> str:
@@ -890,13 +898,10 @@ class Study:
 
     def _case(self) -> tuple[str, Callable[..., float] | None]:
         """The study as the native module takes it: JSON, and the formula of the score."""
-        score = self.score
+        brief, score = json.dumps(self._brief(), allow_nan=False), self.score
         if score is None:
-            return json.dumps(self._brief(), allow_nan=False), None
-        return (
-            json.dumps(self._brief(), allow_nan=False),
-            lambda **flown: score.formula(Flown(**flown)),
-        )
+            return brief, None
+        return brief, lambda **flown: score.formula(Flown(**flown))
 
     def _brief(self) -> dict[str, Any]:
         mission = asdict(self.mission)
@@ -931,7 +936,8 @@ def sweep(studies: Sequence[Study], concept: Concept) -> list[Aircraft | NoAircr
     """Sizes one aircraft for each study, such as studies with a longer and longer wing.
 
     Each search starts from the aircraft before it, which is faster than :meth:`Study.size`.
-    So put the studies in an order in which the aircraft changes little by little.
+    So put the studies in an order in which the aircraft changes little by little. All of them
+    use the largest ``starts`` among them.
     """
     if not studies:
         return []
@@ -942,7 +948,6 @@ def sweep(studies: Sequence[Study], concept: Concept) -> list[Aircraft | NoAircr
 
 
 _GENERIC = "NACA four-digit"
-_TIE = ("merit_at_low_reynolds", "merit_when_rough")
 
 
 def _concept(concept: Concept) -> str:

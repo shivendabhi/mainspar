@@ -44,7 +44,9 @@ impl From<PartsError> for Stop {
     fn from(error: PartsError) -> Self {
         match error {
             PartsError::Sizing(error) => error.into(),
-            _ => Self(PyValueError::new_err(error.to_string())),
+            PartsError::DoesNotFit { .. } | PartsError::MassGiven(_) | PartsError::NoAircraft => {
+                Self(PyValueError::new_err(error.to_string()))
+            }
         }
     }
 }
@@ -63,7 +65,11 @@ impl From<SizingError> for Stop {
             | SizingError::NoCustomAirfoil(_)
             | SizingError::NotADesign { .. }
             | SizingError::Score => PyValueError::new_err(message),
-            _ => PyRuntimeError::new_err(message),
+            SizingError::Aero(_)
+            | SizingError::Power(_)
+            | SizingError::Property(_)
+            | SizingError::NoLift
+            | SizingError::NoStart(_) => PyRuntimeError::new_err(message),
         })
     }
 }
@@ -192,6 +198,14 @@ fn parse<T: DeserializeOwned>(json: &str) -> PyResult<T> {
         let message = message.split(" at line ").next().unwrap_or_default();
         PyValueError::new_err(message.to_owned())
     })
+}
+
+/// What most calls start with.
+fn read(case: Case, concept: &str) -> PyResult<(Raised, Concept, Brief)> {
+    let raised = Raised::default();
+    let concept = parse::<ConceptInput>(concept)?.concept()?;
+    let brief = brief(case, &raised)?;
+    Ok((raised, concept, brief))
 }
 
 fn brief((json, formula): Case, raised: &Raised) -> PyResult<Brief> {
@@ -331,12 +345,12 @@ fn contender(study: &Study, contender: &Contender) -> Value {
         |driver: &Driver| json!([driver.input, number(driver.at_low), number(driver.at_high)]);
     json!({
         "name": contender.entry.name,
-        "aircraft": value(&contender.aircraft),
+        "aircraft": contender.aircraft,
         "merit": estimate(&contender.merit),
         "behind": estimate(&contender.behind),
         "ties": study.ties(contender),
         "drivers": contender.drivers.iter().map(driver).collect::<Vec<_>>(),
-        "sensitivities": value(&contender.sensitivities),
+        "sensitivities": contender.sensitivities,
     })
 }
 
@@ -362,9 +376,7 @@ fn airfoils(
     candidates: &str,
     starts: usize,
 ) -> Result<String, Stop> {
-    let raised = Raised::default();
-    let concept = parse::<ConceptInput>(concept)?.concept()?;
-    let brief = brief(case, &raised)?;
+    let (raised, concept, brief) = read(case, concept)?;
     let candidates = airfoil_list(candidates)?;
     raised.run(py, |models| {
         let study = study::airfoils(&brief, concept, models, &candidates, starts)?;
@@ -381,13 +393,11 @@ fn custom_airfoil(
     rivals: &str,
     starts: usize,
 ) -> Result<String, Stop> {
-    let raised = Raised::default();
-    let concept = parse::<ConceptInput>(concept)?.concept()?;
-    let brief = brief(case, &raised)?;
+    let (raised, concept, brief) = read(case, concept)?;
     let rivals = airfoil_list(rivals)?;
     raised.run(py, |models| {
         let found = study::custom_airfoil(&brief, concept, models, &rivals, starts)?;
-        Ok(json!({ "found": value(&found), "outline": found.airfoil.outline() }))
+        Ok(json!({ "found": found, "outline": found.airfoil.outline() }))
     })
 }
 
@@ -418,7 +428,7 @@ fn compare(py: Python<'_>, case: Case, concepts: &str, starts: usize) -> Result<
             "ranked": ranked.collect::<Vec<_>>(),
             "failed": study.failed.iter().map(|failure| json!({
                 "name": failure.entry.name,
-                "limiting": value(&failure.limiting),
+                "limiting": failure.limiting,
                 "flies_with": failure.flies_with,
             })).collect::<Vec<_>>(),
         }))
@@ -438,9 +448,8 @@ fn sweep(py: Python<'_>, cases: Vec<Case>, concept: &str, starts: usize) -> Resu
 
 #[pyfunction]
 fn evaluate(py: Python<'_>, case: Case, concept: &str, design: &str) -> Result<String, Stop> {
-    let raised = Raised::default();
-    let concept = parse::<ConceptInput>(concept)?.concept()?;
-    let (brief, design) = (brief(case, &raised)?, complete(parse(design)?)?);
+    let (raised, concept, brief) = read(case, concept)?;
+    let design = complete(parse(design)?)?;
     raised.run(py, |models| {
         Ok(value(sizing::evaluate(&brief, concept, models, &design)?))
     })
@@ -448,9 +457,8 @@ fn evaluate(py: Python<'_>, case: Case, concept: &str, design: &str) -> Result<S
 
 #[pyfunction]
 fn sensitivities(py: Python<'_>, case: Case, concept: &str, design: &str) -> Result<String, Stop> {
-    let raised = Raised::default();
-    let concept = parse::<ConceptInput>(concept)?.concept()?;
-    let (brief, design) = (brief(case, &raised)?, complete(parse(design)?)?);
+    let (raised, concept, brief) = read(case, concept)?;
+    let design = complete(parse(design)?)?;
     raised.run(py, |models| {
         let aircraft = sizing::evaluate(&brief, concept, models, &design)?;
         Ok(value(study::sensitivities(
@@ -467,24 +475,22 @@ fn walk(
     guesses: &str,
     starts: usize,
 ) -> Result<String, Stop> {
-    let raised = Raised::default();
-    let concept = parse::<ConceptInput>(concept)?.concept()?;
-    let (brief, guesses) = (brief(case, &raised)?, parse::<Guesses>(guesses)?);
+    let (raised, concept, brief) = read(case, concept)?;
+    let guesses: Guesses = parse(guesses)?;
     raised.run(py, |models| {
         let steps = steps::walk(&brief, concept, models, &guesses, starts)?;
-        Ok(json!({ "steps": value(&steps), "gap": steps.gap() }))
+        Ok(json!({ "steps": steps, "gap": steps.gap() }))
     })
 }
 
 #[pyfunction]
 fn build(py: Python<'_>, case: Case, concept: &str, design: &str) -> Result<String, Stop> {
-    let raised = Raised::default();
-    let concept = parse::<ConceptInput>(concept)?.concept()?;
-    let (brief, design) = (brief(case, &raised)?, complete(parse(design)?)?);
+    let (raised, concept, brief) = read(case, concept)?;
+    let design = complete(parse(design)?)?;
     raised.run(py, |models| {
         let ideal = sizing::evaluate(&brief, concept, models, &design)?;
         let built = parts::build(&brief, concept, models, &ideal)?;
-        Ok(json!({ "built": value(&built), "step": built.wing.step() }))
+        Ok(json!({ "built": built, "step": built.wing.step() }))
     })
 }
 
@@ -499,9 +505,7 @@ fn refine(
     along: Vec<String>,
     numbers: Py<PyAny>,
 ) -> Result<String, Stop> {
-    let raised = Raised::default();
-    let concept = parse::<ConceptInput>(concept)?.concept()?;
-    let brief = brief(case, &raised)?;
+    let (raised, concept, brief) = read(case, concept)?;
     let along: Vec<&str> = along.iter().map(String::as_str).collect();
     let better = |design: &Unknowns<f64>| -> Result<Vec<BetterNumber>, Stop> {
         let design = value(design).to_string();
