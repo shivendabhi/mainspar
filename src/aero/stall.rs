@@ -10,10 +10,10 @@ use std::f64::consts::PI;
 use zephyr_vlm::core::Vec3;
 
 use crate::Scalar;
+use crate::aero::airfoil::{FLAP_HINGE, Flap};
 use crate::aero::geometry::{flap_share, strip_edge, wing_sheet};
 use crate::aero::lattice::{Direction, Flow, Lattice, lift_direction};
-use crate::aero::section::{Airfoil, FLAP_HINGE, Flap};
-use crate::aero::{AeroError, Aerodynamics, Air, body, wing_airfoil};
+use crate::aero::{AeroError, Aerodynamics, Air, body, wing_section};
 use crate::design::{Design, Lift, Wing};
 
 /// The wing alone at its stall.
@@ -156,14 +156,12 @@ impl Aerodynamics {
         airspeed: f64,
     ) -> Result<Vec<T>, AeroError> {
         let strips = self.grid.wing[1];
-        let airfoil_at = |span: f64| {
+        let section_at = |span: f64, flap: Flap| {
             let chord = wing.surface.chord_at(span);
             let root = wing.surface.root_chord * wing.surface.thickness_ratio;
             let tip = wing.surface.tip_chord * tip_thickness_ratio;
-            Airfoil {
-                thickness_ratio: (root + (tip - root) * span) / chord,
-                ..wing_airfoil(wing)
-            }
+            let thickness_ratio = (root + (tip - root) * span) / chord;
+            wing.airfoil.section(wing.camber, thickness_ratio, flap)
         };
         // The limit varies slowly along the span, so three stations describe it.
         let factors = &self.factors;
@@ -176,7 +174,7 @@ impl Aerodynamics {
             for (limit, span) in limits.iter_mut().zip([0.0, 0.5, 1.0]) {
                 let chord = wing.surface.chord_at(span);
                 let reynolds = chord * (airspeed * air.density / air.viscosity);
-                *limit = self.sections.max_lift(&airfoil_at(span), flap, reynolds)? * factor;
+                *limit = self.sections.max_lift(&section_at(span, flap), reynolds)? * factor;
             }
             Ok::<_, AeroError>(limits)
         };
@@ -214,12 +212,10 @@ impl Aerodynamics {
     ) -> Result<T, AeroError> {
         /// Angle of attack in degrees, inside Bora's range with the flap up or down.
         const ANGLE: f64 = 5.0;
-        let airfoil = wing_airfoil(wing);
         let reynolds = wing.surface.mean_chord() * (airspeed * air.density / air.viscosity);
         let lift_with = |flap| {
-            let flow = self
-                .sections
-                .at_angle(&airfoil, flap, reynolds, T::from(ANGLE))?;
+            let section = wing_section(wing, flap);
+            let flow = self.sections.at_angle(&section, reynolds, T::from(ANGLE))?;
             Ok::<_, AeroError>(flow.lift)
         };
         let added = lift_with(Flap::Down)? - lift_with(Flap::Up)?;

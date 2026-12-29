@@ -3,6 +3,7 @@
 use serde::Serialize;
 
 use crate::Scalar;
+use crate::aero::Airfoil;
 use crate::design::Surface;
 use crate::loads::{larger, smaller};
 use crate::mass::MassItem;
@@ -10,9 +11,6 @@ use crate::material::{Layup, Solid};
 use crate::structure::beam::{HalfSpan, Station};
 use crate::structure::section::Section;
 use crate::structure::{Core, SizedSkin};
-
-/// Section area of a NACA four-digit airfoil, divided by thickness times chord.
-const AIRFOIL_FULLNESS: f64 = 0.685;
 
 /// Two caps that taper with the load, joined by a web, from the root to the tip.
 #[derive(Debug, Clone, PartialEq)]
@@ -94,6 +92,7 @@ pub struct SurfaceLoads<T> {
 pub fn surface_items<T: Scalar>(
     component: &str,
     surface: &Surface<T>,
+    airfoil: &Airfoil,
     construction: &SurfaceConstruction,
     skin_thickness: T,
     loads: SurfaceLoads<T>,
@@ -109,7 +108,7 @@ pub fn surface_items<T: Scalar>(
     let skin = construction.sized_skin.as_ref();
     let mut items = Vec::new();
     if let Some(spar) = &construction.spar {
-        let skin = skin.map(|skin| (skin, skin_thickness));
+        let skin = skin.map(|skin| (skin, skin.second_moment(airfoil, skin_thickness)));
         let mass = SizedSpar::new(spar, skin, surface, loads).mass();
         items.push(item("spar", mass, 0.0));
         if construction.spar_joints > 0.0 {
@@ -121,11 +120,12 @@ pub fn surface_items<T: Scalar>(
     }
     if let Some(ribs) = &construction.ribs {
         let count = count_at_spacing(surface.span, ribs.spacing);
-        let mass = section_area(surface) * count * ribs.layup.areal_mass * ribs.solid_fraction;
+        let mass =
+            section_area(surface, airfoil) * count * ribs.layup.areal_mass * ribs.solid_fraction;
         items.push(item("ribs", mass, 0.17));
     }
     if let Some(density) = construction.foam_core {
-        let mass = section_area(surface) * surface.span * density;
+        let mass = section_area(surface, airfoil) * surface.span * density;
         items.push(item("foam core", mass, 0.17));
     }
     if let Some(skin) = skin {
@@ -150,10 +150,10 @@ pub(super) fn count_at_spacing<T: Scalar>(length: T, spacing: f64) -> T {
 }
 
 /// Airfoil section area, averaged over the span.
-fn section_area<T: Scalar>(surface: &Surface<T>) -> T {
+fn section_area<T: Scalar>(surface: &Surface<T>, airfoil: &Airfoil) -> T {
     let (root, tip) = (surface.root_chord, surface.tip_chord);
     let mean_square_chord = (root * root + root * tip + tip * tip) / 3.0;
-    mean_square_chord * surface.thickness_ratio * AIRFOIL_FULLNESS
+    mean_square_chord * surface.thickness_ratio * airfoil.fullness
 }
 
 /// A spar at one distance from the root.
@@ -172,7 +172,6 @@ pub struct SparSection<T> {
 /// A spar sized for the loads on it, with or without a skin that helps.
 pub(super) struct SizedSpar<'a, T> {
     spar: &'a Spar,
-    /// With its [`SizedSkin::second_moment`].
     skin: Option<(&'a SizedSkin, T)>,
     surface: &'a Surface<T>,
     safety_factor: f64,
@@ -184,6 +183,7 @@ pub(super) struct SizedSpar<'a, T> {
 }
 
 impl<'a, T: Scalar> SizedSpar<'a, T> {
+    /// `skin` comes with its [`SizedSkin::second_moment`].
     pub fn new(
         spar: &'a Spar,
         skin: Option<(&'a SizedSkin, T)>,
@@ -193,7 +193,7 @@ impl<'a, T: Scalar> SizedSpar<'a, T> {
         let zero = T::from(0.0);
         let mut sized = Self {
             spar,
-            skin: skin.map(|(skin, thickness)| (skin, skin.second_moment(thickness))),
+            skin,
             surface,
             safety_factor: loads.safety_factor,
             limit: HalfSpan::new(surface, loads.limit),
@@ -394,12 +394,13 @@ mod tests {
             coverage: 1.0,
             stock_thickness: 0.0002,
         };
+        let second_moment = skin.second_moment(&Airfoil::generic(), 0.0002);
         let mass = |max_tip_deflection| {
             let loads = SurfaceLoads {
                 max_tip_deflection,
                 ..LOADS
             };
-            spar_mass(&caps(0.0), Some((&skin, 0.0002)), &WING, loads)
+            spar_mass(&caps(0.0), Some((&skin, second_moment)), &WING, loads)
         };
         let stiff = mass(Some(0.0503 / 2.0));
         assert_eq!(mass(None), 0.0);
@@ -470,7 +471,7 @@ mod tests {
             tip_chord: 0.1,
             ..WING
         };
-        assert!((section_area(&tapered) - 0.04333 * 0.1 * 0.685).abs() < 1e-6);
+        assert!((section_area(&tapered, &Airfoil::generic()) - 0.04333 * 0.1 * 0.685).abs() < 1e-6);
     }
 
     #[test]
@@ -492,7 +493,15 @@ mod tests {
             }],
             strips: vec![],
         };
-        let items = surface_items("wing", &WING, &construction, 0.0, LOADS, [0.0; 3]);
+        let items = surface_items(
+            "wing",
+            &WING,
+            &Airfoil::generic(),
+            &construction,
+            0.0,
+            LOADS,
+            [0.0; 3],
+        );
         // Rib: 0.685 * 0.02 * 0.2 = 2.74e-3 m2, times 0.32 kg/m2, times 11, times half.
         assert!((items[0].mass - 4.822e-3).abs() < 1e-6);
         // Foam: 2.74e-3 m2 over 2 m at 15 kg/m3.

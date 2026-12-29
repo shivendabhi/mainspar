@@ -5,7 +5,7 @@ use nalgebra::{SMatrix, SVector};
 use super::search::MAX_EVALUATIONS;
 use super::unknowns::NAMES;
 use super::*;
-use crate::aero::Grid;
+use crate::aero::{Airfoil, Grid};
 use crate::design::{Lift, Motors, TailShape};
 use crate::fixtures::{brief, models};
 use crate::goal::{Goal, Score};
@@ -605,7 +605,7 @@ fn a_fixed_number_outside_the_models_is_an_error() {
     let error = size(&brief, Concept::default(), &models(), 1).unwrap_err();
     assert_eq!(
         error.to_string(),
-        "`wing_span` can be fixed from 0.8 to 12, and not at 20"
+        "`wing_span` can be from 0.8 to 12, and not 20"
     );
 }
 
@@ -698,4 +698,54 @@ fn a_design_that_cannot_exist_is_an_error() {
             "{error}"
         );
     }
+}
+
+/// NACA 4412 at a chord of 100 and turned by 2 degrees, the way a file may hold it.
+#[test]
+fn an_airfoil_sets_the_camber_and_the_thickness() {
+    let formula = |x: f64, side: f64| {
+        let middle = 0.04
+            * if x < 0.4 {
+                x * (0.8 - x) / 0.16
+            } else {
+                (0.2 + x * (0.8 - x)) / 0.36
+            };
+        [
+            x,
+            middle + side * 0.12 * Airfoil::generic().half_thickness(x),
+        ]
+    };
+    let outline: Vec<_> = (-60_i32..=60)
+        .map(|i| {
+            let x = 0.5 * (1.0 - (f64::from(i) * std::f64::consts::PI / 60.0).cos());
+            let [x, y] = formula(x, if i <= 0 { 1.0 } else { -1.0 });
+            let (sin, cos) = 2_f64.to_radians().sin_cos();
+            [100.0 * (x * cos - y * sin), 100.0 * (x * sin + y * cos)]
+        })
+        .collect();
+    let named = Brief {
+        airfoil: Airfoil::from_outline("NACA 4412", &outline).unwrap().into(),
+        ..brief()
+    };
+    let mut fixed = brief();
+    (fixed.fixed.wing_camber, fixed.fixed.wing_thickness) = (Some(0.04), Some(0.12));
+    let models = models();
+    let [named_mass, fixed_mass] =
+        [&named, &fixed].map(
+            |brief| match size(brief, Concept::default(), &models, 2).unwrap() {
+                Outcome::Solved(aircraft) => aircraft.masses.total(),
+                Outcome::DoesNotClose { limiting } => panic!("{limiting:?}"),
+            },
+        );
+    assert!((named_mass / fixed_mass - 1.0).abs() < 5e-4);
+
+    let both = Brief {
+        fixed: fixed.fixed,
+        ..named
+    };
+    let error = size(&both, Concept::default(), &models, 1).unwrap_err();
+    assert!(
+        error.to_string().contains("either an airfoil or a fixed"),
+        "{error}"
+    );
 }

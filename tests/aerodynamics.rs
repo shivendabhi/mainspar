@@ -37,6 +37,7 @@ fn aircraft<T: Scalar>(x: &[T]) -> (Design<T>, Flight<T>) {
                 tip_chord: x[2],
                 thickness_ratio: x[3],
             },
+            airfoil: Airfoil::generic(),
             x: x[4],
             camber: x[5],
             washout: x[6],
@@ -356,12 +357,9 @@ fn surface_drag_adds_up_from_the_airfoils() {
     let pressure = dynamic_pressure(flight.airspeed);
     let drag = |camber: f64, thickness_ratio: f64, area: f64, chord: f64, lift: f64| {
         let reynolds = flight.airspeed * chord * AIR.density / AIR.viscosity;
-        let airfoil = Airfoil {
-            camber,
-            thickness_ratio,
-        };
-        let section = model.sections().at_lift(&airfoil, Flap::Up, reynolds, lift);
-        section.unwrap().drag * area * pressure
+        let section = Airfoil::generic().section(camber, thickness_ratio, Flap::Up);
+        let flow = model.sections().at_lift(&section, reynolds, lift);
+        flow.unwrap().drag * area * pressure
     };
     let expected = drag(0.03, 0.13, 0.65, 0.25, forces.lift / (0.65 * pressure))
         + drag(0.0, 0.10, 0.65 * 0.153, 0.153, 0.0)

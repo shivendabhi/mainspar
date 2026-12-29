@@ -15,7 +15,7 @@
 //! All quantities are in SI units, and angles are in radians.
 //!
 //! ```no_run
-//! use mainspar::aero::{Aerodynamics, Grid};
+//! use mainspar::aero::{Aerodynamics, Airfoil, Grid};
 //! use mainspar::corrections::Corrections;
 //! use mainspar::design::Concept;
 //! use mainspar::goal::Goal;
@@ -52,6 +52,7 @@
 //!         body: BodyStyle::Shell,
 //!         landing_gear: false,
 //!     },
+//!     airfoil: Airfoil::generic(),
 //!     properties: Properties::standard(),
 //!     avionics: Avionics {
 //!         mass: 0.35,

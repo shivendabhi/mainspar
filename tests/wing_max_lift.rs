@@ -4,7 +4,7 @@
 //! tables I and II, with smooth surfaces and no flaps. All have a span of 15 ft,
 //! NACA 44-series airfoils, and an unswept quarter chord line.
 
-use mainspar::aero::{Aerodynamics, Air, Grid};
+use mainspar::aero::{Aerodynamics, Air, Airfoil, Grid};
 use mainspar::design::{Lift, Surface, Wing};
 
 struct Tested {
@@ -45,6 +45,7 @@ fn max_lift_matches_naca_tn_1270() {
                 tip_chord: root_chord / tested.taper,
                 thickness_ratio: tested.root_thickness,
             },
+            airfoil: Airfoil::generic(),
             x: 0.0,
             camber: 0.04,
             washout: tested.washout_degrees.to_radians(),

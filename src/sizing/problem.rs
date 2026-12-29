@@ -54,10 +54,17 @@ impl<'a> Problem<'a> {
             .size
             .map(|size| size + 2.0 * CLEARANCE);
         let variables = Unknowns::of(brief, concept.lift).into_array();
-        for (index, value) in brief.fixed.into_array().into_iter().enumerate() {
+        let given = brief.given().into_array();
+        for (index, value) in given.into_iter().enumerate() {
+            /// An airfoil of 9% thickness is often drawn a little thinner or thicker.
+            const DRAWN: f64 = 5e-4;
             let (low, high) = variables[index].range;
+            let slack = match brief.fixed[NAMES[index]] {
+                Some(_) => 0.0,
+                None => DRAWN,
+            };
             if let Some(value) = value
-                && !(low..=high).contains(&value)
+                && !(low - slack..=high + slack).contains(&value)
             {
                 return Err(SizingError::FixedOutOfRange {
                     name: NAMES[index],
@@ -67,13 +74,6 @@ impl<'a> Problem<'a> {
                 });
             }
         }
-        let (payload_mass, distance) = brief.open();
-        let given = Unknowns {
-            payload_mass: payload_mass.is_none().then_some(brief.mission.payload.mass),
-            distance: distance.is_none().then_some(brief.mission.distance),
-            ..brief.fixed
-        }
-        .into_array();
         let free: Vec<usize> = (0..COUNT).filter(|&index| given[index].is_none()).collect();
         Ok(Self {
             brief,

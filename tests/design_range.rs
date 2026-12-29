@@ -3,6 +3,7 @@
 //! These checks hold for any correct weight model, so they need no measured weights.
 
 use mainspar::Scalar;
+use mainspar::aero::Airfoil;
 use mainspar::design::{Battery, Body, Boom, Design, Motor, Power, Propeller, Surface, Tail, Wing};
 use mainspar::loads::{LoadRequirements, WingStiffness};
 use mainspar::mass::MassList;
@@ -95,6 +96,7 @@ fn design<T: Scalar>(x: &[T], sample: &Sample) -> Design<T> {
                 tip_chord: root_chord * sample.taper,
                 thickness_ratio: x[3],
             },
+            airfoil: Airfoil::generic(),
             x: x[7] * 0.4,
             camber: zero,
             washout: zero,

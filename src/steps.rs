@@ -13,8 +13,8 @@
 //!    This goes around, with values closer together, until it changes nothing.
 //! 5. The optimizer solves everything together, as a check on the steps.
 //!
-//! The steps leave a number that [`Brief::fixed`] holds as it is, so you can overrule any of
-//! them.
+//! The steps leave a number that [`Brief::fixed`] or the airfoil sets as it is, so you can
+//! overrule any of them.
 
 mod sketch;
 
@@ -128,17 +128,16 @@ pub fn walk(
     shape.wing_skin = Some(construction.wing.stock_skin());
     let mut held = brief.clone();
     let limits = Unknowns::of(brief, concept.lift);
+    let given = brief.given();
     for name in DECIDED {
-        if brief.fixed[name].is_none() {
+        if given[name].is_none() {
             let (low, high) = limits[name].range;
             held.fixed[name] = shape[name].map(|value| value.clamp(low, high));
         }
     }
     let first = size(&held, concept, models, starts)?;
     if let Outcome::Solved(aircraft) = &first {
-        let open = DECIDED
-            .into_iter()
-            .filter(|name| brief.fixed[name].is_none());
+        let open = DECIDED.into_iter().filter(|name| given[name].is_none());
         let open: Vec<_> = open.collect();
         steps.decisions = decide(held, concept, models, (**aircraft).clone(), &open)?;
     }

@@ -1,8 +1,8 @@
 //! Nodes of the wing and tail for the vortex lattice.
 
 use crate::Scalar;
+use crate::aero::airfoil::FLAP_HINGE;
 use crate::aero::lattice::{Grid, Sheet, TIP_INSET};
-use crate::aero::section;
 use crate::design::{Design, Surface, Wing};
 
 /// The wing with its flap up, and the tail.
@@ -31,9 +31,9 @@ pub(super) fn wing_sheet<T: Scalar>(
 ) -> Sheet<T> {
     let zero = T::from(0.0);
     sheet(&wing.surface, zero, grid, [wing.x, zero], |span, x| {
-        let slope = wing.camber * section::camber_slope(x) + wing.washout * span;
+        let slope = wing.camber * wing.airfoil.camber_slope(x) + wing.washout * span;
         match flap_angle {
-            Some(angle) if x > section::FLAP_HINGE => slope - angle * flap_share(span, grid[1]),
+            Some(angle) if x > FLAP_HINGE => slope - angle * flap_share(span, grid[1]),
             _ => slope,
         }
     })

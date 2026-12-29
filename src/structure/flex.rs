@@ -3,7 +3,6 @@
 use serde::Serialize;
 
 use crate::Scalar;
-use crate::aero::MOMENT_PER_CAMBER;
 use crate::design::Wing;
 use crate::loads::{GRAVITY, LoadRequirements};
 use crate::structure::beam::{HalfSpan, STRIPS};
@@ -52,11 +51,18 @@ impl<T: Scalar> WingFlex<T> {
             construction.sized_skin.as_ref()?,
         );
         let loads = wing_loads(&wing.surface, requirements, takeoff_mass);
-        let sized = SizedSpar::new(spar, Some((skin, wing.skin)), &wing.surface, loads);
+        let second_moment = skin.second_moment(&wing.airfoil, wing.skin);
+        let sized = SizedSpar::new(spar, Some((skin, second_moment)), &wing.surface, loads);
         let tube = Tube {
             wing,
             root_stiffness: wing.surface.root_chord.powi(3)
-                * torsion_stiffness(spar, skin, wing.surface.thickness_ratio, wing.skin)
+                * torsion_stiffness(
+                    spar,
+                    skin,
+                    &wing.airfoil,
+                    wing.surface.thickness_ratio,
+                    wing.skin,
+                )
                 * requirements.wing_stiffness.twist,
         };
         let weight = takeoff_mass * GRAVITY;
@@ -91,7 +97,8 @@ impl<T: Scalar> Tube<'_, T> {
     /// has in cruise. `lift` is that of the whole wing.
     fn level_flight(&self, pressure: T, lift: T) -> Vec<T> {
         let half = HalfSpan::new(&self.wing.surface, lift);
-        let camber_moment = pressure * self.wing.camber * MOMENT_PER_CAMBER * self.strip_width();
+        let camber_moment =
+            pressure * self.wing.camber * self.wing.airfoil.moment_per_camber * self.strip_width();
         let torques: Vec<T> = (0..STRIPS)
             .map(|strip| {
                 let chord = self.chord(strip);
@@ -195,23 +202,27 @@ mod tests {
     use std::f64::consts::PI;
 
     use super::*;
+    use crate::aero::Airfoil;
     use crate::design::Surface;
     use crate::loads::WingStiffness;
     use crate::material::Properties;
     use crate::structure::{BodyStyle, Style, TailStyle, WingStyle};
 
-    const STRAIGHT: Wing<f64> = Wing {
-        surface: Surface {
-            span: 2.0,
-            root_chord: 0.2,
-            tip_chord: 0.2,
-            thickness_ratio: 0.12,
-        },
-        x: 0.5,
-        camber: 0.04,
-        washout: 0.0,
-        skin: 0.0002,
-    };
+    fn straight() -> Wing<f64> {
+        Wing {
+            surface: Surface {
+                span: 2.0,
+                root_chord: 0.2,
+                tip_chord: 0.2,
+                thickness_ratio: 0.12,
+            },
+            airfoil: Airfoil::generic(),
+            x: 0.5,
+            camber: 0.04,
+            washout: 0.0,
+            skin: 0.0002,
+        }
+    }
 
     const STYLE: Style = Style {
         wing: WingStyle::Shell,
@@ -225,7 +236,7 @@ mod tests {
     #[test]
     fn a_straight_wing_twists_off_at_the_published_speed() {
         let tube = Tube {
-            wing: &STRAIGHT,
+            wing: &straight(),
             root_stiffness: 30.0,
         };
         let expected = (PI / 2.0).powi(2) * 30.0 / (5.0 * LIFT_ARM * 0.2 * 0.2);
@@ -238,7 +249,7 @@ mod tests {
     #[test]
     fn camber_turns_the_nose_down() {
         let tube = Tube {
-            wing: &STRAIGHT,
+            wing: &straight(),
             root_stiffness: 30.0,
         };
         let angle = tube.level_flight(200.0, 0.0)[STRIPS - 1];
@@ -249,7 +260,7 @@ mod tests {
     #[test]
     fn lift_turns_the_nose_up() {
         let tube = Tube {
-            wing: &STRAIGHT,
+            wing: &straight(),
             root_stiffness: 30.0,
         };
         assert!(tube.level_flight(0.0, 50.0)[STRIPS - 1] > 0.0);
@@ -261,7 +272,7 @@ mod tests {
     fn the_wing_is_built_without_the_bend_and_twist_of_cruise() {
         let wing = Wing {
             washout: 0.03,
-            ..STRAIGHT
+            ..straight()
         };
         let properties = Properties::standard();
         let construction = STYLE.construction(&properties).unwrap().wing;
@@ -283,7 +294,8 @@ mod tests {
         let skin = construction.sized_skin.as_ref().unwrap();
         let loads = wing_loads(&wing.surface, &requirements, 3.0);
         let spar = construction.spar.as_ref().unwrap();
-        let sized = SizedSpar::new(spar, Some((skin, wing.skin)), &wing.surface, loads);
+        let second_moment = skin.second_moment(&wing.airfoil, wing.skin);
+        let sized = SizedSpar::new(spar, Some((skin, second_moment)), &wing.surface, loads);
         assert!((sized.tip_deflection() / flex.tip_rise - 3.8).abs() < 1e-9);
     }
 
@@ -292,7 +304,7 @@ mod tests {
     #[test]
     fn twist_feeds_itself_at_high_speed() {
         let tube = Tube {
-            wing: &STRAIGHT,
+            wing: &straight(),
             root_stiffness: 30.0,
         };
         let cruise = tube.level_flight(345.6, 0.0);

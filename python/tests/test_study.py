@@ -135,7 +135,7 @@ class StudyTest(unittest.TestCase):
             "whole number": replace(STUDY, starts=2.5),
             "a whole number": replace(STUDY, starts="3"),
             "wingspan": replace(STUDY, fixed={"wingspan": 3.0}),
-            "can be fixed from": replace(STUDY, fixed={"wing_span": 90.0}),
+            "can be from": replace(STUDY, fixed={"wing_span": 90.0}),
             "above zero": replace(STUDY, score=Score(lambda flown: -1.0)),
         }
         for word, study in cases.items():

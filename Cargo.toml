@@ -12,7 +12,7 @@ publish = false
 bora-foil = "=0.4.0"
 nalgebra = "0.35"
 num-dual = "0.16"
-serde = { version = "1.0.230", features = ["derive"] }
+serde = { version = "1.0.230", features = ["derive", "rc"] }
 slsqp = "=1.0.2"
 thiserror = "2.0.24"
 toml = "1.2.3"

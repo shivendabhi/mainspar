@@ -1,10 +1,12 @@
 //! What describes an aircraft: the concept, and the dimensions of its parts.
 
 use std::f64::consts::PI;
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
 use crate::Scalar;
+use crate::aero::Airfoil;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 pub enum Lift {
@@ -95,9 +97,10 @@ impl<T: Scalar> Surface<T> {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Wing<T> {
     pub surface: Surface<T>,
+    pub airfoil: Arc<Airfoil>,
     /// Position of the quarter chord, which is straight across the span.
     pub x: T,
     /// Height of the airfoil's camber line, divided by chord.

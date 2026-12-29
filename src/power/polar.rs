@@ -11,16 +11,14 @@
 //! any angle. Angles outside the run are not trusted.
 
 use crate::Scalar;
-use crate::aero::{AeroError, Airfoil, Flap, Sections};
+use crate::aero::{AeroError, Airfoil, Flap, Section, Sections};
 
-/// One section for the whole blade. APC states that its Thin Electric blades run
+/// Camber of the one section for the whole blade, and its thickness, both divided by chord. APC states that its Thin Electric blades run
 /// from the Eppler E63 airfoil inboard to one like the Clark Y at the tip
 /// (apcprop.com/?p=231). This takes the mean of the two thicknesses, 4.3% and
 /// 11.7%. Their cambers are about 5.3% and 3.5%.
-const AIRFOIL: Airfoil<f64> = Airfoil {
-    camber: 0.04,
-    thickness_ratio: 0.08,
-};
+const CAMBER: f64 = 0.04;
+const THICKNESS: f64 = 0.08;
 
 /// Angles run from -90 to 90 degrees in steps of 1 degree.
 const ANGLES: usize = 181;
@@ -50,8 +48,15 @@ struct Column {
 impl Polar {
     pub fn new() -> Result<Self, AeroError> {
         let sections = Sections::new()?;
+        let blade = Airfoil::generic().section(CAMBER, THICKNESS, Flap::Up);
         let columns = (0..COLUMNS)
-            .map(|j| Column::new(&sections, FIRST_REYNOLDS * 2f64.powf(j as f64 / 2.0)))
+            .map(|j| {
+                Column::new(
+                    &sections,
+                    &blade,
+                    FIRST_REYNOLDS * 2f64.powf(j as f64 / 2.0),
+                )
+            })
             .collect::<Result<_, _>>()?;
         Ok(Self { columns })
     }
@@ -118,15 +123,15 @@ fn stencil<T: Scalar>(position: T, length: usize) -> ([usize; 4], [T; 4]) {
 }
 
 impl Column {
-    fn new(sections: &Sections, reynolds: f64) -> Result<Self, AeroError> {
+    fn new(sections: &Sections, blade: &Section<f64>, reynolds: f64) -> Result<Self, AeroError> {
         let bora = |degrees: i32| {
             sections
-                .at_angle(&AIRFOIL, Flap::Up, reynolds, f64::from(degrees))
+                .at_angle(blade, reynolds, f64::from(degrees))
                 .ok()
                 .map(|flow| [flow.lift, flow.drag])
         };
         const INSIDE: i32 = 4;
-        let inside = sections.at_angle(&AIRFOIL, Flap::Up, reynolds, f64::from(INSIDE))?;
+        let inside = sections.at_angle(blade, reynolds, f64::from(INSIDE))?;
         let start = [inside.lift, inside.drag];
         let mut run = std::collections::VecDeque::from([start]);
         let (mut low, mut high) = (INSIDE, INSIDE);

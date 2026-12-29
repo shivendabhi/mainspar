@@ -43,6 +43,7 @@ impl Problem<'_> {
         Design {
             wing: Wing {
                 surface: wing,
+                airfoil: self.brief.airfoil.clone(),
                 x: wing_x,
                 camber: unknowns.wing_camber,
                 washout: T::from(WASHOUT),

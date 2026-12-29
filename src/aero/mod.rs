@@ -5,7 +5,7 @@
 //! - A vortex lattice from Zephyr gives the lift, induced drag, and moment of the wing
 //!   and tail. `geometry` lays out its nodes and `lattice` solves it.
 //! - Each strip of the lattice then takes the drag of its airfoil at its lift, from Bora
-//!   (`section`).
+//!   (`section`). `airfoil` holds the shape of the airfoils.
 //! - The fin, body, booms, fittings, flaps, and motor pods add drag, and the body adds a
 //!   nose-up moment (`body`).
 //!
@@ -13,6 +13,7 @@
 //! It is stable when that centre is ahead of [`Forces::neutral_point`].
 //! [`Aerodynamics::stall`] gives the greatest lift in trim (`stall`).
 
+mod airfoil;
 mod body;
 mod geometry;
 mod lattice;
@@ -23,9 +24,9 @@ use serde::Serialize;
 use thiserror::Error;
 use zephyr_vlm::core::Vec3;
 
+pub use airfoil::{Airfoil, Flap, Section};
 pub use lattice::Grid;
-pub use section::{Airfoil, Flap, SectionFlow, Sections};
-pub(crate) use section::{MOMENT_PER_CAMBER, half_thickness};
+pub use section::{SectionFlow, Sections};
 pub use stall::{Stall, WingStall};
 
 use crate::Scalar;
@@ -232,13 +233,15 @@ impl Aerodynamics {
         flow: &Flow<'_, T>,
     ) -> Result<(T, Vec<Vec3>), AeroError> {
         let up = lift_direction(flight.angle);
-        let airfoils = [wing_airfoil(&design.wing), symmetric(&design.tail.surface)];
+        let sections = [
+            wing_section(&design.wing, Flap::Up),
+            symmetric(&design.tail.surface),
+        ];
         let mut drag = T::from(0.0);
         let mut weights = Vec::new();
         for strip in flow.strips() {
             let section = self.sections.at_lift(
-                &airfoils[strip.sheet],
-                Flap::Up,
+                &sections[strip.sheet],
                 flight.reynolds(strip.chord),
                 strip.lift(&up) / strip.area,
             )?;
@@ -258,7 +261,7 @@ impl Aerodynamics {
         let reynolds = flight.reynolds(fin.mean_chord());
         let section = self
             .sections
-            .at_angle(&symmetric(fin), Flap::Up, reynolds, T::from(0.0))?;
+            .at_angle(&symmetric(fin), reynolds, T::from(0.0))?;
         Ok(section.drag * fin.area())
     }
 
@@ -295,18 +298,12 @@ fn neutral_point<T: Scalar>(
     Ok(-(more_moment - moment + upset) / (more_lift - lift))
 }
 
-fn wing_airfoil<T: Scalar>(wing: &Wing<T>) -> Airfoil<T> {
-    Airfoil {
-        camber: wing.camber,
-        thickness_ratio: wing.surface.thickness_ratio,
-    }
+fn wing_section<T: Scalar>(wing: &Wing<T>, flap: Flap) -> Section<T> {
+    (wing.airfoil).section(wing.camber, wing.surface.thickness_ratio, flap)
 }
 
-fn symmetric<T: Scalar>(surface: &Surface<T>) -> Airfoil<T> {
-    Airfoil {
-        camber: T::from(0.0),
-        thickness_ratio: surface.thickness_ratio,
-    }
+fn symmetric<T: Scalar>(surface: &Surface<T>) -> Section<T> {
+    Airfoil::generic().section(T::from(0.0), surface.thickness_ratio, Flap::Up)
 }
 
 /// The constants in `data/aerodynamics.toml`.

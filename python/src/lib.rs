@@ -5,7 +5,7 @@
 
 use std::sync::{Arc, Mutex, OnceLock};
 
-use mainspar::aero::{Aerodynamics, Grid};
+use mainspar::aero::{Aerodynamics, Airfoil, Grid};
 use mainspar::corrections::{self, BetterNumber, Corrections, Quantity};
 use mainspar::design::{Concept, Lift, Motors, TailShape};
 use mainspar::goal::{Flown, Goal, Range, Score};
@@ -205,6 +205,7 @@ impl BriefInput {
             goal: Goal::Lightest,
             rules: self.rules,
             style: self.style,
+            airfoil: Airfoil::generic(),
             properties: Properties::standard(),
             avionics: self.avionics,
             battery_voltage: self.battery_voltage,

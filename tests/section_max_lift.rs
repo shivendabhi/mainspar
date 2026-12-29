@@ -67,12 +67,10 @@ const FLAP_GAIN: f64 = 1.38;
 #[test]
 fn a_flap_adds_as_much_lift_as_in_a_test() {
     let sections = Sections::new().unwrap();
-    let airfoil = Airfoil {
-        camber: 0.0184,
-        thickness_ratio: 0.15,
-    };
-    let [up, down] =
-        [Flap::Up, Flap::Down].map(|flap| sections.max_lift(&airfoil, flap, 609e3).unwrap());
+    let [up, down] = [Flap::Up, Flap::Down].map(|flap| {
+        let section = Airfoil::generic().section(0.0184, 0.15, flap);
+        sections.max_lift(&section, 609e3).unwrap()
+    });
     let constants = Properties::parse(include_str!("../data/aerodynamics.toml")).unwrap();
     let range = constants.estimate("max_lift.flap").unwrap();
     let real = FLAP_GAIN / (down / up);
@@ -85,12 +83,9 @@ fn errors(tables: &[Tested], limit: f64) -> Vec<f64> {
     let sections = Sections::new().unwrap();
     let mut errors = Vec::new();
     for (name, camber, thickness_ratio, points) in tables {
-        let airfoil = Airfoil {
-            camber: *camber,
-            thickness_ratio: *thickness_ratio,
-        };
+        let section = Airfoil::generic().section(*camber, *thickness_ratio, Flap::Up);
         for (reynolds, measured) in *points {
-            let max_lift = sections.max_lift(&airfoil, Flap::Up, *reynolds).unwrap();
+            let max_lift = sections.max_lift(&section, *reynolds).unwrap();
             let error = max_lift / measured - 1.0;
             assert!(error.abs() < limit, "{name} at {reynolds}: {error}");
             errors.push(error);

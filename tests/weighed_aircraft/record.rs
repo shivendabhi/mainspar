@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use mainspar::aero::Airfoil;
 use mainspar::design::{Battery, Body, Boom, Design, Motor, Power, Propeller, Surface, Tail, Wing};
 use mainspar::loads::{LoadRequirements, WingStiffness};
 use mainspar::structure::{BodyStyle, TailStyle, WingStyle};
@@ -132,6 +133,7 @@ impl Airframe {
                     tip_chord: self.wing.tip_chord,
                     thickness_ratio: self.wing.thickness_ratio,
                 },
+                airfoil: Airfoil::generic(),
                 x: self.body.length * 0.4,
                 camber: 0.0,
                 washout: 0.0,

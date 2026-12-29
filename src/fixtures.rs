@@ -1,6 +1,6 @@
 //! The mission that the unit tests share.
 
-use crate::aero::{Aerodynamics, Grid};
+use crate::aero::{Aerodynamics, Airfoil, Grid};
 use crate::corrections::Corrections;
 use crate::goal::Goal;
 use crate::material::Properties;
@@ -37,6 +37,7 @@ pub(crate) fn brief() -> Brief {
             body: BodyStyle::Shell,
             landing_gear: false,
         },
+        airfoil: Airfoil::generic(),
         properties: Properties::standard(),
         avionics: Avionics {
             mass: 0.35,
