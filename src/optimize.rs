@@ -13,30 +13,34 @@ const NO_VALUE: f64 = 1e3;
 /// A function to minimize and its constraints at one point. Scale both so that a
 /// change of 1 is large.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Values {
-    pub objective: f64,
-    pub objective_gradient: Vec<f64>,
+pub(crate) struct Values {
+    pub(crate) objective: f64,
+    pub(crate) objective_gradient: Vec<f64>,
     /// Each constraint is met when it is zero or less.
-    pub constraints: Vec<f64>,
-    pub constraint_gradients: Vec<Vec<f64>>,
+    pub(crate) constraints: Vec<f64>,
+    pub(crate) constraint_gradients: Vec<Vec<f64>>,
 }
 
 impl Values {
-    pub fn worst_violation(&self) -> f64 {
-        self.constraints.iter().copied().fold(0.0, f64::max)
+    /// Infinite when a constraint is not a number.
+    pub(crate) fn worst_violation(&self) -> f64 {
+        let violations = self.constraints.iter();
+        violations.fold(0.0, |worst: f64, &value| {
+            worst.max(if value.is_nan() { f64::INFINITY } else { value })
+        })
     }
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct Minimum {
-    pub x: Vec<f64>,
-    pub values: Values,
+pub(crate) struct Minimum {
+    pub(crate) x: Vec<f64>,
+    pub(crate) values: Values,
 }
 
 /// The best point that meets every constraint, or `None` when the search finds none.
 ///
 /// `evaluate` gives `None` where the function has no value.
-pub fn minimize(
+pub(crate) fn minimize(
     evaluate: impl Fn(&[f64]) -> Option<Values>,
     start: &[f64],
     bounds: &[(f64, f64)],
