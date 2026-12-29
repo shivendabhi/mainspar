@@ -41,6 +41,8 @@ pub enum SizingError {
     Brief(#[from] BriefError),
     #[error(transparent)]
     Correction(#[from] CorrectionError),
+    #[error("this airfoil cannot be changed, because {0}")]
+    NoCustomAirfoil(String),
     #[error("`{name}` can be from {low} to {high}, and not {}", (value * 1e4).round() / 1e4)]
     FixedOutOfRange {
         name: &'static str,

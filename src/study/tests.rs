@@ -71,6 +71,34 @@ fn airfoils_tie_lose_or_are_not_judged() {
     assert!(outside.contains("wing_camber"), "{outside}");
 }
 
+#[test]
+#[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
+fn a_changed_airfoil_is_kept_only_when_it_is_worth_it() {
+    let models = models();
+    let starts = [
+        airfoil("much camber", 0.045, 0.3, 0.092),
+        airfoil("little camber", 0.025, 0.3, 0.092),
+    ];
+    let found = in_parallel(&starts, |start| {
+        let mut brief = brief();
+        brief.airfoil = start.clone();
+        brief.mission.payload.mass = 0.3;
+        brief.mission.distance = 30e3;
+        brief.mission.stall_speed = 8.0;
+        custom_airfoil(&brief, Concept::default(), &models, &[], 1).unwrap()
+    });
+    let [kept, refused] = &found[..] else {
+        unreachable!()
+    };
+    assert_eq!(kept.against, [""; 0]);
+    assert!(kept.merit < 0.99 * kept.start_merit);
+    assert!(kept.merit_with_predicted_lift.unwrap() <= kept.merit);
+    assert!(refused.merit < refused.start_merit);
+    let reasons = refused.against.join(", ");
+    assert!(reasons.contains("less airfoil drag"), "{reasons}");
+    assert!(reasons.contains("NACA four-digit"), "{reasons}");
+}
+
 /// Better numbers that agree with the models change nothing, and must not cancel the trials.
 #[test]
 #[cfg_attr(debug_assertions, ignore = "too slow without optimization")]

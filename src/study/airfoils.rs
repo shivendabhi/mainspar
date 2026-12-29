@@ -110,7 +110,7 @@ pub fn airfoils(
     })
 }
 
-enum Verdict {
+pub(super) enum Verdict {
     Flies(Box<Solved>),
     NotJudged(String),
     Fails(Vec<Requirement<f64>>),
@@ -121,7 +121,7 @@ enum Verdict {
 /// A second search trusts the model everywhere. Where that finds a better aircraft that the
 /// model is not sure about, the airfoil may be better than the first search says, so it is not
 /// judged.
-fn judge(
+pub(super) fn judge(
     brief: &Brief,
     concept: Concept,
     models: &Models,
@@ -140,7 +140,7 @@ fn judge(
     };
     let trust = Trial {
         lowest_confidence: 0.0,
-        ..Trial::default()
+        ..models.aerodynamics.sections().trial()
     };
     let (trusting_brief, trusting_models) = on_trial(brief, models, trust)?;
     let trusting = Problem::new(&trusting_brief, concept, &trusting_models)?;
@@ -240,7 +240,7 @@ fn tie(own: &Solved, brief: &Brief, models: &Models) -> Result<Tie, SizingError>
 }
 
 /// Burden when the design adapts to the trial, or infinity when no aircraft flies.
-fn burden_on_trial(
+pub(super) fn burden_on_trial(
     own: &Solved,
     brief: &Brief,
     models: &Models,
@@ -255,7 +255,11 @@ fn burden_on_trial(
 
 /// The better numbers of the brief stay compared with the models as they are. Otherwise a
 /// correction of the drag would take the trial back out.
-fn on_trial(brief: &Brief, models: &Models, trial: Trial) -> Result<(Brief, Models), SizingError> {
+pub(super) fn on_trial(
+    brief: &Brief,
+    models: &Models,
+    trial: Trial,
+) -> Result<(Brief, Models), SizingError> {
     let mut brief = brief.clone();
     (brief.corrections).shift(&brief.properties, models, |_| false, |_, _| Ok(()))?;
     let models = Models {

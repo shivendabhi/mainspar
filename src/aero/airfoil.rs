@@ -32,6 +32,9 @@ pub struct Airfoil {
     pub(crate) fullness: f64,
     /// Angle of attack without lift for each unit of camber, in radians.
     pub(super) zero_lift: f64,
+    /// The greatest lift of this airfoil stands in where the model predicts more. A new shape
+    /// has its tested start here.
+    pub(super) lift_limit: Option<Arc<Airfoil>>,
     clean: Family,
     flapped: Family,
 }
@@ -89,10 +92,57 @@ impl Airfoil {
             moment_per_camber: 0.25 * PI * (second - first),
             zero_lift: mean - 0.5 * first,
             fullness: height.sum::<f64>() / f64::from(PIECES),
+            lift_limit: None,
             clean: Family::fit(&curves, Flap::Up)?,
             flapped: Family::fit(&curves, Flap::Down)?,
             curves,
         })
+    }
+
+    /// The same airfoil, with no more greatest lift than `tested`.
+    pub fn with_lift_limit(self, tested: Arc<Airfoil>) -> Self {
+        Self {
+            lift_limit: Some(tested),
+            ..self
+        }
+    }
+
+    pub(crate) fn without_lift_limit(self) -> Self {
+        Self {
+            lift_limit: None,
+            ..self
+        }
+    }
+
+    /// The airfoil with smooth changes to its camber line and to half of its thickness, or
+    /// `None` for one without a shape of its own. `changes` are divided by chord. Each moves a
+    /// wide part of the outline, from the front to the rear.
+    pub(crate) fn reshaped(
+        &self,
+        name: &str,
+        changes: &[f64; 8],
+    ) -> Option<Result<Self, AeroError>> {
+        let Curves::Fitted { mut kulfan, .. } = self.curves else {
+            return None;
+        };
+        for (i, [camber, half]) in changes_to_weights(changes).into_iter().enumerate() {
+            kulfan.upper_weights[i] += camber + half;
+            kulfan.lower_weights[i] += camber - half;
+        }
+        Some(Self::new(name.to_owned(), Curves::fitted(kulfan)))
+    }
+
+    /// Points around an airfoil with a shape of its own, from the trailing edge over the top.
+    pub fn outline(&self) -> Option<Vec<Point2>> {
+        let [camber, thickness_ratio] = self.proportions()?;
+        Some(self.curves.outline(camber, thickness_ratio, Flap::Up))
+    }
+
+    /// Heights of the upper and the lower side at a fraction of the chord, divided by chord.
+    pub(crate) fn sides(&self, x: f64, camber: f64, thickness_ratio: f64) -> [f64; 2] {
+        let middle = camber * self.curves.camber_line(x);
+        let half = thickness_ratio * self.curves.half_thickness(x);
+        [middle + half, middle - half]
     }
 
     pub fn name(&self) -> &str {
@@ -226,6 +276,30 @@ impl Curves {
             })
             .collect()
     }
+}
+
+/// Four changes of the camber line and four of half the thickness, as changes of the eight
+/// weights of each. They are Bernstein polynomials of degree 4, without the first, which
+/// would bend the nose, and of degree 3, written as ones of degree 7.
+fn changes_to_weights(changes: &[f64; 8]) -> [[f64; 2]; 8] {
+    let choose =
+        |n: usize, k: usize| (0..k).fold(1.0, |all, i| all * (n - i) as f64 / (i + 1) as f64);
+    let raised = |degree: usize, term: usize, weight: usize| {
+        if (term..=term + 7 - degree).contains(&weight) {
+            choose(degree, term) * choose(7 - degree, weight - term) / choose(7, weight)
+        } else {
+            0.0
+        }
+    };
+    std::array::from_fn(|weight| {
+        let sum = |degree: usize, first: usize, own: &[f64]| -> f64 {
+            let terms = own.iter().zip(first..);
+            terms
+                .map(|(change, term)| change * raised(degree, term, weight))
+                .sum()
+        };
+        [sum(4, 1, &changes[..4]), sum(3, 0, &changes[4..])]
+    })
 }
 
 /// Height of the camber line, and half of the thickness, at a fraction of the chord. Kulfan's

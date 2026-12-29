@@ -9,6 +9,7 @@
 //! so do two propellers. Such an input moves alone in the concepts that have the same part.
 
 mod airfoils;
+mod custom;
 mod sensitivity;
 mod uncertainty;
 
@@ -20,6 +21,7 @@ use crate::sizing::{Aircraft, Brief, Found, Models, Problem, Requirement, Sizing
 use uncertainty::Input;
 
 pub use airfoils::{AirfoilStudy, RankedAirfoil, Tie, WingPoint, airfoils};
+pub use custom::{CustomAirfoil, custom_airfoil};
 pub use sensitivity::{Sensitivity, sensitivities};
 
 /// One concept to compare, with the name that the results use.

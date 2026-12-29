@@ -15,6 +15,9 @@ pub(crate) struct Trial {
     pub reynolds: f64,
     /// Place along the chord behind which the flow is turbulent on both sides.
     pub turbulent_from: f64,
+    /// Whether drag is the mean at 10% less and 10% more lift, each at the Reynolds number and
+    /// at 70% of it. A shape that is good at one point only then gains nothing.
+    pub averaged: bool,
     /// Lowest confidence, from 0 to 1, that Bora may report for a result. It drops to
     /// zero outside the airfoils and flows that Bora learned from.
     pub lowest_confidence: f64,
@@ -27,6 +30,7 @@ impl Default for Trial {
             max_lift: 1.0,
             reynolds: 1.0,
             turbulent_from: 1.0,
+            averaged: false,
             lowest_confidence: 0.7,
         }
     }
@@ -58,6 +62,10 @@ impl Sections {
         })
     }
 
+    pub(crate) fn trial(&self) -> Trial {
+        self.trial
+    }
+
     pub(super) fn on_trial(&self, trial: Trial) -> Self {
         Self {
             foil: self.foil.clone(),
@@ -77,6 +85,24 @@ impl Sections {
 
     /// Coefficients where the section makes a given lift.
     pub fn at_lift<T: Scalar>(
+        &self,
+        section: &Section<T>,
+        reynolds: T,
+        lift: T,
+    ) -> Result<SectionFlow<T>, AeroError> {
+        let mut flow = self.at_one_lift(section, reynolds, lift)?;
+        if self.trial.averaged {
+            (flow.drag, flow.drag_per_lift) = (T::from(0.0), 0.0);
+            for (share, change) in [(1.0, 0.9), (1.0, 1.1), (0.7, 0.9), (0.7, 1.1)] {
+                let near = self.at_one_lift(section, reynolds * share, lift * change)?;
+                flow.drag += near.drag * 0.25;
+                flow.drag_per_lift += near.drag_per_lift * change * 0.25;
+            }
+        }
+        Ok(flow)
+    }
+
+    fn at_one_lift<T: Scalar>(
         &self,
         section: &Section<T>,
         reynolds: T,
