@@ -94,6 +94,10 @@ pub mod steps;
 pub mod structure;
 pub mod study;
 
+// The unit tests share a file with the examples, which use the crate by its name.
+#[cfg(test)]
+extern crate self as mainspar;
+
 use num_dual::DualNum;
 
 /// `f64` for values, or a dual number for values with gradients.

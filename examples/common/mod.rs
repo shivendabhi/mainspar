@@ -1,4 +1,4 @@
-//! The mission of the examples. 2 kg over 100 km in an hour, against a wind of 5 m/s.
+//! The mission of the examples and the unit tests. 2 kg over 100 km in an hour, against a wind of 5 m/s.
 
 use mainspar::aero::{Aerodynamics, Airfoil, Grid};
 use mainspar::corrections::Corrections;
