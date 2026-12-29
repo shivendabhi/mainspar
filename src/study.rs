@@ -8,6 +8,7 @@
 //! Some of it is not shared. Two airfoils differ from the model by different amounts, and
 //! so do two propellers. Such an input moves alone in the concepts that have the same part.
 
+mod airfoils;
 mod sensitivity;
 mod uncertainty;
 
@@ -18,6 +19,7 @@ use crate::parallel::try_in_parallel;
 use crate::sizing::{Aircraft, Brief, Found, Models, Problem, Requirement, SizingError};
 use uncertainty::Input;
 
+pub use airfoils::{AirfoilStudy, RankedAirfoil, Tie, WingPoint, airfoils};
 pub use sensitivity::{Sensitivity, sensitivities};
 
 /// One concept to compare, with the name that the results use.

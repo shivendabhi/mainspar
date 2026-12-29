@@ -335,6 +335,28 @@ fn proportions(name: String, outline: Vec<[f64; 2]>) -> PyResult<[f64; 2]> {
     Ok(airfoil.proportions().expect("an outline has proportions"))
 }
 
+/// `candidates` is a list of [`AirfoilInput`].
+#[pyfunction]
+fn airfoils(
+    py: Python<'_>,
+    case: Case,
+    concept: &str,
+    candidates: &str,
+    starts: usize,
+) -> Result<String, Stop> {
+    let raised = Raised::default();
+    let concept = parse::<ConceptInput>(concept)?.concept()?;
+    let brief = brief(case, &raised)?;
+    let candidates = parse::<Vec<AirfoilInput>>(candidates)?
+        .iter()
+        .map(|own| own.airfoil().map(Arc::new))
+        .collect::<PyResult<Vec<_>>>()?;
+    raised.run(py, |models| {
+        let study = study::airfoils(&brief, concept, models, &candidates, starts)?;
+        Ok(value(study))
+    })
+}
+
 #[pyfunction]
 fn compare(py: Python<'_>, case: Case, concepts: &str, starts: usize) -> Result<String, Stop> {
     let raised = Raised::default();
@@ -444,6 +466,7 @@ fn refine(
 fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(parse_dat, module)?)?;
     module.add_function(wrap_pyfunction!(proportions, module)?)?;
+    module.add_function(wrap_pyfunction!(airfoils, module)?)?;
     module.add_function(wrap_pyfunction!(compare, module)?)?;
     module.add_function(wrap_pyfunction!(sweep, module)?)?;
     module.add_function(wrap_pyfunction!(evaluate, module)?)?;

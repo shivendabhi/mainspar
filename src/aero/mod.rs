@@ -28,6 +28,7 @@ use zephyr_vlm::core::Vec3;
 pub use airfoil::{Airfoil, Flap, Section};
 pub use lattice::Grid;
 pub use outline::parse_dat;
+pub(crate) use section::Trial;
 pub use section::{SectionFlow, Sections};
 pub use stall::{Stall, WingStall};
 
@@ -206,6 +207,14 @@ impl Aerodynamics {
 
     pub fn sections(&self) -> &Sections {
         &self.sections
+    }
+
+    /// The same model with other airfoil results.
+    pub(crate) fn on_trial(&self, trial: Trial) -> Self {
+        Self {
+            sections: self.sections.on_trial(trial),
+            ..self.clone()
+        }
     }
 
     pub(crate) fn constants(&self) -> &Properties {

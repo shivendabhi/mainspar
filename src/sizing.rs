@@ -41,7 +41,7 @@ pub enum SizingError {
     Brief(#[from] BriefError),
     #[error(transparent)]
     Correction(#[from] CorrectionError),
-    #[error("`{name}` can be from {low} to {high}, and not {value}")]
+    #[error("`{name}` can be from {low} to {high}, and not {value:.4}")]
     FixedOutOfRange {
         name: &'static str,
         value: f64,

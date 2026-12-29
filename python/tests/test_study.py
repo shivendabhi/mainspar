@@ -40,6 +40,18 @@ STUDY = Study(
 )
 
 
+def _outline(camber, thickness):
+    points = []
+    for step in range(-40, 41):
+        x = 0.5 * (1 - math.cos(math.pi * step / 40))
+        half = 5 * thickness * (
+            0.2969 * math.sqrt(x)
+            + x * (-0.1260 + x * (-0.3516 + x * (0.2843 - 0.1015 * x)))
+        )
+        points.append((x, 4 * camber * x * (1 - x) + (half if step <= 0 else -half)))
+    return points
+
+
 class StudyTest(unittest.TestCase):
     def test_solves_a_study(self):
         result = STUDY.solve()
@@ -69,15 +81,7 @@ class StudyTest(unittest.TestCase):
         self.assertTrue(any(own.excess > 1e-3 for own in longer.requirements))
 
     def test_the_wing_keeps_the_airfoil_of_a_file(self):
-        points = []
-        for step in range(-40, 41):
-            x = 0.5 * (1 - math.cos(math.pi * step / 40))
-            camber = 0.1 * x * (1 - x)
-            half = 0.6 * (
-                0.2969 * math.sqrt(x)
-                + x * (-0.1260 + x * (-0.3516 + x * (0.2843 - 0.1015 * x)))
-            )
-            points.append((x, camber + (half if step <= 0 else -half)))
+        points = _outline(camber=0.025, thickness=0.12)
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder, "own.dat")
             path.write_text("Own\n" + "\n".join(f"{x:.6f} {y:.6f}" for x, y in points))
@@ -90,6 +94,21 @@ class StudyTest(unittest.TestCase):
         self.assertAlmostEqual(wing.surface.thickness_ratio, airfoil.thickness)
         with self.assertRaisesRegex(ValueError, "the outline of `Half` has 10 points"):
             Airfoil("Half", points[:10])
+
+    def test_airfoils_are_ranked_or_not_judged(self):
+        thin = Airfoil("thin", _outline(camber=0.025, thickness=0.10))
+        flat = Airfoil("flat", _outline(camber=0.0, thickness=0.10))
+        found = STUDY.airfoils(PLAIN, [thin, flat])
+        self.assertEqual({own.name for own in found.ranked}, {"NACA four-digit", "thin"})
+        best, second = found.ranked
+        self.assertEqual(best.behind, 0.0)
+        self.assertTrue(second.ties)
+        self.assertGreater(second.merit_when_rough, second.merit)
+        self.assertAlmostEqual(second.aircraft.takeoff_mass, second.merit, places=6)
+        self.assertEqual(second.points[0].name, "cruise and climb")
+        self.assertIn("wing_camber", found.not_judged["flat"])
+        with self.assertRaisesRegex(ValueError, "a name of its own"):
+            STUDY.airfoils(PLAIN, [thin, thin])
 
     def test_the_steps_arrive_at_the_aircraft_that_sizing_finds(self):
         steps = STUDY.steps(PLAIN, guesses={"lift_to_drag": 10.0})

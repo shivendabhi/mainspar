@@ -1,7 +1,10 @@
 //! Checks of the comparison. Run them with `cargo test --release`.
 
+use std::sync::Arc;
+
 use super::sensitivity::NUMBERS;
 use super::*;
+use crate::aero::Airfoil;
 use crate::corrections::{BetterNumber, Quantity};
 use crate::design::{Lift, Motors, TailShape};
 use crate::fixtures::{brief, models};
@@ -19,6 +22,72 @@ fn entry(name: &str, lift: Lift, motors: Motors) -> Entry {
             ..Concept::default()
         },
     }
+}
+
+/// A camber line of two parabolas that meet at `peak`, with the thickness of a NACA airfoil.
+fn airfoil(name: &str, camber: f64, peak: f64, thickness: f64) -> Arc<Airfoil> {
+    let outline: Vec<_> = (-40_i32..=40)
+        .map(|i| {
+            let x = 0.5 * (1.0 - (f64::from(i) * std::f64::consts::PI / 40.0).cos());
+            let from_peak = (x - peak) / if x < peak { peak } else { 1.0 - peak };
+            let half = thickness * Airfoil::generic().half_thickness(x);
+            let side = if i <= 0 { half } else { -half };
+            [x, camber * (1.0 - from_peak * from_peak) + side]
+        })
+        .collect();
+    Arc::new(Airfoil::from_outline(name, &outline).unwrap())
+}
+
+#[test]
+#[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
+fn airfoils_tie_lose_or_are_not_judged() {
+    let candidates = [
+        airfoil("thick", 0.03, 0.4, 0.18),
+        airfoil("close", 0.024, 0.4, 0.092),
+        airfoil("bent at the rear", 0.045, 0.85, 0.10),
+        airfoil("flat", 0.0, 0.4, 0.12),
+    ];
+    let study = airfoils(&brief(), Concept::default(), &models(), &candidates, 2).unwrap();
+    for own in &study.ranked {
+        println!("{} {:.3} {:?}", own.airfoil.name(), own.merit, own.tie);
+    }
+    println!("{:?} {:?}", study.not_judged, study.failed);
+    let names: Vec<_> = study.ranked.iter().map(|own| own.airfoil.name()).collect();
+    assert_eq!(names, ["NACA four-digit", "close", "thick"]);
+    let [best, close, thick] = &study.ranked[..] else {
+        unreachable!()
+    };
+    assert_eq!(best.behind, 0.0);
+    assert!(close.behind < 0.4 && thick.behind > 1.0 && thick.tie.is_none());
+    let tie = close.tie.unwrap();
+    assert!(tie.merit_when_rough.unwrap() > tie.merit_at_low_reynolds.unwrap());
+    assert!(tie.merit_at_low_reynolds.unwrap() > close.merit);
+    let reasons = study.not_judged.iter().map(|(own, why)| (own.name(), why));
+    let [(rear, unsure), (flat, outside)] = reasons.collect::<Vec<_>>()[..] else {
+        panic!("{:?}", study.not_judged);
+    };
+    assert_eq!([rear, flat], ["bent at the rear", "flat"]);
+    assert!(unsure.contains("confidence"), "{unsure}");
+    assert!(outside.contains("wing_camber"), "{outside}");
+}
+
+/// The model is sure of these airfoils, so the mission is at fault.
+#[test]
+#[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
+fn no_airfoil_flies_a_mission_that_is_too_far() {
+    let mut brief = brief();
+    brief.mission.distance = 5e6;
+    brief.mission.time_limit = 1e5;
+    let candidates = [airfoil("own", 0.024, 0.4, 0.092)];
+    let study = airfoils(&brief, Concept::default(), &models(), &candidates, 2).unwrap();
+    println!("{:?} {:?}", study.not_judged, study.failed);
+    assert_eq!((study.ranked.len(), study.failed.len()), (0, 2));
+    assert!(
+        study
+            .failed
+            .iter()
+            .all(|(_, limiting)| !limiting.is_empty())
+    );
 }
 
 #[test]

@@ -6,9 +6,31 @@ use crate::Scalar;
 use crate::aero::AeroError;
 use crate::aero::airfoil::{Section, Shape};
 
-/// Lowest confidence, from 0 to 1, that Bora may report for a result. It drops to
-/// zero outside the airfoils and flows that Bora learned from.
-const MINIMUM_CONFIDENCE: f64 = 0.7;
+/// Changes to the results of every airfoil, to see what they do to an aircraft.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Trial {
+    /// Factors on the results, and on the Reynolds number that they are read at.
+    pub drag: f64,
+    pub max_lift: f64,
+    pub reynolds: f64,
+    /// Place along the chord behind which the flow is turbulent on both sides.
+    pub turbulent_from: f64,
+    /// Lowest confidence, from 0 to 1, that Bora may report for a result. It drops to
+    /// zero outside the airfoils and flows that Bora learned from.
+    pub lowest_confidence: f64,
+}
+
+impl Default for Trial {
+    fn default() -> Self {
+        Self {
+            drag: 1.0,
+            max_lift: 1.0,
+            reynolds: 1.0,
+            turbulent_from: 1.0,
+            lowest_confidence: 0.7,
+        }
+    }
+}
 
 /// Coefficients of a section, and the angle of attack in degrees where they hold.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -24,12 +46,23 @@ pub struct SectionFlow<T> {
 #[derive(Debug, Clone)]
 pub struct Sections {
     foil: NeuralFoil,
+    trial: Trial,
 }
 
 impl Sections {
     pub fn new() -> Result<Self, AeroError> {
         let foil = NeuralFoil::new(ModelSize::Large).map_err(AeroError::section)?;
-        Ok(Self { foil })
+        Ok(Self {
+            foil,
+            trial: Trial::default(),
+        })
+    }
+
+    pub(super) fn on_trial(&self, trial: Trial) -> Self {
+        Self {
+            foil: self.foil.clone(),
+            trial,
+        }
     }
 
     /// Coefficients at an angle of attack in degrees.
@@ -39,7 +72,7 @@ impl Sections {
         reynolds: T,
         angle: T,
     ) -> Result<SectionFlow<T>, AeroError> {
-        self.flow_at(&section.shape, reynolds, angle)
+        self.flow_at(&section.shape, reynolds * self.trial.reynolds, angle)
     }
 
     /// Coefficients where the section makes a given lift.
@@ -51,7 +84,7 @@ impl Sections {
     ) -> Result<SectionFlow<T>, AeroError> {
         const STEPS: usize = 30;
         const LARGEST_STEP: f64 = 3.0;
-        let shape = &section.shape;
+        let (shape, reynolds) = (&section.shape, reynolds * self.trial.reynolds);
         // Lift grows by about 0.1 for each degree.
         let zero_lift = -section.camber.re() * 100.0;
         let mut angle = lift.re() * 10.0 + zero_lift;
@@ -78,7 +111,7 @@ impl Sections {
         const LOWEST_ANGLE: f64 = 4.0;
         const STEP: f64 = 2.0;
         const STEPS: usize = 10;
-        let shape = &section.shape;
+        let (shape, reynolds) = (&section.shape, reynolds * self.trial.reynolds);
         let slope =
             |angle: f64| self.run_bora(shape, reynolds.re(), angle).gradient.cl[input_index::ALPHA];
         // The lift curve can have two peaks, so look at all of them.
@@ -97,7 +130,7 @@ impl Sections {
             .into_iter()
             .map(|angle| (angle, self.run_bora(shape, reynolds.re(), angle).output))
             .max_by(|(_, a), (_, b)| {
-                let known = |confidence: f64| confidence >= MINIMUM_CONFIDENCE;
+                let known = |confidence: f64| confidence >= self.trial.lowest_confidence;
                 known(a.analysis_confidence)
                     .cmp(&known(b.analysis_confidence))
                     .then(a.cl.total_cmp(&b.cl))
@@ -105,7 +138,7 @@ impl Sections {
         let (angle, _) = peak.ok_or(AeroError::NoStall)?;
         // Lift does not change with angle here, so the angle needs no gradient.
         let peak = self.flow_at(shape, reynolds, T::from(angle))?;
-        Ok(peak.lift * measured_share(section, reynolds))
+        Ok(peak.lift * measured_share(section, reynolds) * self.trial.max_lift)
     }
 
     fn flow_at<T: Scalar>(
@@ -133,6 +166,8 @@ impl Sections {
             kulfan,
             alpha: angle + shape.turn.re(),
             re: reynolds,
+            xtr_upper: self.trial.turbulent_from,
+            xtr_lower: self.trial.turbulent_from,
             ..AeroInput::default()
         })
     }
@@ -147,7 +182,7 @@ impl Sections {
         angle: T,
     ) -> Result<SectionFlow<T>, AeroError> {
         let confidence = result.output.analysis_confidence;
-        if confidence.is_nan() || confidence < MINIMUM_CONFIDENCE {
+        if confidence.is_nan() || confidence < self.trial.lowest_confidence {
             return Err(AeroError::SectionOutOfRange {
                 confidence,
                 angle: angle.re(),
@@ -167,8 +202,8 @@ impl Sections {
         Ok(SectionFlow {
             angle,
             lift: join(result.output.cl, &result.gradient.cl),
-            drag: join(result.output.cd, &result.gradient.cd),
-            drag_per_lift: result.gradient.cd[input_index::ALPHA]
+            drag: join(result.output.cd, &result.gradient.cd) * self.trial.drag,
+            drag_per_lift: self.trial.drag * result.gradient.cd[input_index::ALPHA]
                 / result.gradient.cl[input_index::ALPHA],
         })
     }

@@ -29,6 +29,7 @@ from . import _native
 __all__ = [
     "Aircraft",
     "Airfoil",
+    "AirfoilResult",
     "Avionics",
     "Concept",
     "Contender",
@@ -140,6 +141,9 @@ class Airfoil:
         """Reads a coordinate file, such as those of the University of Illinois."""
         # Old files can have letters in other encodings, in their first line.
         return cls(*_native.parse_dat(Path(path).read_text(encoding="utf-8", errors="replace")))
+
+    def _input(self) -> dict:
+        return {"name": self.name, "outline": list(self.outline)}
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -403,6 +407,51 @@ class Result:
 
 
 @dataclass(frozen=True)
+class WingPoint:
+    """How the wing flies in one part of the mission, to look up in a wind tunnel test."""
+
+    name: str
+    lift_coefficient: float
+    reynolds: float
+
+
+@dataclass(frozen=True)
+class RankedAirfoil:
+    """An airfoil with the best aircraft that it gives."""
+
+    name: str
+    aircraft: Aircraft
+    merit: float
+    """The takeoff mass in kilograms, or the score."""
+    behind: float
+    """How much worse ``merit`` is than that of the best airfoil."""
+    points: list[WingPoint]
+    ties: bool
+    """Whether the airfoil may be as good as the best. It is then behind by less than errors of
+    10% in the drag of the airfoil and in its greatest lift are worth."""
+    merit_at_low_reynolds: float | None
+    """For an airfoil that ties, ``merit`` when the wing and tail act as they do at 70% of their
+    Reynolds number. ``None`` when that gives no aircraft."""
+    merit_when_rough: float | None
+    """The same with turbulent flow from 5% of the chord, as on a rough or dirty surface."""
+
+
+@dataclass(frozen=True)
+class AirfoilResult:
+    """What a comparison of airfoils found."""
+
+    ranked: list[RankedAirfoil]
+    """From the best to the worst. ``NACA four-digit`` is the airfoil that sizing takes when a
+    study has none."""
+    not_judged: dict[str, str]
+    """The airfoils that the model is not sure about, with the reason. They may be better or
+    worse than the others."""
+    failed: dict[str, list[Requirement]]
+    """The airfoils without an aircraft that flies the mission, with the demands that the closest
+    one misses."""
+
+
+@dataclass(frozen=True)
 class Sketch:
     """An aircraft of a few numbers, from the range equation."""
 
@@ -537,6 +586,36 @@ class Study:
     def size(self, concept: Concept) -> Aircraft | NoAircraft:
         """Finds the best aircraft of one concept."""
         return sweep([self], concept)[0]
+
+    def airfoils(self, concept: Concept, candidates: Sequence[Airfoil]) -> AirfoilResult:
+        """Sizes one concept with each airfoil in turn, and ranks the airfoils.
+
+        The order of airfoils that tie means little. Below a Reynolds number of 100,000 in
+        cruise, the model does not know the order at all.
+        """
+        names = {_GENERIC, *(own.name for own in candidates)}
+        if len(names) <= len(candidates):
+            raise ValueError(f"each airfoil needs a name of its own, other than {_GENERIC!r}")
+        inputs = json.dumps([own._input() for own in candidates])
+        found = json.loads(
+            _native.airfoils(self._case(), _concept(concept), inputs, self._starts())
+        )
+        return AirfoilResult(
+            ranked=[
+                RankedAirfoil(
+                    name=own["airfoil"],
+                    aircraft=_aircraft(own["aircraft"]),
+                    merit=own["merit"],
+                    behind=own["behind"],
+                    points=[WingPoint(**point) for point in own["points"]],
+                    ties=own["tie"] is not None,
+                    **(own["tie"] or dict.fromkeys(_TIE)),
+                )
+                for own in found["ranked"]
+            ],
+            not_judged=dict(found["not_judged"]),
+            failed={name: _requirements(limiting) for name, limiting in found["failed"]},
+        )
 
     def evaluate(
         self, concept: Concept, design: Aircraft | Mapping[str, float]
@@ -682,9 +761,7 @@ class Study:
         return {
             "mission": mission,
             "style": asdict(self.style),
-            "airfoil": None
-            if self.airfoil is None
-            else {"name": self.airfoil.name, "outline": list(self.airfoil.outline)},
+            "airfoil": None if self.airfoil is None else self.airfoil._input(),
             "avionics": asdict(self.avionics),
             "battery_voltage": self.battery_voltage,
             "rules": {name: value for name, value in rules if value is not None},
@@ -714,6 +791,10 @@ def sweep(studies: Sequence[Study], concept: Concept) -> list[Aircraft | NoAircr
     starts = max(study._starts() for study in studies)
     found = json.loads(_native.sweep(cases, _concept(concept), starts))
     return [_outcome(outcome) for outcome in found]
+
+
+_GENERIC = "NACA four-digit"
+_TIE = ("merit_at_low_reynolds", "merit_when_rough")
 
 
 def _concept(concept: Concept) -> str:
