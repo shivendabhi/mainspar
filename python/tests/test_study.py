@@ -110,6 +110,21 @@ class StudyTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "a name of its own"):
             STUDY.airfoils(PLAIN, [thin, thin])
 
+    def test_a_changed_airfoil_comes_with_the_case_against_it(self):
+        start = Airfoil("start", _outline(camber=0.025, thickness=0.10))
+        found = replace(STUDY, airfoil=start, starts=1).custom_airfoil(PLAIN)
+        self.assertLess(found.merit, found.start_merit)
+        self.assertAlmostEqual(found.airfoil.camber, start.camber, delta=5e-3)
+        self.assertTrue(any("less airfoil drag" in reason for reason in found.against))
+        again = replace(STUDY, airfoil=found.airfoil).size(PLAIN)
+        self.assertLess(again.takeoff_mass, replace(STUDY, airfoil=start).size(PLAIN).takeoff_mass)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "changed.dat")
+            found.airfoil.write(path)
+            self.assertAlmostEqual(Airfoil.read(path).camber, found.airfoil.camber, delta=1e-4)
+        with self.assertRaisesRegex(ValueError, "needs an airfoil"):
+            STUDY.custom_airfoil(PLAIN)
+
     def test_the_steps_arrive_at_the_aircraft_that_sizing_finds(self):
         steps = STUDY.steps(PLAIN, guesses={"lift_to_drag": 10.0})
         self.assertEqual(steps.closure.lift_to_drag, 10.0)

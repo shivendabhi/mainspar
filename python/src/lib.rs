@@ -81,6 +81,8 @@ struct BriefInput {
 struct AirfoilInput {
     name: String,
     outline: Vec<[f64; 2]>,
+    /// See [`Airfoil::with_lift_limit`].
+    lift_limit: Option<Box<AirfoilInput>>,
 }
 
 #[derive(Deserialize)]
@@ -229,7 +231,11 @@ impl BriefInput {
 
 impl AirfoilInput {
     fn airfoil(&self) -> PyResult<Airfoil> {
-        Airfoil::from_outline(&self.name, &self.outline).map_err(bad_outline)
+        let own = Airfoil::from_outline(&self.name, &self.outline).map_err(bad_outline)?;
+        Ok(match &self.lift_limit {
+            Some(tested) => own.with_lift_limit(Arc::new(tested.airfoil()?)),
+            None => own,
+        })
     }
 }
 
@@ -331,7 +337,7 @@ fn parse_dat(text: &str) -> PyResult<(String, Vec<[f64; 2]>)> {
 /// The camber and the thickness of an airfoil, divided by chord.
 #[pyfunction]
 fn proportions(name: String, outline: Vec<[f64; 2]>) -> PyResult<[f64; 2]> {
-    let airfoil = AirfoilInput { name, outline }.airfoil()?;
+    let airfoil = Airfoil::from_outline(&name, &outline).map_err(bad_outline)?;
     Ok(airfoil.proportions().expect("an outline has proportions"))
 }
 
@@ -347,14 +353,36 @@ fn airfoils(
     let raised = Raised::default();
     let concept = parse::<ConceptInput>(concept)?.concept()?;
     let brief = brief(case, &raised)?;
-    let candidates = parse::<Vec<AirfoilInput>>(candidates)?
-        .iter()
-        .map(|own| own.airfoil().map(Arc::new))
-        .collect::<PyResult<Vec<_>>>()?;
+    let candidates = airfoil_list(candidates)?;
     raised.run(py, |models| {
         let study = study::airfoils(&brief, concept, models, &candidates, starts)?;
         Ok(value(study))
     })
+}
+
+/// `rivals` is a list of [`AirfoilInput`].
+#[pyfunction]
+fn custom_airfoil(
+    py: Python<'_>,
+    case: Case,
+    concept: &str,
+    rivals: &str,
+    starts: usize,
+) -> Result<String, Stop> {
+    let raised = Raised::default();
+    let concept = parse::<ConceptInput>(concept)?.concept()?;
+    let brief = brief(case, &raised)?;
+    let rivals = airfoil_list(rivals)?;
+    raised.run(py, |models| {
+        let found = study::custom_airfoil(&brief, concept, models, &rivals, starts)?;
+        Ok(json!({ "found": value(&found), "outline": found.airfoil.outline() }))
+    })
+}
+
+fn airfoil_list(json: &str) -> PyResult<Vec<Arc<Airfoil>>> {
+    let inputs = parse::<Vec<AirfoilInput>>(json)?;
+    let airfoils = inputs.iter().map(|own| own.airfoil().map(Arc::new));
+    airfoils.collect()
 }
 
 #[pyfunction]
@@ -467,6 +495,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(parse_dat, module)?)?;
     module.add_function(wrap_pyfunction!(proportions, module)?)?;
     module.add_function(wrap_pyfunction!(airfoils, module)?)?;
+    module.add_function(wrap_pyfunction!(custom_airfoil, module)?)?;
     module.add_function(wrap_pyfunction!(compare, module)?)?;
     module.add_function(wrap_pyfunction!(sweep, module)?)?;
     module.add_function(wrap_pyfunction!(evaluate, module)?)?;

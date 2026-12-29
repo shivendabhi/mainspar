@@ -34,6 +34,7 @@ __all__ = [
     "Concept",
     "Contender",
     "Correction",
+    "CustomAirfoil",
     "Decision",
     "Driver",
     "Estimate",
@@ -128,6 +129,8 @@ class Airfoil:
     outline: Sequence[tuple[float, float]] = field(repr=False)
     """Around the airfoil from the trailing edge. The chord line may lie at an angle, and have
     any length."""
+    lift_limit: Airfoil | None = field(default=None, repr=False)
+    """A tested airfoil whose greatest lift this one may not pass."""
     camber: float = field(init=False)
     """Greatest height of the camber line, divided by chord."""
     thickness: float = field(init=False)
@@ -144,8 +147,18 @@ class Airfoil:
         # Old files can have letters in other encodings, in their first line.
         return cls(*_native.parse_dat(Path(path).read_text(encoding="utf-8", errors="replace")))
 
+    def write(self, path: str | PathLike[str]) -> None:
+        """Writes the name and the outline to a coordinate file."""
+        points = (f"{x:.6f} {y:.6f}\n" for x, y in self.outline)
+        Path(path).write_text(f"{self.name}\n{''.join(points)}", encoding="utf-8")
+
     def _input(self) -> dict:
-        return {"name": self.name, "outline": list(self.outline)}
+        limit = self.lift_limit
+        return {
+            "name": self.name,
+            "outline": list(self.outline),
+            "lift_limit": None if limit is None else limit._input(),
+        }
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -454,6 +467,24 @@ class AirfoilResult:
 
 
 @dataclass(frozen=True)
+class CustomAirfoil:
+    """A new shape close to the airfoil of a study, and the case against it."""
+
+    airfoil: Airfoil
+    """The new shape. Its greatest lift is limited to that of the start."""
+    aircraft: Aircraft
+    merit: float
+    """Takeoff mass in kilograms, or the score."""
+    start_merit: float
+    """The same for the start, sized in the same way."""
+    merit_with_predicted_lift: float | None
+    """``merit`` with all the greatest lift that the model predicts for the new shape, which
+    nobody has tested. ``None`` when the model is not sure."""
+    against: list[str]
+    """Why the start is the better choice. Empty when the new shape is worth it."""
+
+
+@dataclass(frozen=True)
 class Sketch:
     """An aircraft of a few numbers, from the range equation."""
 
@@ -617,6 +648,33 @@ class Study:
             ],
             not_judged=dict(found["not_judged"]),
             failed={name: _requirements(limiting) for name, limiting in found["failed"]},
+        )
+
+    def custom_airfoil(
+        self, concept: Concept, rivals: Sequence[Airfoil] = ()
+    ) -> CustomAirfoil:
+        """Looks for a better aircraft with small changes to the airfoil of the study.
+
+        No point of the outline moves by more than 0.5% of the chord. The new shape also has
+        to beat ``rivals``, such as the best of ``airfoils``, and the NACA four-digit airfoil.
+        """
+        start = self.airfoil
+        if start is None:
+            raise ValueError("the study needs an airfoil to start from")
+        rival_inputs = json.dumps([own._input() for own in rivals])
+        answer = json.loads(
+            _native.custom_airfoil(
+                self._case(), _concept(concept), rival_inputs, self._starts()
+            )
+        )
+        found = answer["found"]
+        return CustomAirfoil(
+            airfoil=Airfoil(found["airfoil"], answer["outline"], start),
+            aircraft=_aircraft(found["aircraft"]),
+            merit=found["merit"],
+            start_merit=found["start_merit"],
+            merit_with_predicted_lift=found["merit_with_predicted_lift"],
+            against=found["against"],
         )
 
     def evaluate(
