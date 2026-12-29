@@ -44,8 +44,8 @@ pub fn custom_airfoil(
     rivals: &[Arc<Airfoil>],
     starts: usize,
 ) -> Result<CustomAirfoil, SizingError> {
-    /// The new shape has to gain more than this much less airfoil drag would.
-    const LEAST_DRAG_SAVED: f64 = 0.15;
+    /// The new shape has to gain more than this much airfoil drag costs.
+    const DRAG_ERROR: f64 = 0.15;
     let averaged = Trial {
         averaged: true,
         ..Trial::default()
@@ -57,6 +57,10 @@ pub fn custom_airfoil(
     };
     let solve = |airfoil| judge(&with(airfoil), concept, &mean_models, starts);
     let start = &brief.airfoil;
+    if start.proportions().is_none() {
+        let reason = "sizing chooses its shape already".to_owned();
+        return Err(SizingError::NoCustomAirfoil(reason));
+    }
     let first = match solve(start)? {
         Verdict::Flies(first) => first,
         Verdict::NotJudged(reason) => return Err(SizingError::NoCustomAirfoil(reason)),
@@ -75,10 +79,6 @@ pub fn custom_airfoil(
         let problem = Problem::new(&brief, concept, &mean_models).ok()?;
         problem.aircraft(&problem.follow(&first.x)?.x).ok()
     };
-    if reshaped(&[0.0; 8]).is_none() {
-        let reason = "sizing chooses its shape already".to_owned();
-        return Err(SizingError::NoCustomAirfoil(reason));
-    }
     let covered = Unknowns::of(brief, concept.lift);
     let covered = [covered.wing_camber.range, covered.wing_thickness.range];
     let changes = search(start, covered, |changes| {
@@ -94,24 +94,28 @@ pub fn custom_airfoil(
     let burden = aircraft.burden();
     let on = |airfoil, trial| burden_on_trial(&first, &with(airfoil), models, trial);
     let mut against = Vec::new();
-    let less_drag = Trial {
-        drag: 1.0 + LEAST_DRAG_SAVED,
+    let more_drag = Trial {
+        drag: 1.0 + DRAG_ERROR,
         ..averaged
     };
-    let needed = on(start, less_drag)? / first.burden - 1.0;
+    let needed = on(start, more_drag)? / first.burden - 1.0;
     let gain = 1.0 - burden / first.burden;
     if gain <= needed {
         against.push(format!(
-            "it gains {:.1}%, and 15% less airfoil drag is worth {:.1}%",
+            "it gains {:.1}%, and 15% of the airfoil drag is worth {:.1}%",
             100.0 * gain,
             100.0 * needed
         ));
     }
     for rival in [&Airfoil::generic()].into_iter().chain(rivals) {
-        if let Verdict::Flies(own) = solve(rival)?
-            && own.burden <= burden
-        {
-            against.push(format!("`{}` is at least as good", rival.name()));
+        match solve(rival)? {
+            Verdict::Flies(own) if own.burden <= burden => {
+                against.push(format!("`{}` is at least as good", rival.name()));
+            }
+            Verdict::NotJudged(reason) => {
+                against.push(format!("`{}` may be better: {reason}", rival.name()));
+            }
+            Verdict::Flies(_) | Verdict::Fails(_) => {}
         }
     }
     let rough = Trial {
@@ -194,14 +198,18 @@ fn search(
 /// How far the changed airfoil is past each limit on its shape. Zero or less is inside. `covered`
 /// has the camber and thickness that the models cover, and the start may lie just outside.
 fn limits(start: &Airfoil, covered: [(f64, f64); 2], changes: &[f64]) -> Option<Vec<f64>> {
-    const MOST_MOMENT: f64 = 1.1;
+    const MOST_MOMENT_GROWTH: f64 = 0.1;
+    /// The moment of an airfoil with less than this can grow by the same amount as this one.
+    const SMALL_MOMENT: f64 = 0.02;
     const LEAST_REAR_THICKNESS: f64 = 0.9;
     const PLACES: u32 = 25;
     let own = start.reshaped("", changes.try_into().ok()?)?.ok()?;
-    let moment = |airfoil: &Airfoil| Some(airfoil.proportions()?[0] * airfoil.moment_per_camber);
+    let moment =
+        |airfoil: &Airfoil| Some((airfoil.proportions()?[0] * airfoil.moment_per_camber).abs());
+    let (from, to) = (moment(start)?, moment(&own)?);
     let rear = |airfoil| sides(airfoil, 0.95).map(|[upper, lower]| upper - lower);
     let mut all = vec![
-        moment(&own)? / moment(start)? - MOST_MOMENT,
+        (to - from) / from.max(SMALL_MOMENT) - MOST_MOMENT_GROWTH,
         LEAST_REAR_THICKNESS - rear(&own)? / rear(start)?,
     ];
     let proportions = start.proportions()?.into_iter().zip(own.proportions()?);

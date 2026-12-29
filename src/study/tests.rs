@@ -95,7 +95,7 @@ fn a_changed_airfoil_is_kept_only_when_it_is_worth_it() {
     assert!(kept.merit_with_predicted_lift.unwrap() <= kept.merit);
     assert!(refused.merit < refused.start_merit);
     let reasons = refused.against.join(", ");
-    assert!(reasons.contains("less airfoil drag"), "{reasons}");
+    assert!(reasons.contains("15% of the airfoil drag"), "{reasons}");
     assert!(reasons.contains("NACA four-digit"), "{reasons}");
 }
 

@@ -94,11 +94,11 @@ A network that searches freely finds shapes that are good only in its own eyes. 
 - No point of the outline moves by more than 0.5% of the chord.
 - The nose keeps its shape, and the sides get no new waves.
 - The rear stays at least 90% as thick, so that you can build it.
-- The pitching moment grows by at most 10%.
+- The pitching moment grows by about 10% at most.
 - The greatest lift counts only up to that of the tested airfoil.
 - Drag is the mean of four points around each flight condition, so a shape that is good at a single point gains nothing.
 
-The whole aircraft is sized again for each shape. The new shape is worth it only when it gains more than 15% less airfoil drag would, beats the other airfoils, and still gains with a rough surface.
+The whole aircraft is sized again for each shape. The new shape is worth it only when it gains more than 15% of the airfoil drag is worth, beats the other airfoils, and still gains with a rough surface.
 
 ### Better numbers
 

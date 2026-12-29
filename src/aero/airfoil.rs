@@ -99,10 +99,11 @@ impl Airfoil {
         })
     }
 
-    /// The same airfoil, with no more greatest lift than `tested`.
+    /// The same airfoil, with no more greatest lift than `tested`, or than the limit of
+    /// `tested` if it has one.
     pub fn with_lift_limit(self, tested: Arc<Airfoil>) -> Self {
         Self {
-            lift_limit: Some(tested),
+            lift_limit: Some(tested.lift_limit.clone().unwrap_or(tested)),
             ..self
         }
     }
