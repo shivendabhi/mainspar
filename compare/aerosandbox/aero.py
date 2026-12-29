@@ -10,7 +10,7 @@ import numpy as onp
 
 import constants as c
 from lattice import Lattice, sheet, strip_edge
-from sections import FLAP_HINGE, MINIMUM_CONFIDENCE, camber_slope, measured_share, section
+from sections import FLAP_HINGE, MINIMUM_CONFIDENCE, lattice_slope, measured_share, section
 
 WING_GRID = (4, 8)
 TAIL_GRID = (2, 5)
@@ -48,7 +48,7 @@ def _flap_share(span):
 
 def _wing_sheet(plane, flap_angle=None):
     def slope(span, x):
-        value = plane.camber * camber_slope(x) + plane.washout * span
+        value = plane.camber * lattice_slope(x, WING_GRID[0]) + plane.washout * span
         if flap_angle is not None and x > FLAP_HINGE:
             value = value - flap_angle * _flap_share(span)
         return value

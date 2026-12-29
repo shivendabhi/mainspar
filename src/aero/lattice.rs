@@ -26,7 +26,8 @@ pub(super) struct Sheet<T> {
 /// gives the right lift and induced drag with few strips.
 pub(super) const TIP_INSET: f64 = 0.25;
 
-/// Panels along the chord and along the half span of each surface.
+/// Panels along the chord and along the half span of each surface. A wing needs at least two along
+/// the chord to have the moment of its airfoil.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Grid {
     pub wing: [usize; 2],

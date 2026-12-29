@@ -30,6 +30,8 @@ pub struct Airfoil {
     pub(crate) moment_per_camber: f64,
     /// Area of the section, divided by thickness times chord.
     pub(crate) fullness: f64,
+    /// Angle of attack without lift for each unit of camber, in radians.
+    zero_lift: f64,
     clean: Family,
     flapped: Family,
 }
@@ -70,15 +72,21 @@ impl Airfoil {
     fn new(name: String, curves: Curves) -> Result<Self, AeroError> {
         const PIECES: u32 = 1000;
         let middles = || (0..PIECES).map(|i| (f64::from(i) + 0.5) / f64::from(PIECES));
-        // From the theory of thin airfoils, with the angle of a circle around the chord.
-        let moment = middles().map(|part| {
-            let angle = part * PI;
-            curves.camber_slope(0.5 * (1.0 - angle.cos())) * ((2.0 * angle).cos() - angle.cos())
-        });
+        // The terms of the slope of the camber line in the theory of thin airfoils, as a series in
+        // the angle of a circle around the chord.
+        let term = |order: f64| {
+            let parts = middles().map(|part| {
+                let angle = part * PI;
+                curves.camber_slope(0.5 * (1.0 - angle.cos())) * (order * angle).cos()
+            });
+            parts.sum::<f64>() / f64::from(PIECES)
+        };
+        let [mean, first, second] = [term(0.0), 2.0 * term(1.0), 2.0 * term(2.0)];
         let height = middles().map(|x| 2.0 * curves.half_thickness(x));
         Ok(Self {
             name,
-            moment_per_camber: moment.sum::<f64>() * 0.5 * PI / f64::from(PIECES),
+            moment_per_camber: 0.25 * PI * (second - first),
+            zero_lift: mean - 0.5 * first,
             fullness: height.sum::<f64>() / f64::from(PIECES),
             clean: Family::fit(&curves, Flap::Up)?,
             flapped: Family::fit(&curves, Flap::Down)?,
@@ -115,9 +123,16 @@ impl Airfoil {
         }
     }
 
-    /// Slope of the camber line at a fraction of the chord, for a unit camber.
-    pub(super) fn camber_slope(&self, x: f64) -> f64 {
-        self.curves.camber_slope(x)
+    /// Slope at a fraction of the chord, for a unit camber, of a camber line that gives a vortex
+    /// lattice the lift and the moment of this airfoil.
+    ///
+    /// A few panels along the chord miss part of the moment of most camber lines. For a
+    /// parabola they find the exact lift and `1 - 1 / panels^2` of the moment, so this is a
+    /// parabola that is bent more by that much.
+    pub(super) fn lattice_slope(&self, x: f64, panels: usize) -> f64 {
+        let share = 1.0 - (panels as f64).powi(-2);
+        let bend = -4.0 / PI * self.moment_per_camber / share;
+        self.zero_lift + bend * (1.5 - 2.0 * x)
     }
 
     /// Distance from the camber line to the surface at a fraction of the chord, for a unit
@@ -361,12 +376,12 @@ mod tests {
         Airfoil::from_outline("NACA 4412", &outline).unwrap()
     }
 
-    /// The exact area is 0.68506 of thickness times chord, and the theory of thin airfoils gives a
+    /// The exact area is 0.68508 of thickness times chord, and the theory of thin airfoils gives a
     /// moment of -2.656 for each unit of camber.
     #[test]
     fn area_and_moment_match_closed_formulas() {
         for airfoil in [&*Airfoil::generic(), &naca_4412()] {
-            assert!((airfoil.fullness / 0.68506 - 1.0).abs() < 2e-3);
+            assert!((airfoil.fullness / 0.68508 - 1.0).abs() < 2e-3);
             assert!((airfoil.moment_per_camber / -2.656 - 1.0).abs() < 5e-3);
         }
     }

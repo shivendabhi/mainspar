@@ -8,12 +8,18 @@ MINIMUM_CONFIDENCE = 0.7
 FLAP_HINGE = 0.75
 FLAP_ANGLE = 20.0
 CAMBER_PEAK = 0.4
+# Of the camber line, from the theory of thin airfoils: the pitching moment, and the angle of attack
+# without lift in radians.
+MOMENT_PER_CAMBER = -2.656
+ZERO_LIFT_PER_CAMBER = -1.8127
 FLAP_BEND = 0.06
 
 
-def camber_slope(x):
-    part = CAMBER_PEAK if x < CAMBER_PEAK else 1 - CAMBER_PEAK
-    return 2 * (CAMBER_PEAK - x) / part**2
+def lattice_slope(x, panels):
+    """Slope for a unit camber of the parabola that gives a lattice the lift and the moment of the
+    airfoil."""
+    bend = -4 / np.pi * MOMENT_PER_CAMBER / (1 - 1 / panels**2)
+    return ZERO_LIFT_PER_CAMBER + bend * (1.5 - 2 * x)
 
 
 def _camber_line(x):
