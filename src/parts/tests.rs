@@ -1,10 +1,12 @@
 use std::collections::HashMap;
 
+use super::loft::Section;
 use super::*;
 use crate::design::Lift;
 use crate::fixtures::{brief, models};
 use crate::parallel::in_parallel;
 use crate::sizing::size;
+use crate::structure::WingStyle;
 
 const STYLES: [WingStyle; 3] = [
     WingStyle::WoodRibs,
