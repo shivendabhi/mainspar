@@ -17,6 +17,7 @@ mod airfoil;
 mod body;
 mod geometry;
 mod lattice;
+mod outline;
 mod section;
 mod stall;
 
@@ -26,6 +27,7 @@ use zephyr_vlm::core::Vec3;
 
 pub use airfoil::{Airfoil, Flap, Section};
 pub use lattice::Grid;
+pub use outline::parse_dat;
 pub use section::{SectionFlow, Sections};
 pub use stall::{Stall, WingStall};
 
@@ -342,6 +344,8 @@ pub enum AeroError {
     Constants(#[from] PropertyError),
     #[error("the airfoil model failed: {0}")]
     Section(String),
+    #[error("the outline of `{name}` {reason}")]
+    Outline { name: String, reason: String },
     #[error("the vortex lattice failed: {0}")]
     Lattice(String),
     #[error(

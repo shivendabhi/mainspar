@@ -19,6 +19,8 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
+from os import PathLike
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Literal
 
@@ -26,6 +28,7 @@ from . import _native
 
 __all__ = [
     "Aircraft",
+    "Airfoil",
     "Avionics",
     "Concept",
     "Contender",
@@ -112,6 +115,31 @@ class Style:
     """A wood truss under film, or a moulded composite shell."""
     landing_gear: bool
     """Whether the aircraft has one. Its mass is a share of the takeoff mass."""
+
+
+@dataclass(frozen=True)
+class Airfoil:
+    """An airfoil for the wing, from the points of its outline."""
+
+    name: str
+    outline: Sequence[tuple[float, float]] = field(repr=False)
+    """Around the airfoil from the trailing edge. The chord line may lie at an angle, and have
+    any length."""
+    camber: float = field(init=False)
+    """Greatest height of the camber line, divided by chord."""
+    thickness: float = field(init=False)
+    """Greatest thickness, divided by chord."""
+
+    def __post_init__(self) -> None:
+        camber, thickness = _native.proportions(self.name, self.outline)
+        object.__setattr__(self, "camber", camber)
+        object.__setattr__(self, "thickness", thickness)
+
+    @classmethod
+    def read(cls, path: str | PathLike[str]) -> Airfoil:
+        """Reads a coordinate file, such as those of the University of Illinois."""
+        # Old files can have letters in other encodings, in their first line.
+        return cls(*_native.parse_dat(Path(path).read_text(encoding="utf-8", errors="replace")))
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -465,6 +493,9 @@ class Study:
     concepts: Sequence[Concept] = ()
     """What :meth:`solve` compares."""
     style: Style
+    airfoil: Airfoil | None = None
+    """Of the wing, used as it is. With ``None``, sizing chooses the camber and the thickness of a
+    NACA four-digit airfoil."""
     avionics: Avionics
     battery_voltage: float
     """Of the full battery with no current, in volts."""
@@ -651,6 +682,9 @@ class Study:
         return {
             "mission": mission,
             "style": asdict(self.style),
+            "airfoil": None
+            if self.airfoil is None
+            else {"name": self.airfoil.name, "outline": list(self.airfoil.outline)},
             "avionics": asdict(self.avionics),
             "battery_voltage": self.battery_voltage,
             "rules": {name: value for name, value in rules if value is not None},

@@ -7,7 +7,7 @@ use bora::{FittedAirfoil, KulfanParameters, Point2, input_index};
 use serde::{Serialize, Serializer};
 
 use crate::Scalar;
-use crate::aero::AeroError;
+use crate::aero::{AeroError, outline};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Flap {
@@ -60,12 +60,13 @@ impl Airfoil {
         GENERIC.clone()
     }
 
-    /// One airfoil from the points of its outline, which run from the trailing edge over the
-    /// top to the trailing edge. The chord line may lie at an angle, and have any length.
+    /// One airfoil from the points of its outline, which go around it from the trailing edge. The
+    /// chord line may lie at an angle, and have any length. [`Airfoil::from_dat`] reads a file.
     pub fn from_outline(name: &str, outline: &[Point2]) -> Result<Self, AeroError> {
-        let kulfan = FittedAirfoil::from_coordinates(outline)
-            .map_err(AeroError::section)?
-            .kulfan;
+        let kulfan = outline::fit(outline).map_err(|reason| AeroError::Outline {
+            name: name.to_owned(),
+            reason,
+        })?;
         Self::new(name.to_owned(), Curves::fitted(kulfan))
     }
 
@@ -229,7 +230,7 @@ impl Curves {
 
 /// Height of the camber line, and half of the thickness, at a fraction of the chord. Kulfan's
 /// formula, with the term for the leading edge that AeroSandbox adds.
-fn middle_and_half(kulfan: &KulfanParameters, x: f64) -> [f64; 2] {
+pub(super) fn middle_and_half(kulfan: &KulfanParameters, x: f64) -> [f64; 2] {
     const BINOMIALS: [f64; 8] = [1.0, 7.0, 21.0, 35.0, 35.0, 21.0, 7.0, 1.0];
     let side = |weights: &[f64; 8]| -> f64 {
         let terms = weights.iter().zip(BINOMIALS).zip(0..);

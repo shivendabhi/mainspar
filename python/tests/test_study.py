@@ -1,9 +1,23 @@
 """Run these with ``python -m unittest discover python/tests`` after installing the package."""
 
+import math
+import tempfile
 import unittest
 from dataclasses import replace
+from pathlib import Path
 
-from mainspar import Avionics, Concept, Mission, NoAircraft, Rules, Score, Study, Style, sweep
+from mainspar import (
+    Airfoil,
+    Avionics,
+    Concept,
+    Mission,
+    NoAircraft,
+    Rules,
+    Score,
+    Study,
+    Style,
+    sweep,
+)
 
 PLAIN = Concept("plain", flaps=False, motors=1)
 STUDY = Study(
@@ -53,6 +67,29 @@ class StudyTest(unittest.TestCase):
         self.assertAlmostEqual(again.takeoff_mass, found[1].takeoff_mass, places=9)
         longer = STUDY.evaluate(PLAIN, found[1].unknowns | {"wing_span": 3.1})
         self.assertTrue(any(own.excess > 1e-3 for own in longer.requirements))
+
+    def test_the_wing_keeps_the_airfoil_of_a_file(self):
+        points = []
+        for step in range(-40, 41):
+            x = 0.5 * (1 - math.cos(math.pi * step / 40))
+            camber = 0.1 * x * (1 - x)
+            half = 0.6 * (
+                0.2969 * math.sqrt(x)
+                + x * (-0.1260 + x * (-0.3516 + x * (0.2843 - 0.1015 * x)))
+            )
+            points.append((x, camber + (half if step <= 0 else -half)))
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "own.dat")
+            path.write_text("Own\n" + "\n".join(f"{x:.6f} {y:.6f}" for x, y in points))
+            airfoil = Airfoil.read(path)
+        self.assertEqual(airfoil.name, "Own")
+        self.assertAlmostEqual(airfoil.camber, 0.025, delta=2e-4)
+        self.assertAlmostEqual(airfoil.thickness, 0.12, delta=2e-4)
+        wing = replace(STUDY, airfoil=airfoil).size(PLAIN).design.wing
+        self.assertAlmostEqual(wing.camber, airfoil.camber)
+        self.assertAlmostEqual(wing.surface.thickness_ratio, airfoil.thickness)
+        with self.assertRaisesRegex(ValueError, "the outline of `Half` has 10 points"):
+            Airfoil("Half", points[:10])
 
     def test_the_steps_arrive_at_the_aircraft_that_sizing_finds(self):
         steps = STUDY.steps(PLAIN, guesses={"lift_to_drag": 10.0})

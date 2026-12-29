@@ -5,7 +5,7 @@
 
 use std::sync::{Arc, Mutex, OnceLock};
 
-use mainspar::aero::{Aerodynamics, Airfoil, Grid};
+use mainspar::aero::{self, AeroError, Aerodynamics, Airfoil, Grid};
 use mainspar::corrections::{self, BetterNumber, Corrections, Quantity};
 use mainspar::design::{Concept, Lift, Motors, TailShape};
 use mainspar::goal::{Flown, Goal, Range, Score};
@@ -65,6 +65,8 @@ type Case = (String, Option<Py<PyAny>>);
 struct BriefInput {
     mission: Mission,
     style: Style,
+    /// `None` is the generic airfoil.
+    airfoil: Option<AirfoilInput>,
     avionics: Avionics,
     battery_voltage: f64,
     rules: Rules,
@@ -72,6 +74,13 @@ struct BriefInput {
     /// The ranges of payload mass and distance that the score opens.
     open: [Option<Range>; 2],
     corrections: Vec<CorrectionInput>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AirfoilInput {
+    name: String,
+    outline: Vec<[f64; 2]>,
 }
 
 #[derive(Deserialize)]
@@ -205,7 +214,10 @@ impl BriefInput {
             goal: Goal::Lightest,
             rules: self.rules,
             style: self.style,
-            airfoil: Airfoil::generic(),
+            airfoil: match self.airfoil {
+                Some(own) => Arc::new(own.airfoil()?),
+                None => Airfoil::generic(),
+            },
             properties: Properties::standard(),
             avionics: self.avionics,
             battery_voltage: self.battery_voltage,
@@ -213,6 +225,16 @@ impl BriefInput {
             corrections,
         })
     }
+}
+
+impl AirfoilInput {
+    fn airfoil(&self) -> PyResult<Airfoil> {
+        Airfoil::from_outline(&self.name, &self.outline).map_err(bad_outline)
+    }
+}
+
+fn bad_outline(error: AeroError) -> PyErr {
+    PyValueError::new_err(error.to_string())
 }
 
 impl Numbers {
@@ -298,6 +320,19 @@ fn contender(study: &Study, contender: &Contender) -> Value {
         "drivers": contender.drivers.iter().map(driver).collect::<Vec<_>>(),
         "sensitivities": value(&contender.sensitivities),
     })
+}
+
+/// The name and the points in a coordinate file.
+#[pyfunction]
+fn parse_dat(text: &str) -> PyResult<(String, Vec<[f64; 2]>)> {
+    aero::parse_dat(text).map_err(bad_outline)
+}
+
+/// The camber and the thickness of an airfoil, divided by chord.
+#[pyfunction]
+fn proportions(name: String, outline: Vec<[f64; 2]>) -> PyResult<[f64; 2]> {
+    let airfoil = AirfoilInput { name, outline }.airfoil()?;
+    Ok(airfoil.proportions().expect("an outline has proportions"))
 }
 
 #[pyfunction]
@@ -407,6 +442,8 @@ fn refine(
 
 #[pymodule]
 fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add_function(wrap_pyfunction!(parse_dat, module)?)?;
+    module.add_function(wrap_pyfunction!(proportions, module)?)?;
     module.add_function(wrap_pyfunction!(compare, module)?)?;
     module.add_function(wrap_pyfunction!(sweep, module)?)?;
     module.add_function(wrap_pyfunction!(evaluate, module)?)?;
