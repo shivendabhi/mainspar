@@ -432,6 +432,6 @@ brief.properties.insert(
 )?;
 ```
 
-Use a name from the file. `foam.density` is the `density` line under `[foam]`. A narrower range than the one in the file also narrows the range of the takeoff mass.
+Use a name from the file. `insert` gives back the property that it replaced, and `None` for a name that the file does not have. `foam.density` is the `density` line under `[foam]`. A narrower range than the one in the file also narrows the range of the takeoff mass.
 
 The thicknesses of the wing skin in the file do not change the wing that `size` finds, because `wing_skin` is one of the unknowns. To choose the thickness yourself, fix `wing_skin`.
