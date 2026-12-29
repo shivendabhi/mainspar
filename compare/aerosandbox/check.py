@@ -24,8 +24,10 @@ def main():
                     print(f"  {part:28} {theirs:11.4f} {ours[part]:11.4f} {error:+.3%}")
                 worst = max(worst, abs(error))
         for part, theirs in design["excesses"].items():
-            if abs(excesses[part] - theirs) > 1e-3:
+            error = excesses[part] - theirs
+            if abs(error) > 1e-3:
                 print(f"  excess of {part:32} {theirs:+.4f} {excesses[part]:+.4f}")
+            worst = max(worst, abs(error))
     print(f"\nlargest difference {worst:.3%}, limit {LIMIT:.1%}")
     raise SystemExit(worst > LIMIT)
 
