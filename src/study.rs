@@ -121,8 +121,8 @@ impl Driver {
     }
 }
 
-/// Sizes every entry from `starts` points, and ranks them by the goal of the brief. More starts take
-/// longer, and are less likely to miss the best aircraft. The examples use 16.
+/// Sizes every entry from `starts` points, and ranks them by the goal of the brief. More starts
+/// take longer, and are less likely to miss the best aircraft. The examples use 16.
 pub fn compare(
     brief: &Brief,
     entries: &[Entry],
@@ -135,13 +135,7 @@ pub fn compare(
         let problem = Problem::new(brief, entry.concept, models)?;
         match problem.search(starts)? {
             Found::Best(x) => {
-                let aircraft = problem.aircraft(&x)?;
-                solved.push(Solved {
-                    entry: entry.clone(),
-                    burden: aircraft.burden(),
-                    aircraft,
-                    x,
-                });
+                solved.push((entry, Solved::new(&problem, entry.concept, x)?));
             }
             Found::Nothing { limiting, closest } => failed.push(Failure {
                 entry: entry.clone(),
@@ -153,7 +147,7 @@ pub fn compare(
             }),
         }
     }
-    solved.sort_by(|a, b| a.burden.total_cmp(&b.burden));
+    solved.sort_by(|(_, a), (_, b)| a.burden.total_cmp(&b.burden));
     Ok(Study {
         ranked: rank(&solved, brief, models)?,
         failed,
@@ -161,25 +155,32 @@ pub fn compare(
 }
 
 /// Works out the ranges and the sensitivities of `solved`, which starts with the best.
-fn rank(solved: &[Solved], brief: &Brief, models: &Models) -> Result<Vec<Contender>, SizingError> {
+fn rank(
+    solved: &[(&Entry, Solved)],
+    brief: &Brief,
+    models: &Models,
+) -> Result<Vec<Contender>, SizingError> {
     if solved.is_empty() {
         return Ok(vec![]);
     }
-    let concepts: Vec<Concept> = solved.iter().map(|solved| solved.entry.concept).collect();
+    let concepts: Vec<Concept> = solved.iter().map(|(entry, _)| entry.concept).collect();
     let inputs = Input::all(brief, models, &concepts);
     let pairs: Vec<_> = solved
         .iter()
-        .flat_map(|solved| inputs.iter().map(move |input| (solved, input)))
+        .flat_map(|(_, solved)| inputs.iter().map(move |input| (solved, input)))
         .collect();
     let changes = try_in_parallel(&pairs, |(solved, input)| {
         solved.changes(input, brief, models)
     })?;
-    let moved: Vec<Moved> = solved
+    let moved: Vec<_> = solved
         .iter()
         .zip(changes.chunks(inputs.len()))
-        .map(|(solved, changes)| Moved { solved, changes })
+        .map(|((entry, solved), changes)| (*entry, Moved { solved, changes }))
         .collect();
-    try_in_parallel(&moved, |own| own.against(&moved[0], &inputs, brief, models))
+    let (_, best) = &moved[0];
+    try_in_parallel(&moved, |(entry, own)| {
+        own.against(best, entry, &inputs, brief, models)
+    })
 }
 
 /// The inputs that let a concept fly when each moves alone. `closest` holds the unknowns of
@@ -215,7 +216,7 @@ type Ends = [f64; 2];
 
 /// The best aircraft of one concept, with every input at its best estimate.
 struct Solved {
-    entry: Entry,
+    concept: Concept,
     aircraft: Aircraft,
     /// Its logarithm is [`Goal::log_burden`].
     burden: f64,
@@ -224,6 +225,16 @@ struct Solved {
 }
 
 impl Solved {
+    fn new(problem: &Problem, concept: Concept, x: Vec<f64>) -> Result<Self, SizingError> {
+        let aircraft = problem.aircraft(&x)?;
+        Ok(Self {
+            concept,
+            burden: aircraft.burden(),
+            aircraft,
+            x,
+        })
+    }
+
     fn changes(&self, input: &Input, brief: &Brief, models: &Models) -> Result<Ends, SizingError> {
         let [at_low, at_high] = BOUNDS.map(|bound| self.change(input, bound, brief, models));
         Ok([at_low?, at_high?])
@@ -238,7 +249,7 @@ impl Solved {
         brief: &Brief,
         models: &Models,
     ) -> Result<f64, SizingError> {
-        match input.at(bound, self.entry.concept, &self.x, brief, models)? {
+        match input.at(bound, self.concept, &self.x, brief, models)? {
             Some((brief, models)) => Ok(self.burden_with(&brief, &models)? - self.burden),
             None => Ok(0.0),
         }
@@ -248,7 +259,7 @@ impl Solved {
     fn burden_with(&self, brief: &Brief, models: &Models) -> Result<f64, SizingError> {
         /// For the few cases where the search from the known answer fails.
         const STARTS: usize = 4;
-        let problem = Problem::new(brief, self.entry.concept, models)?;
+        let problem = Problem::new(brief, self.concept, models)?;
         let x = match problem.search_near(&self.x) {
             Some(best) => best.x,
             None => match problem.search(STARTS)? {
@@ -270,6 +281,7 @@ impl Moved<'_> {
     fn against(
         &self,
         best: &Moved,
+        entry: &Entry,
         inputs: &[Input],
         brief: &Brief,
         models: &Models,
@@ -283,7 +295,7 @@ impl Moved<'_> {
         let lead = spread(relative_growths, burden);
         let least = best.solved.burden;
         Ok(Contender {
-            entry: self.solved.entry.clone(),
+            entry: entry.clone(),
             aircraft: self.solved.aircraft.clone(),
             merit: goal.merit_of(Estimate {
                 low: self.low_burden(inputs, brief, models)?,
@@ -291,12 +303,7 @@ impl Moved<'_> {
             }),
             behind: behind(goal, least, lead),
             drivers: self.drivers(best, inputs, goal),
-            sensitivities: sensitivities(
-                brief,
-                self.solved.entry.concept,
-                models,
-                &self.solved.aircraft,
-            )?,
+            sensitivities: sensitivities(brief, entry.concept, models, &self.solved.aircraft)?,
             is_near_best: lead.low - least < SMALLEST_LEAD * least,
         })
     }

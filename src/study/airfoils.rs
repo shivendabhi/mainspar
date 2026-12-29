@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use serde::Serialize;
 
-use super::{Entry, Solved};
+use super::Solved;
 use crate::aero::{Airfoil, Trial};
 use crate::design::Concept;
 use crate::optimize::TOLERANCE;
@@ -144,18 +144,7 @@ pub(super) fn judge(
     };
     let (trusting_brief, trusting_models) = on_trial(brief, models, trust)?;
     let trusting = Problem::new(&trusting_brief, concept, &trusting_models)?;
-    let solved = |x: Vec<f64>| {
-        let aircraft = problem.aircraft(&x)?;
-        Ok::<_, SizingError>(Box::new(Solved {
-            entry: Entry {
-                name: brief.airfoil.name().to_owned(),
-                concept,
-            },
-            burden: aircraft.burden(),
-            aircraft,
-            x,
-        }))
-    };
+    let solved = |x| Solved::new(&problem, concept, x).map(Box::new);
     let look = |problem: &Problem| match problem.search(starts) {
         // Nowhere to start from, so nothing is known to be in the way.
         Err(SizingError::NoStart(_)) => Ok(Found::Nothing {
@@ -210,11 +199,11 @@ fn is_met(requirement: &Requirement<f64>) -> bool {
 fn worth_of_errors(best: &Solved, brief: &Brief, models: &Models) -> Result<f64, SizingError> {
     let more_drag = Trial {
         drag: 1.1,
-        ..Trial::default()
+        ..Trial::NONE
     };
     let less_lift = Trial {
         max_lift: 0.9,
-        ..Trial::default()
+        ..Trial::NONE
     };
     let growth = |trial| {
         burden_on_trial(best, brief, models, trial).map(|burden| burden / best.burden - 1.0)
@@ -230,11 +219,11 @@ fn tie(own: &Solved, brief: &Brief, models: &Models) -> Result<Tie, SizingError>
     Ok(Tie {
         merit_at_low_reynolds: merit(Trial {
             reynolds: 0.7,
-            ..Trial::default()
+            ..Trial::NONE
         })?,
         merit_when_rough: merit(Trial {
             turbulent_from: 0.05,
-            ..Trial::default()
+            ..Trial::NONE
         })?,
     })
 }

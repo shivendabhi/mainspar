@@ -12,6 +12,14 @@ use crate::optimize::{Values, minimize};
 use crate::parallel::in_parallel;
 use crate::sizing::{Aircraft, Brief, Models, Problem, SizingError, Unknowns};
 
+/// As [`Airfoil::reshaped`] takes them.
+type Changes = [f64; 8];
+
+const AVERAGED: Trial = Trial {
+    averaged: true,
+    ..Trial::NONE
+};
+
 /// Farthest that a point of the outline moves, divided by chord.
 const FARTHEST: f64 = 0.005;
 
@@ -44,34 +52,25 @@ pub fn custom_airfoil(
     rivals: &[Arc<Airfoil>],
     starts: usize,
 ) -> Result<CustomAirfoil, SizingError> {
-    /// The new shape has to gain more than this much airfoil drag costs.
-    const DRAG_ERROR: f64 = 0.15;
-    let averaged = Trial {
-        averaged: true,
-        ..Trial::default()
-    };
-    let (mean_brief, mean_models) = on_trial(brief, models, averaged)?;
+    let (mean_brief, mean_models) = on_trial(brief, models, AVERAGED)?;
     let with = |airfoil: &Arc<Airfoil>| Brief {
         airfoil: airfoil.clone(),
         ..mean_brief.clone()
     };
     let solve = |airfoil| judge(&with(airfoil), concept, &mean_models, starts);
     let start = &brief.airfoil;
+    let refuse = |reason: &str| Err(SizingError::NoCustomAirfoil(reason.to_owned()));
     if start.proportions().is_none() {
-        let reason = "sizing chooses its shape already".to_owned();
-        return Err(SizingError::NoCustomAirfoil(reason));
+        return refuse("sizing chooses its shape already");
     }
     let first = match solve(start)? {
         Verdict::Flies(first) => first,
-        Verdict::NotJudged(reason) => return Err(SizingError::NoCustomAirfoil(reason)),
-        Verdict::Fails(_) => {
-            let reason = "no aircraft with it flies the mission".to_owned();
-            return Err(SizingError::NoCustomAirfoil(reason));
-        }
+        Verdict::NotJudged(reason) => return refuse(&reason),
+        Verdict::Fails(_) => return refuse("no aircraft with it flies the mission"),
     };
-    let reshaped = |changes: &[f64]| -> Option<Arc<Airfoil>> {
+    let reshaped = |changes: &Changes| -> Option<Arc<Airfoil>> {
         let name = format!("{} changed", start.name());
-        let own = start.reshaped(&name, changes.try_into().ok()?)?.ok()?;
+        let own = start.reshaped(&name, changes)?.ok()?;
         Some(Arc::new(own.with_lift_limit(start.clone())?))
     };
     let size_near = |airfoil: &Arc<Airfoil>| -> Option<Aircraft> {
@@ -92,21 +91,13 @@ pub fn custom_airfoil(
         .unwrap_or_else(|| (start.clone(), first.aircraft.clone()));
 
     let burden = aircraft.burden();
-    let on = |airfoil, trial| burden_on_trial(&first, &with(airfoil), models, trial);
-    let mut against = Vec::new();
-    let more_drag = Trial {
-        drag: 1.0 + DRAG_ERROR,
-        ..averaged
-    };
-    let needed = on(start, more_drag)? / first.burden - 1.0;
-    let gain = 1.0 - burden / first.burden;
-    if gain <= needed {
-        against.push(format!(
-            "it gains {:.1}%, and 15% of the airfoil drag is worth {:.1}%",
-            100.0 * gain,
-            100.0 * needed
-        ));
-    }
+    let on = |airfoil: &Arc<Airfoil>, trial| burden_on_trial(&first, &with(airfoil), models, trial);
+    let mut against = doubts(
+        start,
+        &airfoil,
+        1.0 - burden / first.burden,
+        |airfoil, trial| Ok(on(airfoil, trial)? / first.burden),
+    )?;
     for rival in [&Airfoil::generic()].into_iter().chain(rivals) {
         match solve(rival)? {
             Verdict::Flies(own) if own.burden <= burden => {
@@ -118,23 +109,8 @@ pub fn custom_airfoil(
             Verdict::Flies(_) | Verdict::Fails(_) => {}
         }
     }
-    let rough = Trial {
-        turbulent_from: 0.05,
-        ..averaged
-    };
-    let (own_rough, start_rough) = (on(&airfoil, rough)?, on(start, rough)?);
-    if own_rough.is_infinite() || own_rough >= start_rough {
-        against.push("it does not gain with a rough surface".to_owned());
-    }
-    if waves(&airfoil)
-        .iter()
-        .zip(waves(start))
-        .any(|(own, start)| *own > start)
-    {
-        against.push("its outline has more waves".to_owned());
-    }
     let unlimited = Arc::new(Airfoil::clone(&airfoil).without_lift_limit());
-    let predicted = on(&unlimited, averaged)?;
+    let predicted = on(&unlimited, AVERAGED)?;
     let merit = |burden| brief.goal.convert(burden);
     Ok(CustomAirfoil {
         airfoil,
@@ -146,26 +122,66 @@ pub fn custom_airfoil(
     })
 }
 
+/// What speaks against the changed airfoil next to its start. `gain` is the share of the burden that
+/// it saves. `growth` gives the burden with an airfoil on a trial, divided by that of the start.
+fn doubts(
+    start: &Arc<Airfoil>,
+    changed: &Arc<Airfoil>,
+    gain: f64,
+    growth: impl Fn(&Arc<Airfoil>, Trial) -> Result<f64, SizingError>,
+) -> Result<Vec<String>, SizingError> {
+    /// The new shape has to gain more than this much airfoil drag costs.
+    const DRAG_ERROR: f64 = 0.15;
+    let more_drag = Trial {
+        drag: 1.0 + DRAG_ERROR,
+        ..AVERAGED
+    };
+    let rough = Trial {
+        turbulent_from: 0.05,
+        ..AVERAGED
+    };
+    let mut doubts = Vec::new();
+    let needed = growth(start, more_drag)? - 1.0;
+    if gain <= needed {
+        doubts.push(format!(
+            "it gains {:.1}%, and {:.0}% of the airfoil drag is worth {:.1}%",
+            100.0 * gain,
+            100.0 * DRAG_ERROR,
+            100.0 * needed
+        ));
+    }
+    let changed_rough = growth(changed, rough)?;
+    if changed_rough.is_infinite() || changed_rough >= growth(start, rough)? {
+        doubts.push("it does not gain with a rough surface".to_owned());
+    }
+    let mut waves = waves(changed).into_iter().zip(waves(start));
+    if waves.any(|(changed, start)| changed > start) {
+        doubts.push("its outline has more waves".to_owned());
+    }
+    Ok(doubts)
+}
+
 /// The changes with the least burden inside the [`limits`].
 fn search(
     start: &Airfoil,
     covered: [(f64, f64); 2],
-    burden: impl Fn(&[f64]) -> Option<f64> + Sync,
-) -> Option<Vec<f64>> {
+    burden: impl Fn(&Changes) -> Option<f64> + Sync,
+) -> Option<Changes> {
     const EVALUATIONS: usize = 25;
     /// The search works with changes that are this much larger, so that one is large.
     const SCALE: f64 = 0.1;
     const STEP: f64 = 0.02;
     const WIDEST: f64 = 1.0;
-    let unscaled = |x: &[f64]| x.iter().map(|x| x * SCALE).collect::<Vec<_>>();
+    let unscaled = |x: Changes| x.map(|x| x * SCALE);
     let values = |x: &[f64]| {
+        let x: Changes = x.try_into().ok()?;
         let beside = |index: usize, step: f64| {
-            let mut near = x.to_vec();
+            let mut near = x;
             near[index] += step;
-            unscaled(&near)
+            unscaled(near)
         };
         let mut points = vec![unscaled(x)];
-        points.extend((0..8).flat_map(|i| [beside(i, -STEP), beside(i, STEP)]));
+        points.extend((0..x.len()).flat_map(|i| [beside(i, -STEP), beside(i, STEP)]));
         let burdens = in_parallel(&points, |changes| Some(burden(changes)?.ln()));
         let here = burdens[0]?;
         let limits: Vec<_> = points
@@ -184,26 +200,32 @@ fn search(
         };
         Some(Values {
             objective: here,
-            objective_gradient: (0..8).map(slope).collect(),
+            objective_gradient: (0..x.len()).map(slope).collect(),
             constraint_gradients: (0..limits[0].len())
-                .map(|limit| (0..8).map(|i| limit_slope(limit, i)).collect())
+                .map(|limit| (0..x.len()).map(|i| limit_slope(limit, i)).collect())
                 .collect(),
             constraints: limits[0].clone(),
         })
     };
-    let found = minimize(values, &[0.0; 8], &[(-WIDEST, WIDEST); 8], EVALUATIONS)?;
-    Some(unscaled(&found.x))
+    let start = Changes::default();
+    let found = minimize(
+        values,
+        &start,
+        &start.map(|_| (-WIDEST, WIDEST)),
+        EVALUATIONS,
+    )?;
+    Some(unscaled(found.x.try_into().ok()?))
 }
 
 /// How far the changed airfoil is past each limit on its shape. Zero or less is inside. `covered`
 /// has the camber and thickness that the models cover, and the start may lie just outside.
-fn limits(start: &Airfoil, covered: [(f64, f64); 2], changes: &[f64]) -> Option<Vec<f64>> {
+fn limits(start: &Airfoil, covered: [(f64, f64); 2], changes: &Changes) -> Option<Vec<f64>> {
     const MOST_MOMENT_GROWTH: f64 = 0.1;
     /// The moment of an airfoil with less than this can grow by the same amount as this one.
     const SMALL_MOMENT: f64 = 0.02;
     const LEAST_REAR_THICKNESS: f64 = 0.9;
     const PLACES: u32 = 25;
-    let own = start.reshaped("", changes.try_into().ok()?)?.ok()?;
+    let own = start.reshaped("", changes)?.ok()?;
     let moment =
         |airfoil: &Airfoil| Some((airfoil.proportions()?[0] * airfoil.moment_per_camber).abs());
     let (from, to) = (moment(start)?, moment(&own)?);

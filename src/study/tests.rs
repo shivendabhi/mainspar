@@ -269,8 +269,12 @@ fn the_low_end_of_the_mass_rises_with_the_distance() {
         // The same speed over the ground.
         brief.mission.time_limit *= distance / brief.mission.distance;
         brief.mission.distance = distance;
-        let solved = solve(&brief, &models, entry("flaps", Lift::Flapped, Motors::One));
-        let mut inputs = Input::all(&brief, &models, &[solved.entry.concept]);
+        let solved = solve(
+            &brief,
+            &models,
+            entry("flaps", Lift::Flapped, Motors::One).concept,
+        );
+        let mut inputs = Input::all(&brief, &models, &[solved.concept]);
         let lighter = |input: &Input| LIGHTER.into_iter().find(|(name, _)| *name == input.name);
         inputs.retain(|input| lighter(input).is_some());
         // The other ends ground the aircraft, which takes long to find out.
@@ -325,8 +329,12 @@ fn each_input_moves_the_mass_the_right_way() {
         "battery.energy_per_mass",
     ];
     let (brief, models) = (brief(), models());
-    let solved = solve(&brief, &models, entry("f2", Lift::Flapped, Motors::Two));
-    let mut inputs = Input::all(&brief, &models, &[solved.entry.concept]);
+    let solved = solve(
+        &brief,
+        &models,
+        entry("f2", Lift::Flapped, Motors::Two).concept,
+    );
+    let mut inputs = Input::all(&brief, &models, &[solved.concept]);
     let is_in = |names: &[&str], input: &Input| names.contains(&input.name.as_str());
     inputs.retain(|input| is_in(&HEAVIER, input) || is_in(&LIGHTER, input));
     assert_eq!(inputs.len(), HEAVIER.len() + LIGHTER.len());
@@ -381,31 +389,29 @@ fn a_mission_at_the_edge_still_has_sensitivities() {
     brief.mission.climb_height = 359.99;
     brief.mission.battery_reserve = 0.1;
     let models = models();
-    let solved = solve(&brief, &models, entry("plain", Lift::Plain, Motors::One));
+    let solved = solve(
+        &brief,
+        &models,
+        entry("plain", Lift::Plain, Motors::One).concept,
+    );
     let list = solved.sensitivities(&brief, &models);
     assert!(list.iter().any(|own| own.name == "time limit"));
 }
 
 impl Solved {
     fn sensitivities(&self, brief: &Brief, models: &Models) -> Vec<Sensitivity> {
-        sensitivities(brief, self.entry.concept, models, &self.aircraft)
+        sensitivities(brief, self.concept, models, &self.aircraft)
             .unwrap()
             .expect("the burden changes smoothly")
     }
 }
 
-fn solve(brief: &Brief, models: &Models, entry: Entry) -> Solved {
-    let problem = Problem::new(brief, entry.concept, models).unwrap();
+fn solve(brief: &Brief, models: &Models, concept: Concept) -> Solved {
+    let problem = Problem::new(brief, concept, models).unwrap();
     let Found::Best(x) = problem.search(4).unwrap() else {
         panic!("no aircraft");
     };
-    let aircraft = problem.aircraft(&x).unwrap();
-    Solved {
-        burden: aircraft.burden(),
-        entry,
-        aircraft,
-        x,
-    }
+    Solved::new(&problem, concept, x).unwrap()
 }
 
 #[test]
@@ -431,17 +437,14 @@ fn sensitivities_match_sizing_again() {
     let (brief, models) = (brief(), models());
     let mut wrong = Vec::new();
     for concept in [
-        entry("plain", Lift::Plain, Motors::One),
-        Entry {
-            name: "flaps, two motors, V tail".to_owned(),
-            concept: Concept {
-                lift: Lift::Flapped,
-                motors: Motors::Two,
-                tail: TailShape::Vee,
-            },
+        Concept::default(),
+        Concept {
+            lift: Lift::Flapped,
+            motors: Motors::Two,
+            tail: TailShape::Vee,
         },
     ] {
-        let solved = solve(&brief, &models, concept.clone());
+        let solved = solve(&brief, &models, concept);
         let list = solved.sensitivities(&brief, &models);
         let list: Vec<_> = list
             .into_iter()
@@ -451,13 +454,13 @@ fn sensitivities_match_sizing_again() {
             let number = NUMBERS.iter().find(|n| n.name == own.name).unwrap();
             let mass_at = |share: f64| {
                 let brief = number.set(&brief, own.value * (1.0 + share));
-                let problem = Problem::new(&brief, concept.concept, &models).unwrap();
+                let problem = Problem::new(&brief, concept, &models).unwrap();
                 let best = problem.search_near(&solved.x).unwrap();
                 best.values.objective.exp()
             };
             (mass_at(STEP) - mass_at(-STEP)) / (2.0 * STEP * own.value)
         });
-        println!("{}, {:.3} kg", concept.name, solved.burden);
+        println!("{concept:?}, {:.3} kg", solved.burden);
         for (own, again) in list.iter().zip(again) {
             let per_percent = again * own.value * 0.01;
             println!(
@@ -508,7 +511,11 @@ fn a_mission_without_payload_mass_has_sensitivities() {
     let mut brief = brief();
     brief.mission.payload.mass = 0.0;
     let models = models();
-    let solved = solve(&brief, &models, entry("plain", Lift::Plain, Motors::One));
+    let solved = solve(
+        &brief,
+        &models,
+        entry("plain", Lift::Plain, Motors::One).concept,
+    );
     let list = solved.sensitivities(&brief, &models);
     assert!(list.iter().any(|own| own.name == "distance"));
 }
@@ -543,7 +550,7 @@ fn a_score_ranks_concepts_and_has_sensitivities() {
         assert!(estimate.low < estimate.value && estimate.value < estimate.high);
     }
 
-    let solved = solve(&brief, &models, best.entry.clone());
+    let solved = solve(&brief, &models, best.entry.concept);
     let list = solved.sensitivities(&brief, &models);
     let slope = |name: &str| list.iter().find(|own| own.name == name).unwrap().per_unit;
     let score_with =
@@ -558,7 +565,7 @@ fn a_score_ranks_concepts_and_has_sensitivities() {
     println!("{expected:.4} h for 1 kg, again {again:.4}");
     assert!((expected / again - 1.0).abs() < 0.02);
 
-    let inputs = Input::all(&brief, &models, &[solved.entry.concept]);
+    let inputs = Input::all(&brief, &models, &[solved.concept]);
     let battery = inputs
         .iter()
         .find(|input| input.name == "battery.energy_per_mass");

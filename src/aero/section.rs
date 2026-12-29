@@ -23,17 +23,15 @@ pub(crate) struct Trial {
     pub lowest_confidence: f64,
 }
 
-impl Default for Trial {
-    fn default() -> Self {
-        Self {
-            drag: 1.0,
-            max_lift: 1.0,
-            reynolds: 1.0,
-            turbulent_from: 1.0,
-            averaged: false,
-            lowest_confidence: 0.7,
-        }
-    }
+impl Trial {
+    pub const NONE: Self = Self {
+        drag: 1.0,
+        max_lift: 1.0,
+        reynolds: 1.0,
+        turbulent_from: 1.0,
+        averaged: false,
+        lowest_confidence: 0.7,
+    };
 }
 
 /// Coefficients of a section, and the angle of attack in degrees where they hold.
@@ -58,7 +56,7 @@ impl Sections {
         let foil = NeuralFoil::new(ModelSize::Large).map_err(AeroError::section)?;
         Ok(Self {
             foil,
-            trial: Trial::default(),
+            trial: Trial::NONE,
         })
     }
 
