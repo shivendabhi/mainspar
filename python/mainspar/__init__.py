@@ -42,6 +42,7 @@ __all__ = [
     "Mission",
     "NoAircraft",
     "Part",
+    "RankedAirfoil",
     "Requirement",
     "Result",
     "Rules",
@@ -52,6 +53,7 @@ __all__ = [
     "Study",
     "Style",
     "Trial",
+    "WingPoint",
     "sweep",
 ]
 

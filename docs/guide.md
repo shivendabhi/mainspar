@@ -5,6 +5,7 @@ This guide builds one study in Python and then puts questions to it. Read the fi
 - [What is the best aircraft of one concept?](#size-one-concept)
 - [Why does it look like that?](#arrive-at-an-aircraft-step-by-step)
 - [What if I change a dimension or the mission?](#try-other-values)
+- [Which airfoil should the wing have?](#choose-an-airfoil)
 - [What if the lightest aircraft is not what I want?](#size-for-a-score)
 - [Which inputs matter most?](#find-out-what-matters)
 - [What if I have a measurement?](#use-better-numbers)
@@ -219,6 +220,43 @@ stretched = study.evaluate(concept, best.unknowns | {"wing_span": 1.9})
 for requirement in stretched.requirements:
     if requirement.excess > 1e-3:
         print(requirement.name, f"{requirement.excess:.1%}")
+```
+
+## Choose an airfoil
+
+Without an airfoil of yours, sizing chooses the camber and the thickness of a NACA four-digit airfoil. To use a published one, download its coordinate file, for example from the [UIUC airfoil database](https://m-selig.ae.illinois.edu/ads/coord_database.html). `airfoils` sizes the aircraft with each candidate and ranks them. It takes a few seconds for each one.
+
+```python
+from pathlib import Path
+
+from mainspar import Airfoil
+
+candidates = [Airfoil.read(path) for path in Path("airfoils").glob("*.dat")]
+found = study.airfoils(concept, candidates)
+
+for own in found.ranked:
+    print(f"{own.name:24}{own.merit:.3f} kg  {'tie' if own.ties else ''}")
+for name, reason in found.not_judged.items():
+    print(f"{name:24}not judged: {reason}")
+```
+
+The best airfoil depends on the aircraft. One with little drag can still lose, because a wing with less greatest lift needs more area to meet the stall speed.
+
+Airfoils that tie are too close for mainspar to separate. To choose between them:
+
+1. Look in `points` for the lift coefficient and the Reynolds number of the wing in cruise and at the stall.
+2. Compare the drag and the greatest lift at those points in a wind tunnel report, such as the [UIUC low-speed airfoil tests](https://m-selig.ae.illinois.edu/pd.html).
+3. Compare `merit_when_rough`. An airfoil that loses little on a rough surface forgives a wing that is not perfectly smooth.
+
+An airfoil that is not judged may be good or bad. Its camber or thickness is outside the range of the models, or the airfoil network is not sure about it. The network is often unsure about airfoils with a flap down, so a concept with flaps leaves more airfoils out.
+
+Then give the study the airfoil that you chose. Every method uses it, and sizing leaves its camber and thickness alone.
+
+```python
+from dataclasses import replace
+
+chosen = replace(study, airfoil=Airfoil.read("airfoils/sa7038.dat"))
+best = chosen.size(concept)
 ```
 
 ## Size for a score

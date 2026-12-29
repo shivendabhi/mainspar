@@ -2,9 +2,9 @@
 
 This page lists every input and result of the Python package. All quantities are in SI units, and angles are in radians. In a table of inputs, an empty default means that you must give a value.
 
-**Inputs:** [Study](#study), [Mission](#mission), [Concept](#concept), [Style](#style), [Avionics](#avionics), [Rules](#rules), [Score](#score)
+**Inputs:** [Study](#study), [Mission](#mission), [Concept](#concept), [Style](#style), [Airfoil](#airfoil), [Avionics](#avionics), [Rules](#rules), [Score](#score)
 
-**Results:** [Result](#result), [Aircraft](#aircraft), [Requirement](#requirement), [Steps](#steps), [Sensitivity](#sensitivity)
+**Results:** [Result](#result), [AirfoilResult](#airfoilresult), [Aircraft](#aircraft), [Requirement](#requirement), [Steps](#steps), [Sensitivity](#sensitivity)
 
 The Rust types have the same fields under the same names, except where a section says otherwise.
 
@@ -17,6 +17,7 @@ A study is a mission, and how to size an aircraft for it.
 | `mission` | | [`Mission`](#mission) | | The flight |
 | `concepts` | | [`Concept`](#concept) list | `()` | What `solve` compares |
 | `style` | | [`Style`](#style) | | How the aircraft is built |
+| `airfoil` | | [`Airfoil`](#airfoil) | `None` | Airfoil of the wing. With `None`, sizing chooses the camber and the thickness of a NACA four-digit airfoil |
 | `avionics` | | [`Avionics`](#avionics) | | Equipment that mainspar does not estimate |
 | `battery_voltage` | V | Above 0 | | Voltage of the full battery with no current |
 | `rules` | | [`Rules`](#rules) | `Rules()` | Design margins |
@@ -31,6 +32,7 @@ A study is a mission, and how to size an aircraft for it.
 |---|---|
 | `solve()` | A [`Result`](#result) that compares every concept |
 | `size(concept)` | The best [`Aircraft`](#aircraft), or a [`NoAircraft`](#noaircraft) |
+| `airfoils(concept, candidates)` | An [`AirfoilResult`](#airfoilresult) that compares a list of [`Airfoil`](#airfoil), and the NACA four-digit airfoil |
 | `evaluate(concept, design)` | The [`Aircraft`](#aircraft) with the dimensions `design` on this mission, whether or not it meets the requirements |
 | `steps(concept, guesses=None)` | The [`Steps`](#steps) to an aircraft |
 | `sensitivities(concept, aircraft)` | A list of [`Sensitivity`](#sensitivity), with the largest change for 1% first. `None` when the result does not change smoothly |
@@ -96,6 +98,21 @@ The style is how you build. Every concept of a study has the same style.
 | `body` | `"wood-frame"` | Wood truss under film, with plywood where loads enter |
 | | `"shell"` | Moulded composite shell with plywood frames |
 | `landing_gear` | `True`, `False` | Whether the aircraft has landing gear. Its mass is a share of the takeoff mass |
+
+## Airfoil
+
+An airfoil is a name and an outline. `Airfoil.read(path)` reads both from a coordinate file.
+
+| Input | Meaning |
+|---|---|
+| `name` | Name in the results |
+| `outline` | At least 20 points `(x, y)` around the airfoil from the trailing edge, in either direction. The chord line may lie at an angle, and have any length |
+
+An `Airfoil` also has its `camber` and its `thickness`, both divided by chord. For the wing, the camber can be from 0.02 to 0.05, and the thickness from 0.09 to 0.18. You cannot use an airfoil together with `wing_camber` or `wing_thickness` in `Study.fixed`.
+
+An outline that is open, crosses itself, or is not smooth raises a `ValueError`. A file may list the points around the airfoil, or the number of points on each side and then each side from the front.
+
+In Rust, `aero::Airfoil` has the functions `from_dat` and `from_outline`.
 
 ## Avionics
 
@@ -186,6 +203,33 @@ When the concept may not be able to fly the mission, `high` is infinite for a ta
 | `name` | Name of the concept |
 | `limiting` | Each [`Requirement`](#requirement) that the closest aircraft misses. Empty when the search found no aircraft at all |
 | `flies_with` | The uncertain inputs that let the concept fly, each alone at one end of its range |
+
+## AirfoilResult
+
+`Study.airfoils` returns an `AirfoilResult`.
+
+| Field | Meaning |
+|---|---|
+| `ranked` | A [`RankedAirfoil`](#rankedairfoil) for each airfoil that gives an aircraft, from the best to the worst. `NACA four-digit` stands for the airfoil that sizing takes when a study has none |
+| `not_judged` | Dictionary of the airfoils that the models do not cover or are not sure about, with the reason. They may be better or worse than the others |
+| `failed` | Dictionary of the airfoils without an aircraft that flies the mission, with each [`Requirement`](#requirement) that the closest one misses |
+
+In Rust, the type is `study::AirfoilStudy`.
+
+### RankedAirfoil
+
+| Field | Meaning |
+|---|---|
+| `name` | Name of the airfoil |
+| `aircraft` | The best [`Aircraft`](#aircraft) with it |
+| `merit` | Takeoff mass in kg, or the score |
+| `behind` | How much worse `merit` is than that of the best airfoil |
+| `points` | A `WingPoint` for `cruise and climb`, `stall`, and `highest airspeed`. Each has a `name`, and the mean `lift_coefficient` and `reynolds` number of the wing |
+| `ties` | Whether the airfoil may be as good as the best. It is then behind by less than 10% of airfoil drag and 10% of greatest lift are worth together |
+| `merit_at_low_reynolds` | For an airfoil that ties, `merit` when the wing and tail act as they do at 70% of their Reynolds number |
+| `merit_when_rough` | For an airfoil that ties, `merit` when the flow over the wing and tail is turbulent from 5% of the chord, as on a rough or dirty surface |
+
+The last two are `None` for an airfoil that does not tie, and when no aircraft flies the mission under that condition. Below a Reynolds number of 100,000 in cruise, the order of the airfoils means nothing.
 
 ## Aircraft
 

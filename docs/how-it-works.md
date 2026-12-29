@@ -71,6 +71,14 @@ The skin of the wing and its spar share the work. mainspar chooses the skin thic
 
 The aerodynamics work with the shape that the wing has in cruise. mainspar takes the bend and the twist out of that shape, and the result is the shape to build. The air loads therefore do not have to be worked out again for a bent wing.
 
+### The airfoil
+
+An airfoil that you choose is one smooth curve above and one below, fitted to its outline. Every model reads the same curves. The network takes them for drag and greatest lift, the lattice for the zero-lift angle and the pitching moment, and the structure for the depth of the spar and the area of the skin.
+
+Airfoils are compared by the whole aircraft and not by one number such as lift over drag. The aircraft adapts to each airfoil, so a thicker one gets credit for a lighter spar, and one with more greatest lift for a smaller wing. Published airfoils often end up close together. The network can be wrong by about 10% in drag and in greatest lift, so mainspar treats a smaller lead as a tie and leaves the choice to wind tunnel data.
+
+The network also reports how sure it is. When the search finds a better aircraft only where the network is not sure, the airfoil is not judged.
+
 ### Better numbers
 
 A scale, a wind tunnel, or a slower program knows more about one design than these models do. When you give mainspar such a number, it works out its own number for the same design and takes the ratio of the two. The ratio then multiplies the model for every aircraft that it tries. Afterwards the model agrees with your number and still knows how the quantity changes with the shape.
