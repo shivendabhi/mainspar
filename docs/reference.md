@@ -6,7 +6,7 @@ This page lists every input and result of the Python package. All quantities are
 
 **Results:** [Result](#result), [AirfoilResult](#airfoilresult), [CustomAirfoil](#customairfoil), [Aircraft](#aircraft), [Built](#built), [Requirement](#requirement), [Steps](#steps), [Sensitivity](#sensitivity)
 
-The Rust types have the same fields under the same names, except where a section says otherwise.
+The Rust types are close to these. To see their fields, run `cargo doc --open` in the repository.
 
 ## Study
 
@@ -45,7 +45,7 @@ A study is a mission, and how to size an aircraft for it.
 
 The function `sweep(studies, concept)` sizes one aircraft for each study, and returns them in a list.
 
-Every method raises a `ValueError` when an input is not valid.
+Every method raises a `ValueError` when an input is not valid. It raises a `RuntimeError` for a design that the models do not cover, such as a wing that is far too thick.
 
 In Rust, `sizing::Brief` holds these inputs, and `starts` is an argument of the functions that search. The brief also holds the [`properties`](guide.md#change-a-material) of the materials.
 
@@ -103,7 +103,7 @@ The style is how you build. Every concept of a study has the same style.
 
 ## Airfoil
 
-An airfoil is a name and an outline. `Airfoil.read(path)` reads both from a coordinate file, and `write(path)` writes one.
+An airfoil is a name and an outline. `Airfoil.read(path)` reads both from a coordinate file, and `write(path)` writes one. The file does not hold `lift_limit`.
 
 | Input | Meaning |
 |---|---|
@@ -445,7 +445,7 @@ The steps start from these assumptions. Pass a dictionary as `guesses` to replac
 
 The changes hold when the design adapts. An input that changes nothing is left out. So are the altitude, the temperature, and the size of the payload.
 
-`name` is an uncertain input of the models, such as `battery.energy_per_mass`, or one of these inputs of the study:
+The inputs of the study have these names:
 
 | Name | Input |
 |---|---|

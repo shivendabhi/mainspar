@@ -276,6 +276,12 @@ else:
 
 Most published airfoils are hard to beat, so `against` often has a reason to keep the one that you have. A new shape has no wind tunnel test. Build a short piece of the wing or run a second program before you rely on it.
 
+For the same reason, `custom.airfoil` has a `lift_limit`, which holds its greatest lift to that of the airfoil that you started from. A coordinate file has no place for this limit. Set it again when you read the file:
+
+```python
+airfoil = replace(Airfoil.read("custom.dat"), lift_limit=chosen.airfoil)
+```
+
 ## Turn the wing into parts
 
 Sizing works with any skin thickness and with a number of ribs that need not be whole. `build` turns the wing of an aircraft into parts that you can make. It takes the skin and the web from stock, gives each spar cap a width and a height, and puts the ribs at equal distances. Then it sizes the aircraft again with the masses of these parts.
@@ -414,7 +420,9 @@ The functions have other names than in Python:
 | `Study` | `sizing::Brief` |
 | `Study.solve` | `study::compare` |
 | `Study.size`, `sweep`, `Study.evaluate` | `sizing::size`, `sizing::sweep`, `sizing::evaluate` |
+| `Study.airfoils`, `Study.custom_airfoil` | `study::airfoils`, `study::custom_airfoil` |
 | `Study.steps` | `steps::walk` |
+| `Study.build` | `parts::build` |
 | `Study.sensitivities` | `study::sensitivities` |
 | `Study.corrected`, `Study.refine` | `Brief::correct`, `corrections::refine` |
 | `Study.score` | `Brief::goal`, with `goal::Goal::Highest` |

@@ -9,6 +9,9 @@
 //! - [`sizing::evaluate`] works out what an aircraft of given dimensions does.
 //! - [`steps::walk`] arrives at an aircraft one decision at a time, and keeps a record.
 //! - [`study::compare`] ranks several concepts, with a 90% range for each.
+//! - [`study::airfoils`] ranks airfoils for one concept, and [`study::custom_airfoil`] changes
+//!   one a little.
+//! - [`parts::build`] turns the wing into parts, and writes them to a CAD file.
 //! - [`study::sensitivities`] tells how much each input matters.
 //! - [`corrections::refine`] corrects the models with better numbers for a design.
 //!

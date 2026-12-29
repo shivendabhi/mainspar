@@ -49,7 +49,7 @@ The optimizer needs the slope of every result. Write model functions for any `Sc
 
 - Give the source of the number. If there is none, start the `source` text with "Assumption".
 - In `data/aircraft/`, copy the value and unit as the report prints them, and give the page.
-- Do not commit the reports. They belong to their authors, and a test fails if one is in the repository.
+- Do not commit the reports. They belong to their authors, and a test fails if one is in `data/`.
 
 Three sets of stored results follow from the models. Update them when you change the results on purpose, and look at the difference before you commit it.
 
