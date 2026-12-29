@@ -37,25 +37,25 @@
 
 ["plain wing, one motor".masses]
 "wing spar" = 0.07841505013010651
-"wing spar joints" = 0.01243689855529348
+"wing joints" = 0.01243689855529348
 "wing foam core" = 0.3938297040181208
 "wing skin" = 0.2533049403873532
 "wing hinge closeouts" = 0.0859147001063224
 "wing glue" = 0.049434077591831785
 "horizontal tail spar" = 0.005117916087495259
-"horizontal tail spar joints" = 0.0012794790218738146
+"horizontal tail joints" = 0.0012794790218738146
 "horizontal tail foam core" = 0.019033139071972256
 "horizontal tail skin" = 0.04461629696839717
 "horizontal tail hinge closeouts" = 0.019406316357140952
 "horizontal tail glue" = 0.005367188850412767
 "vertical tail spar" = 0.0028566264759866283
-"vertical tail spar joints" = 0.0007141566189966571
+"vertical tail joints" = 0.0007141566189966571
 "vertical tail foam core" = 0.016748022745649203
 "vertical tail skin" = 0.02954423112583803
 "vertical tail hinge closeouts" = 0.009670486560789393
 "vertical tail glue" = 0.003572011411635595
 "body shell" = 0.29105644846174156
-"body shell joints" = 0.02910564484617416
+"body joints" = 0.02910564484617416
 "body formers" = 0.14345410398828898
 "body wing and gear mounts" = 0.21324800000000002
 "body glue" = 0.04061185183777228
@@ -135,25 +135,25 @@
 
 ["plain wing, two motors".masses]
 "wing spar" = 0.08864812581391045
-"wing spar joints" = 0.013676186315267888
+"wing joints" = 0.013676186315267888
 "wing foam core" = 0.4167032915838442
 "wing skin" = 0.26510077593041426
 "wing hinge closeouts" = 0.08886823165068573
 "wing glue" = 0.05237979667764735
 "horizontal tail spar" = 0.0052232229059780205
-"horizontal tail spar joints" = 0.0013058057264945051
+"horizontal tail joints" = 0.0013058057264945051
 "horizontal tail foam core" = 0.019903219887319766
 "horizontal tail skin" = 0.04596586835531773
 "horizontal tail hinge closeouts" = 0.01969763475459355
 "horizontal tail glue" = 0.005525745097782214
 "vertical tail spar" = 0.002965041624894922
-"vertical tail spar joints" = 0.0007412604062237305
+"vertical tail joints" = 0.0007412604062237305
 "vertical tail foam core" = 0.018102956489560174
 "vertical tail skin" = 0.031116924720099932
 "vertical tail hinge closeouts" = 0.00992453834963089
 "vertical tail glue" = 0.003771043295424579
 "body shell" = 0.29548283998918284
-"body shell joints" = 0.029548283998918286
+"body joints" = 0.029548283998918286
 "body formers" = 0.14514671165971652
 "body wing and gear mounts" = 0.21324800000000002
 "body glue" = 0.04100555013886906
@@ -233,25 +233,25 @@
 
 ["flaps, one motor".masses]
 "wing spar" = 0.07581149352119017
-"wing spar joints" = 0.010919599225946935
+"wing joints" = 0.010919599225946935
 "wing foam core" = 0.31103849243277915
 "wing skin" = 0.20045857448189178
 "wing hinge closeouts" = 0.08237978128423165
 "wing glue" = 0.040836476456762374
 "horizontal tail spar" = 0.003938232251268857
-"horizontal tail spar joints" = 0.000984558062817214
+"horizontal tail joints" = 0.000984558062817214
 "horizontal tail foam core" = 0.010600450545852761
 "horizontal tail skin" = 0.030202029289648043
 "horizontal tail hinge closeouts" = 0.015966672155055598
 "horizontal tail glue" = 0.0037015165382785487
 "vertical tail spar" = 0.002419384594647843
-"vertical tail spar joints" = 0.0006048461486619607
+"vertical tail joints" = 0.0006048461486619607
 "vertical tail foam core" = 0.01178764532751968
 "vertical tail skin" = 0.02337661930068205
 "vertical tail hinge closeouts" = 0.00860206721529923
 "vertical tail glue" = 0.0028074337552086454
 "body shell" = 0.28905617315431226
-"body shell joints" = 0.028905617315431228
+"body joints" = 0.028905617315431228
 "body formers" = 0.1426892187969695
 "body wing and gear mounts" = 0.21324800000000002
 "body glue" = 0.04043394055600278
@@ -332,25 +332,25 @@
 
 ["flaps, two motors".masses]
 "wing spar" = 0.08228596081697336
-"wing spar joints" = 0.011667269016706944
+"wing joints" = 0.011667269016706944
 "wing foam core" = 0.3269112511057589
 "wing skin" = 0.20809086999030943
 "wing hinge closeouts" = 0.08454160750316098
 "wing glue" = 0.042809817505974575
 "horizontal tail spar" = 0.004009225581747592
-"horizontal tail spar joints" = 0.001002306395436898
+"horizontal tail joints" = 0.001002306395436898
 "horizontal tail foam core" = 0.011038808202906954
 "horizontal tail skin" = 0.031029018140954327
 "horizontal tail hinge closeouts" = 0.016183794770470612
 "horizontal tail glue" = 0.0037957891854909836
 "vertical tail spar" = 0.002490993889975529
-"vertical tail spar joints" = 0.0006227484724938815
+"vertical tail joints" = 0.0006227484724938815
 "vertical tail foam core" = 0.012543880559822503
 "vertical tail skin" = 0.024366039142181967
 "vertical tail hinge closeouts" = 0.008782222753424317
 "vertical tail glue" = 0.0029283530890738914
 "body shell" = 0.2930793992209821
-"body shell joints" = 0.02930793992209821
+"body joints" = 0.02930793992209821
 "body formers" = 0.14422766004468013
 "body wing and gear mounts" = 0.21324800000000002
 "body glue" = 0.04079177995126562
@@ -431,19 +431,19 @@
 
 ["plain wing, one motor, V tail".masses]
 "wing spar" = 0.07609024011679368
-"wing spar joints" = 0.012182812479683018
+"wing joints" = 0.012182812479683018
 "wing foam core" = 0.39627914092502525
 "wing skin" = 0.25342574947888596
 "wing hinge closeouts" = 0.08539729108316112
 "wing glue" = 0.04940251404501293
 "tail spar" = 0.007468705575686546
-"tail spar joints" = 0.0018671763939216365
+"tail joints" = 0.0018671763939216365
 "tail foam core" = 0.04285077463923267
 "tail skin" = 0.0766406230086641
 "tail hinge closeouts" = 0.025434655459073686
 "tail glue" = 0.009255716104594719
 "body shell" = 0.2909948444882423
-"body shell joints" = 0.029099484448824233
+"body joints" = 0.029099484448824233
 "body formers" = 0.14343054724743387
 "body wing and gear mounts" = 0.21324800000000002
 "body glue" = 0.040606372571070026

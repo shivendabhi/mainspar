@@ -103,7 +103,7 @@ pub(super) fn body_items<T: Scalar>(
     let shell = perimeter * body.length * construction.shell.areal_mass;
     let mut items = vec![item("body shell", shell)];
     if construction.shell_joints > 0.0 {
-        items.push(item("body shell joints", shell * construction.shell_joints));
+        items.push(item("body joints", shell * construction.shell_joints));
     }
     if let Some(truss) = &construction.truss {
         let longerons = body.length * 4.0 * truss.longeron_area;

@@ -115,7 +115,7 @@ pub fn surface_items<T: Scalar>(
             // The skin is cut where the wing comes apart, so a joint carries what a spar
             // without skin does.
             let alone = SizedSpar::new(spar, None, surface, loads).mass();
-            items.push(item("spar joints", alone * construction.spar_joints, 0.0));
+            items.push(item("joints", alone * construction.spar_joints, 0.0));
         }
     }
     if let Some(ribs) = &construction.ribs {
