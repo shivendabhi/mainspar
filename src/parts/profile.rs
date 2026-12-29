@@ -12,17 +12,6 @@ pub(super) enum Side {
     Lower,
 }
 
-impl Side {
-    /// Two places from front to rear, in the order in which the outline passes them on its way
-    /// from the trailing edge over the top.
-    pub fn around(self, [front, rear]: [f64; 2]) -> [f64; 2] {
-        match self {
-            Self::Upper => [rear, front],
-            Self::Lower => [front, rear],
-        }
-    }
-}
-
 /// An airfoil of one chord, in metres, with its leading edge at zero.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Profile<'a> {
@@ -84,10 +73,14 @@ impl Profile<'_> {
         at(Side::Upper) - at(Side::Lower)
     }
 
-    /// A side from one `x` to another, moved inwards.
-    pub fn side(&self, side: Side, [from, to]: [f64; 2], inset: f64) -> Edge {
-        let [from, to] = [from, to].map(|x| self.parameter(side, x, inset));
-        self.curve([from, to], inset)
+    /// A side between two places from front to rear, moved inwards. It runs on the way from the
+    /// trailing edge over the top, around the nose, and back below.
+    pub fn side(&self, side: Side, [front, rear]: [f64; 2], inset: f64) -> Edge {
+        let ends = match side {
+            Side::Upper => [rear, front],
+            Side::Lower => [front, rear],
+        };
+        self.curve(ends.map(|x| self.parameter(side, x, inset)), inset)
     }
 
     /// The outside from `x` on the upper side to the nose, and from there to `x` on the lower

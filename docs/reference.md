@@ -35,7 +35,7 @@ A study is a mission, and how to size an aircraft for it.
 | `airfoils(concept, candidates)` | An [`AirfoilResult`](#airfoilresult) that compares a list of [`Airfoil`](#airfoil), and the NACA four-digit airfoil |
 | `custom_airfoil(concept, rivals=())` | A [`CustomAirfoil`](#customairfoil), which changes the airfoil of the study a little |
 | `evaluate(concept, design)` | The [`Aircraft`](#aircraft) with the dimensions `design` on this mission, whether or not it meets the requirements |
-| `build(concept, aircraft, rounds=6)` | A [`Built`](#built), the aircraft again with a wing of real parts |
+| `build(concept, aircraft)` | A [`Built`](#built), the aircraft again with a wing of real parts |
 | `steps(concept, guesses=None)` | The [`Steps`](#steps) to an aircraft |
 | `sensitivities(concept, aircraft)` | A list of [`Sensitivity`](#sensitivity), with the largest change for 1% first. `None` when the result does not change smoothly |
 | `corrected(concept, design, numbers, source="")` | A new study, with the models corrected by `numbers` for `design` |
@@ -334,7 +334,7 @@ You get a `NoAircraft` when no aircraft of the concept flies the mission. Its fi
 
 ## Built
 
-`Study.build` returns a `Built`. Its `aircraft` is an [`Aircraft`](#aircraft) with the masses of the parts, and its `wing` is a `WingParts`:
+`Study.build` returns a `Built`. Its `aircraft` is an [`Aircraft`](#aircraft) whose takeoff mass counts the parts, to within 0.1%, and its `wing` is a `WingParts`:
 
 | Field | Meaning |
 |---|---|
@@ -351,7 +351,7 @@ A `WingPart` has a `name`, the `line` of the mass list that it belongs to, a `ma
 
 The skin has a whole number of layers. A layer is 0.12 mm in a shell and 0.12 mm on each face of a nose box, and balsa comes in steps of 0.8 mm. `build` tries the skins from stock on both sides of the one that sizing chose, and keeps the better aircraft. To choose the skin yourself, set `wing_skin` in `Study.fixed`.
 
-`build` raises a `ValueError` when a part does not fit into the wing, or when no aircraft with a skin from stock flies the mission.
+`build` raises a `ValueError` when a part does not fit into the wing, when no aircraft with a skin from stock flies the mission, or when the study is corrected with a better mass for the wing or for one of these lines. The parts bring their own masses.
 
 In Rust, the function is `parts::build`, and `WingParts::step` returns the text of the file.
 

@@ -16,7 +16,7 @@ use crate::corrections::{BetterNumber, Quantity, refine};
 use crate::design::Concept;
 use crate::mass::SourceId;
 use crate::sizing::{Aircraft, Brief, Models, Outcome, SizingError, Unknowns, evaluate};
-use crate::structure::{Core, SkinSupport, SparSection, SurfaceConstruction, WingStyle};
+use crate::structure::{Core, Ribs, SkinSupport, SparSection, SurfaceConstruction, WingStyle};
 use loft::{Edge, Loft, Point, Section, closed};
 use profile::{Profile, Side, bisect};
 
@@ -26,6 +26,8 @@ pub enum PartsError {
     Sizing(#[from] SizingError),
     #[error("the {part} does not fit into the wing {distance:.3} m from the middle")]
     DoesNotFit { part: &'static str, distance: f64 },
+    #[error("the parts bring their own masses, but the brief has a better mass for `{0}`")]
+    MassGiven(String),
     #[error("no aircraft with parts from stock flies the mission")]
     NoAircraft,
 }
@@ -33,7 +35,7 @@ pub enum PartsError {
 /// An aircraft with the masses of real wing parts and a skin from stock.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Built {
-    /// It meets every requirement with these parts.
+    /// Meets every requirement. Its takeoff mass counts the parts, to within 0.1%.
     pub aircraft: Aircraft,
     pub wing: WingParts,
 }
@@ -41,16 +43,19 @@ pub struct Built {
 /// Sizes an aircraft again with a wing that you can build.
 ///
 /// The skin takes the thickness from stock on either side of that of `ideal`, and sizing finds
-/// the best aircraft with each. The masses of the parts are better numbers for the mass list, and
-/// `rounds` limits how often they and the aircraft follow each other. A `wing_skin` that the brief
-/// fixes stays.
+/// the best aircraft with each. A `wing_skin` that the brief fixes stays. The masses of the parts
+/// are better numbers for the mass list, so the brief cannot have its own for the same parts.
 pub fn build(
     brief: &Brief,
     concept: Concept,
     models: &Models,
     ideal: &Aircraft,
-    rounds: usize,
 ) -> Result<Built, PartsError> {
+    for (line, _) in WingParts::new(brief, ideal)?.masses() {
+        if let Some(name) = brief.corrections.better_mass_for(line) {
+            return Err(PartsError::MassGiven(name.to_owned()));
+        }
+    }
     let skins = match brief.fixed.wing_skin {
         Some(fixed) => vec![fixed],
         None => {
@@ -64,34 +69,50 @@ pub fn build(
             skins
         }
     };
-    let mut best: Option<Built> = None;
+    // The parts of one skin may fit where those of the other do not.
+    let (mut found, mut failed) = (Vec::new(), PartsError::NoAircraft);
     for skin in skins {
-        let mut brief = brief.clone();
-        brief.fixed.wing_skin = Some(skin);
-        let masses = |design: &Unknowns<f64>| {
-            let aircraft = evaluate(&brief, concept, models, design)?;
-            let masses = WingParts::new(&brief, &aircraft)?.masses().into_iter();
-            let better = masses.map(|(line, value)| BetterNumber {
-                quantity: Quantity::Mass(line.to_owned()),
-                value,
-                source: SourceId("wing parts".to_owned()),
-            });
-            Ok::<_, PartsError>(better.collect())
-        };
-        let mut found = refine(&brief, concept, models, 1, rounds, &[], masses)?;
-        if let Some(Outcome::Solved(aircraft)) = found.rounds.pop()
-            && best
-                .as_ref()
-                .is_none_or(|best| aircraft.burden() < best.aircraft.burden())
-        {
-            let wing = WingParts::new(&found.brief, &aircraft)?;
-            best = Some(Built {
-                aircraft: *aircraft,
-                wing,
-            });
+        match build_with_skin(brief, concept, models, skin) {
+            Ok(built) => found.push(built),
+            Err(PartsError::Sizing(error)) => return Err(error.into()),
+            Err(error) => failed = error,
         }
     }
-    best.ok_or(PartsError::NoAircraft)
+    let burden = |built: &Built| built.aircraft.burden();
+    let best = found
+        .into_iter()
+        .min_by(|a, b| burden(a).total_cmp(&burden(b)));
+    best.ok_or(failed)
+}
+
+fn build_with_skin(
+    brief: &Brief,
+    concept: Concept,
+    models: &Models,
+    skin: f64,
+) -> Result<Built, PartsError> {
+    const ROUNDS: usize = 6;
+    let mut brief = brief.clone();
+    brief.fixed.wing_skin = Some(skin);
+    let masses = |design: &Unknowns<f64>| {
+        let aircraft = evaluate(&brief, concept, models, design)?;
+        let wing = WingParts::new(&brief, &aircraft)?;
+        let better = wing.masses().into_iter().map(|(line, value)| BetterNumber {
+            quantity: Quantity::Mass(line.to_owned()),
+            value,
+            source: SourceId("wing parts".to_owned()),
+        });
+        Ok::<_, PartsError>(better.collect())
+    };
+    let mut found = refine(&brief, concept, models, 1, ROUNDS, &[], masses)?;
+    let Some(Outcome::Solved(aircraft)) = found.rounds.pop() else {
+        return Err(PartsError::NoAircraft);
+    };
+    let wing = WingParts::new(&found.brief, &aircraft)?;
+    Ok(Built {
+        aircraft: *aircraft,
+        wing,
+    })
 }
 
 /// Share of a layer that counts as none.
@@ -121,7 +142,7 @@ pub struct WingParts {
 pub struct WingPart {
     pub name: String,
     /// Line of the mass list that the part belongs to.
-    pub line: &'static str,
+    pub line: String,
     pub mass: f64,
     pub volume: f64,
     pub centre: [f64; 3],
@@ -147,10 +168,10 @@ impl WingParts {
     }
 
     /// Mass of each line of the mass list that has parts here.
-    pub fn masses(&self) -> BTreeMap<&'static str, f64> {
+    pub fn masses(&self) -> BTreeMap<&str, f64> {
         let mut masses = BTreeMap::new();
         for part in &self.parts {
-            *masses.entry(part.line).or_insert(0.0) += part.mass;
+            *masses.entry(&*part.line).or_insert(0.0) += part.mass;
         }
         masses
     }
@@ -172,7 +193,11 @@ struct Sheet {
 /// What the wing is made of, and where its parts go.
 struct Layout<'a> {
     aircraft: &'a Aircraft,
-    construction: SurfaceConstruction,
+    /// Density of the caps.
+    cap_density: f64,
+    ribs: Option<Ribs>,
+    foam_core: Option<f64>,
+    skin_name: &'static str,
     /// Finished mass divided by planned mass.
     as_built: f64,
     rib_thickness: f64,
@@ -207,11 +232,16 @@ impl<'a> Layout<'a> {
             .style
             .construction(properties)
             .map_err(SizingError::from)?;
-        let wing = construction.wing;
-        let (spar, skin) = (wing.spar.as_ref(), wing.sized_skin.as_ref());
-        let (spar, skin) = spar
-            .zip(skin)
-            .expect("every wing has a spar and a sized skin");
+        let SurfaceConstruction {
+            spar: Some(spar),
+            sized_skin: Some(skin),
+            ribs,
+            foam_core,
+            ..
+        } = construction.wing
+        else {
+            unreachable!("every wing has a spar and a sized skin")
+        };
         // Half of a laminate lies on each side of its core.
         let layers = |laminate: f64, density: f64, core: Option<Core>| match core {
             None => vec![sheet("", laminate, density)],
@@ -231,7 +261,7 @@ impl<'a> Layout<'a> {
         let webs = std::array::from_fn(|stretch| {
             let own = &stations[stretch * count..=(stretch + 1) * count];
             let thickest = own.iter().map(|station| station.web_thickness);
-            // A web from stock has one more layer on each side, or a sheet 1/32 in thicker.
+            // Webs from stock differ by half of the thinnest one.
             let step = 0.5 * spar.minimum_web_thickness;
             let laminate = step * (thickest.fold(0.0, f64::max) / step - ROUNDING).ceil();
             layers(laminate, spar.web_laminate.density, spar.web_core)
@@ -262,7 +292,10 @@ impl<'a> Layout<'a> {
                 .max_by(|a, b| height(a).total_cmp(&height(b)))
                 .expect("there are places along the chord"),
             caps: vec![],
-            construction: wing,
+            cap_density: spar.caps.density,
+            ribs,
+            foam_core,
+            skin_name: skin.name,
         };
         layout.caps = layout.sized_caps()?;
         Ok(layout)
@@ -312,7 +345,7 @@ impl<'a> Layout<'a> {
 
     /// Thickness of the web, all layers together. Where it changes, this is the larger one.
     fn web_thickness(&self, distance: f64) -> f64 {
-        let stretch = (distance / self.half_span() * STRETCHES as f64).ceil() as usize;
+        let stretch = (distance / self.half_span() * STRETCHES as f64 - ROUNDING).ceil() as usize;
         thickness(&self.webs[stretch.clamp(1, STRETCHES) - 1])
     }
 
@@ -330,18 +363,7 @@ impl<'a> Layout<'a> {
     }
 
     fn cap_at(&self, distance: f64) -> CapSize {
-        let pair = self
-            .caps
-            .windows(2)
-            .find(|pair| distance <= pair[1].distance);
-        let pair = pair.unwrap_or(&self.caps[STRETCHES - 1..]);
-        let share = (distance - pair[0].distance) / (pair[1].distance - pair[0].distance);
-        let between = |a: f64, b: f64| a + share * (b - a);
-        CapSize {
-            distance,
-            width: between(pair[0].width, pair[1].width),
-            height: between(pair[0].height, pair[1].height),
-        }
+        cap_between(&self.caps, distance)
     }
 
     /// How many times as strong and as stiff the caps are as the spar that sizing asks for.
@@ -353,7 +375,7 @@ impl<'a> Layout<'a> {
     }
 
     /// Caps that carry at least what the spar of the sizing does, everywhere.
-    fn sized_caps(&mut self) -> Result<Vec<CapSize>, PartsError> {
+    fn sized_caps(&self) -> Result<Vec<CapSize>, PartsError> {
         /// Of the airfoil thickness.
         const HIGHEST_CAP: f64 = 0.1;
         const ROUNDS: usize = 20;
@@ -387,16 +409,31 @@ impl<'a> Layout<'a> {
             }
             caps.push(cap);
         }
-        // Between two places a straight cap can have a little less than it needs.
-        self.caps = caps;
-        let reserves = stations.iter().map(|needed| {
-            self.cap_reserve(&self.cap_at(needed.fraction * self.half_span()), needed)
-        });
-        let least = reserves.fold(1.0, f64::min);
-        for cap in &mut self.caps {
-            cap.width /= least;
+        // Between two places a straight cap can have a little less than it needs. A wider one
+        // lies farther back, where the wing may be thinner, so once is not enough.
+        for _ in 0..ROUNDS {
+            let reserves = stations.iter().map(|needed| {
+                let distance = needed.fraction * self.half_span();
+                (
+                    self.cap_reserve(&cap_between(&caps, distance), needed),
+                    distance,
+                )
+            });
+            let (least, distance) = reserves
+                .min_by(|a, b| a.0.total_cmp(&b.0))
+                .expect("the spar has stations");
+            if least <= 0.0 {
+                let part = "spar";
+                return Err(PartsError::DoesNotFit { part, distance });
+            }
+            if least > 1.0 - ROUNDING {
+                break;
+            }
+            for cap in &mut caps {
+                cap.width /= least;
+            }
         }
-        Ok(std::mem::take(&mut self.caps))
+        Ok(caps)
     }
 
     fn parts(self) -> Result<WingParts, PartsError> {
@@ -406,15 +443,10 @@ impl<'a> Layout<'a> {
                 Side::Upper => "upper cap",
                 Side::Lower => "lower cap",
             };
-            let density = self
-                .construction
-                .spar
-                .as_ref()
-                .map_or(0.0, |spar| spar.caps.density);
             let caps = self.along(&self.places(), |distance| {
                 Ok(vec![self.cap(side, distance)])
             })?;
-            parts.extend(self.pair(name, "wing spar", density, caps));
+            parts.extend(self.pair(name, "wing spar", self.cap_density, caps));
         }
         for (stretch, layers) in self.webs.iter().enumerate() {
             let places = &self.places()[stretch..=stretch + 1];
@@ -428,7 +460,7 @@ impl<'a> Layout<'a> {
             }
         }
         self.skin_parts(&mut parts)?;
-        if let Some(density) = self.construction.foam_core {
+        if let Some(density) = self.foam_core {
             for (end, name) in [(End::Front, "front core"), (End::Rear, "rear core")] {
                 let core = self.along(&self.places(), |distance| {
                     let core = self.filling(end, distance);
@@ -461,17 +493,17 @@ impl<'a> Layout<'a> {
     }
 
     /// A solid of the right half, and the same on the left.
-    fn pair(&self, name: &str, line: &'static str, density: f64, solid: Loft) -> [WingPart; 2] {
+    fn pair(&self, name: &str, line: &str, density: f64, solid: Loft) -> [WingPart; 2] {
         let left = solid.mirrored();
         [("right", solid), ("left", left)]
             .map(|(side, solid)| self.part(format!("{side} {name}"), line, density, solid))
     }
 
-    fn part(&self, name: String, line: &'static str, density: f64, solid: Loft) -> WingPart {
+    fn part(&self, name: String, line: &str, density: f64, solid: Loft) -> WingPart {
         let (volume, centre) = solid.volume();
         WingPart {
             name,
-            line,
+            line: line.to_owned(),
             mass: volume * density * self.as_built,
             volume,
             centre,
@@ -483,7 +515,7 @@ impl<'a> Layout<'a> {
         let (profile, cap) = (self.profile(distance), self.cap_at(distance));
         let x = self.spar_x(&profile, &cap);
         let ends = [x - 0.5 * cap.width, x + 0.5 * cap.width];
-        let outside = profile.side(side, side.around(ends), self.cap_inset());
+        let outside = profile.side(side, ends, self.cap_inset());
         let inside = self.under_cap(&profile, &cap, side, ends).reversed();
         closed(vec![outside, inside])
     }
@@ -494,7 +526,7 @@ impl<'a> Layout<'a> {
             Side::Upper => -cap.height,
             Side::Lower => cap.height,
         };
-        let outside = profile.side(side, side.around(ends), self.cap_inset());
+        let outside = profile.side(side, ends, self.cap_inset());
         outside.moved(|[x, z]| [x, z + inwards])
     }
 
@@ -523,7 +555,7 @@ impl<'a> Layout<'a> {
         if own[0] >= own[1] {
             return None;
         }
-        let [low, high] = sides.map(|side| profile.side(side, side.around(own), inset));
+        let [low, high] = sides.map(|side| profile.side(side, own, inset));
         let [low_spar, high_spar] = sides.map(|side| under(side, spar));
         Some(closed(match end {
             End::Front => vec![low, low_spar, high_spar, high],
@@ -543,22 +575,13 @@ impl<'a> Layout<'a> {
     }
 
     fn skin_parts(&self, parts: &mut Vec<WingPart>) -> Result<(), PartsError> {
-        let skin = self
-            .construction
-            .sized_skin
-            .as_ref()
-            .expect("the wing has a sized skin");
-        let line = match skin.name {
-            "sheeting" => "wing sheeting",
-            "nose box" => "wing nose box",
-            _ => "wing skin",
-        };
+        let line = format!("wing {}", self.skin_name);
         let mut inset = 0.0;
         for sheet in &self.skin {
             let ends = [inset, inset + sheet.thickness];
             let solid = self.along(&self.places(), |distance| self.skin_loops(distance, ends))?;
-            let name = format!("{}{}", skin.name, sheet.name);
-            parts.extend(self.pair(&name, line, sheet.density, solid));
+            let name = format!("{}{}", self.skin_name, sheet.name);
+            parts.extend(self.pair(&name, &line, sheet.density, solid));
             inset += sheet.thickness;
         }
         Ok(())
@@ -576,8 +599,7 @@ impl<'a> Layout<'a> {
         let end = self.skin_end.map(|end| end * profile.chord);
         // From the rear below, around the nose, to the rear above.
         let within = |[front, rear]: [f64; 2], inset| {
-            [Side::Upper, Side::Lower]
-                .map(|side| profile.side(side, side.around([front, rear]), inset))
+            [Side::Upper, Side::Lower].map(|side| profile.side(side, [front, rear], inset))
         };
         let Some(end) = end else {
             let [upper, lower] = within([front, rear], inner);
@@ -599,7 +621,7 @@ impl<'a> Layout<'a> {
 
     /// Adds the ribs, and gives their count and spacing.
     fn rib_parts(&self, parts: &mut Vec<WingPart>) -> Result<(usize, Option<f64>), PartsError> {
-        let Some(ribs) = self.construction.ribs else {
+        let Some(ribs) = self.ribs else {
             return Ok((0, None));
         };
         let bays = (self.half_span() / ribs.spacing).ceil();
@@ -675,10 +697,23 @@ impl<'a> Layout<'a> {
             End::Rear => [x + from_spar, rear],
         };
         (ends[1] - ends[0] >= LEAST_HOLE).then(|| {
-            let [upper, lower] = [Side::Upper, Side::Lower]
-                .map(|side| profile.side(side, side.around(ends), inset).reversed());
+            let [upper, lower] =
+                [Side::Upper, Side::Lower].map(|side| profile.side(side, ends, inset).reversed());
             closed(vec![upper, lower])
         })
+    }
+}
+
+/// The cap at a distance from the middle of the wing. `caps` has one at each place.
+fn cap_between(caps: &[CapSize], distance: f64) -> CapSize {
+    let pair = caps.windows(2).find(|pair| distance <= pair[1].distance);
+    let pair = pair.unwrap_or(&caps[STRETCHES - 1..]);
+    let share = (distance - pair[0].distance) / (pair[1].distance - pair[0].distance);
+    let between = |a: f64, b: f64| a + share * (b - a);
+    CapSize {
+        distance,
+        width: between(pair[0].width, pair[1].width),
+        height: between(pair[0].height, pair[1].height),
     }
 }
 

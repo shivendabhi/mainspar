@@ -115,7 +115,7 @@ class StudyTest(unittest.TestCase):
         found = replace(STUDY, airfoil=start, starts=1).custom_airfoil(PLAIN)
         self.assertLess(found.merit, found.start_merit)
         self.assertAlmostEqual(found.airfoil.camber, start.camber, delta=5e-3)
-        self.assertTrue(any("less airfoil drag" in reason for reason in found.against))
+        self.assertTrue(any("15% of the airfoil drag" in reason for reason in found.against))
         again = replace(STUDY, airfoil=found.airfoil).size(PLAIN)
         self.assertLess(again.takeoff_mass, replace(STUDY, airfoil=start).size(PLAIN).takeoff_mass)
         with tempfile.TemporaryDirectory() as folder:

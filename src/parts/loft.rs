@@ -71,37 +71,42 @@ impl Edge {
             [0.769234655052842, 0.239314335249683],
             [0.953089922969332, 0.118463442528095],
         ];
-        let control = &self.0;
-        let pieces = control.len() / 2 - 1;
-        let joint = |i: usize| match i {
-            0 => self.start(),
-            i if i == pieces => self.end(),
-            i => mean(control[2 * i], control[2 * i + 1]),
-        };
         let mut total = 0.0;
-        for i in 0..pieces {
-            let bezier = [
-                joint(i),
-                control[2 * i + 1],
-                control[2 * i + 2],
-                joint(i + 1),
-            ];
+        for piece in 0..self.pieces() {
             for [t, weight] in GAUSS {
-                let s = 1.0 - t;
-                let sum = |factors: [f64; 4]| -> Point {
-                    [0, 1].map(|k| (0..4).map(|j| factors[j] * bezier[j][k]).sum())
-                };
-                let place = sum([s * s * s, 3.0 * s * s * t, 3.0 * s * t * t, t * t * t]);
-                let step = sum([
-                    -3.0 * s * s,
-                    3.0 * s * (s - 2.0 * t),
-                    3.0 * t * (2.0 * s - t),
-                    3.0 * t * t,
-                ]);
+                let (place, step) = self.at(piece, t);
                 total += weight * f(place, step);
             }
         }
         total
+    }
+
+    pub fn pieces(&self) -> usize {
+        self.0.len() / 2 - 1
+    }
+
+    /// Point at a share `t` of one piece, and its derivative.
+    pub fn at(&self, piece: usize, t: f64) -> (Point, Point) {
+        let control = &self.0;
+        let joint = |i: usize| match i {
+            0 => self.start(),
+            i if i == self.pieces() => self.end(),
+            i => mean(control[2 * i], control[2 * i + 1]),
+        };
+        let inner = [control[2 * piece + 1], control[2 * piece + 2]];
+        let bezier = [joint(piece), inner[0], inner[1], joint(piece + 1)];
+        let sum = |factors: [f64; 4]| -> Point {
+            [0, 1].map(|k| (0..4).map(|j| factors[j] * bezier[j][k]).sum())
+        };
+        let s = 1.0 - t;
+        let place = sum([s * s * s, 3.0 * s * s * t, 3.0 * s * t * t, t * t * t]);
+        let step = sum([
+            -3.0 * s * s,
+            3.0 * s * (s - 2.0 * t),
+            3.0 * t * (2.0 * s - t),
+            3.0 * t * t,
+        ]);
+        (place, step)
     }
 }
 
@@ -155,14 +160,16 @@ impl Section {
         ]
     }
 
-    fn halfway(&self, other: &Self) -> Self {
-        let between =
-            |a: &Edge, b: &Edge| Edge(a.0.iter().zip(&b.0).map(|(a, b)| mean(*a, *b)).collect());
+    /// The section of a solid at a share of the way to `other`.
+    pub fn between(&self, other: &Self, share: f64) -> Self {
+        let part = |a: f64, b: f64| a + share * (b - a);
+        let point = |(a, b): (&Point, &Point)| [part(a[0], b[0]), part(a[1], b[1])];
+        let edge = |(a, b): (&Edge, &Edge)| Edge(a.0.iter().zip(&b.0).map(point).collect());
         let loops = self.loops.iter().zip(&other.loops);
         Self {
-            y: 0.5 * (self.y + other.y),
+            y: part(self.y, other.y),
             loops: loops
-                .map(|(a, b)| a.iter().zip(b).map(|(a, b)| between(a, b)).collect())
+                .map(|(a, b)| a.iter().zip(b).map(edge).collect())
                 .collect(),
         }
     }
@@ -182,7 +189,7 @@ impl Loft {
             let width = (pair[1].y - pair[0].y) / 6.0;
             for (section, weight) in [
                 (&pair[0], 1.0),
-                (&pair[0].halfway(&pair[1]), 4.0),
+                (&pair[0].between(&pair[1], 0.5), 4.0),
                 (&pair[1], 1.0),
             ] {
                 let [area, x, z] = section.moments();

@@ -545,7 +545,7 @@ class Built:
     """An aircraft with real wing parts."""
 
     aircraft: Aircraft
-    """Its mass list has the masses of the parts, and it meets every requirement."""
+    """It meets every requirement. Its takeoff mass counts the parts, to within 0.1%."""
     wing: WingParts
 
 
@@ -770,15 +770,14 @@ class Study:
         )
         return None if found is None else [Sensitivity(**own) for own in found]
 
-    def build(self, concept: Concept, aircraft: Aircraft, *, rounds: int = 6) -> Built:
+    def build(self, concept: Concept, aircraft: Aircraft) -> Built:
         """Turns the wing of an aircraft into parts, and sizes the aircraft again with their
         masses and with a skin and a web from stock.
 
-        It repeats this until the takeoff mass or the score stays the same, for at most
-        ``rounds``.
+        It repeats this until the takeoff mass or the score stays the same.
         """
         design = json.dumps(aircraft.unknowns)
-        answer = json.loads(_native.build(self._case(), _concept(concept), design, rounds))
+        answer = json.loads(_native.build(self._case(), _concept(concept), design))
         wing = answer["built"]["wing"]
         return Built(
             aircraft=_aircraft(answer["built"]["aircraft"]),

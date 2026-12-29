@@ -476,19 +476,13 @@ fn walk(
 }
 
 #[pyfunction]
-fn build(
-    py: Python<'_>,
-    case: Case,
-    concept: &str,
-    design: &str,
-    rounds: usize,
-) -> Result<String, Stop> {
+fn build(py: Python<'_>, case: Case, concept: &str, design: &str) -> Result<String, Stop> {
     let raised = Raised::default();
     let concept = parse::<ConceptInput>(concept)?.concept()?;
     let (brief, design) = (brief(case, &raised)?, complete(parse(design)?)?);
     raised.run(py, |models| {
         let ideal = sizing::evaluate(&brief, concept, models, &design)?;
-        let built = parts::build(&brief, concept, models, &ideal, rounds)?;
+        let built = parts::build(&brief, concept, models, &ideal)?;
         Ok(json!({ "built": value(&built), "step": built.wing.step() }))
     })
 }

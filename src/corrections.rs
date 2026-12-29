@@ -230,6 +230,15 @@ pub(crate) struct Correction {
 const REACH: f64 = 0.4;
 
 impl Corrections {
+    /// The part with a better mass that a line of the mass list belongs to.
+    pub(crate) fn better_mass_for(&self, line: &str) -> Option<&str> {
+        let mut numbers = self.0.iter().flat_map(|check| &check.numbers);
+        numbers.find_map(|number| match &number.quantity {
+            Quantity::Mass(part) if covers(part, line) => Some(&**part),
+            _ => None,
+        })
+    }
+
     /// Moves a constant that is not common to all concepts. `properties` and `models` still
     /// have the old value. A design of a concept that `affects` leaves out keeps it, because
     /// an error in one airfoil says nothing about a design with another.
