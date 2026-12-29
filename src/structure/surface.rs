@@ -502,10 +502,10 @@ mod tests {
             LOADS,
             [0.0; 3],
         );
-        // Rib: 0.685 * 0.02 * 0.2 = 2.74e-3 m2, times 0.32 kg/m2, times 11, times half.
-        assert!((items[0].mass - 4.822e-3).abs() < 1e-6);
-        // Foam: 2.74e-3 m2 over 2 m at 15 kg/m3.
-        assert!((items[1].mass - 82.2e-3).abs() < 1e-6);
+        // Rib: 0.68508 * 0.02 * 0.2 = 2.7403e-3 m2, times 0.32 kg/m2, times 11, times half.
+        assert!((items[0].mass - 4.823e-3).abs() < 1e-6);
+        // Foam: 2.7403e-3 m2 over 2 m at 15 kg/m3.
+        assert!((items[1].mass - 82.21e-3).abs() < 1e-6);
         // Covering: 0.4 m2 * 2.029 * 0.06 kg/m2.
         assert!((items[2].mass - 48.70e-3).abs() < 1e-5);
     }
