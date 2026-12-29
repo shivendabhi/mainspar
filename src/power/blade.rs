@@ -25,6 +25,7 @@ const UNTRUSTED_SHARE: f64 = 0.5;
 /// Chord and blade angle along one blade.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BladeGeometry {
+    /// Two or more, from the hub outwards.
     pub stations: Vec<Station>,
 }
 
@@ -40,7 +41,7 @@ pub struct Station {
 
 impl BladeGeometry {
     /// Chord and twist at a radius fraction, on straight lines between stations.
-    fn at(&self, radius: f64) -> (f64, f64) {
+    pub(super) fn at(&self, radius: f64) -> (f64, f64) {
         let after = self
             .stations
             .iter()
@@ -63,20 +64,11 @@ pub struct Rotor<T> {
     pub torque: T,
 }
 
-/// How the blade angle runs from hub to tip.
-#[derive(Debug, Clone, Copy)]
-pub(super) enum Twist<T> {
-    /// Every strip would screw forward by this pitch, divided by the diameter.
-    ConstantPitch(T),
-    /// The angles of the geometry.
-    Measured,
-}
-
-/// One propeller at one airspeed. `shaft_speed` is in radians per second.
+/// One propeller at one airspeed. `blade` gives the chord, divided by the tip radius, and the twist
+/// at a radius, also divided by the tip radius. `shaft_speed` is in radians per second.
 pub(super) fn loads<T: Scalar>(
     polar: &Polar,
-    geometry: &BladeGeometry,
-    twist: Twist<T>,
+    blade: impl Fn(f64) -> (f64, T),
     diameter: T,
     air: Air,
     airspeed: T,
@@ -94,17 +86,14 @@ pub(super) fn loads<T: Scalar>(
         let along = FRAC_PI_2 * (i as f64 + 0.5) / STRIPS as f64;
         let fraction = HUB + (1.0 - HUB) * along.sin();
         let width = radius * ((1.0 - HUB) * along.cos() * FRAC_PI_2 / STRIPS as f64);
-        let (chord_over_radius, measured) = geometry.at(fraction);
+        let (chord_over_radius, twist) = blade(fraction);
         let distance = radius * fraction;
         let chord = radius * chord_over_radius;
         let sweep = shaft_speed * distance;
         let onset = (airspeed * airspeed + sweep * sweep).sqrt();
         let strip = Strip {
             radius_fraction: fraction,
-            twist: match twist {
-                Twist::ConstantPitch(ratio) => (ratio / (PI * fraction)).atan(),
-                Twist::Measured => T::from(measured),
-            },
+            twist,
             solidity: BLADES * chord_over_radius / (2.0 * PI * fraction),
             speed_ratio: airspeed / sweep,
             reynolds: onset * chord * (air.density / air.viscosity),
@@ -199,7 +188,8 @@ impl<T: Scalar> Strip<T> {
     }
 }
 
-/// Regula falsi with the Illinois change, between a negative and a positive end.
+/// Regula falsi between a negative and a positive end. It halves the weight of an end that stays
+/// put.
 fn bracketed_root(f: impl Fn(f64) -> f64, mut low: f64, mut high: f64) -> Option<f64> {
     let (mut at_low, mut at_high) = (f(low), f(high));
     if !(at_low < 0.0 && at_high > 0.0) {

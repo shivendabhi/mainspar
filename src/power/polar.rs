@@ -13,11 +13,13 @@
 use crate::Scalar;
 use crate::aero::{AeroError, Airfoil, Flap, Section, Sections};
 
-/// Camber of the one section for the whole blade, and its thickness, both divided by chord. APC states that its Thin Electric blades run
-/// from the Eppler E63 airfoil inboard to one like the Clark Y at the tip
-/// (apcprop.com/?p=231). This takes the mean of the two thicknesses, 4.3% and
-/// 11.7%. Their cambers are about 5.3% and 3.5%.
+/// Camber of the one section for the whole blade, divided by chord.
+///
+/// APC states that its Thin Electric blades run from the Eppler E63 airfoil inboard to one like
+/// the Clark Y at the tip (apcprop.com/?p=231). Their cambers are about 5.3% and 3.5%, and this
+/// is a round number between them.
 const CAMBER: f64 = 0.04;
+/// The mean of the two thicknesses, 4.3% and 11.7%.
 const THICKNESS: f64 = 0.08;
 
 /// Angles run from -90 to 90 degrees in steps of 1 degree.
@@ -64,7 +66,7 @@ impl Polar {
     /// Lift and drag coefficient at an angle of attack in radians.
     pub fn at<T: Scalar>(&self, angle: T, reynolds: T) -> [T; 2] {
         let row = angle * 180.0 / std::f64::consts::PI - FIRST_ANGLE;
-        let column = (reynolds / FIRST_REYNOLDS).ln() / (0.5 * 2f64.ln());
+        let column = column_at(reynolds);
         let (i, along_angle) = stencil(row, ANGLES);
         let (j, along_reynolds) = stencil(column, COLUMNS);
         let mut result = [T::from(0.0); 2];
@@ -82,7 +84,7 @@ impl Polar {
     /// Whether Bora stands behind the table at this angle, in radians, and
     /// Reynolds number.
     pub fn trusts(&self, angle: f64, reynolds: f64) -> bool {
-        let column = (reynolds / FIRST_REYNOLDS).ln() / (0.5 * 2f64.ln());
+        let column = column_at(reynolds);
         if !(0.0..=(COLUMNS - 1) as f64).contains(&column) {
             return false;
         }
@@ -91,6 +93,11 @@ impl Polar {
             (low..=high).contains(&angle.to_degrees())
         })
     }
+}
+
+/// Where a Reynolds number lies between the columns.
+fn column_at<T: Scalar>(reynolds: T) -> T {
+    (reynolds / FIRST_REYNOLDS).ln() / (0.5 * 2f64.ln())
 }
 
 /// The four table points around a position counted in steps, and their weights.

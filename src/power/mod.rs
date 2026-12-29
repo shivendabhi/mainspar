@@ -15,6 +15,8 @@ mod blade;
 mod motor;
 mod polar;
 
+use std::f64::consts::PI;
+
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -25,15 +27,12 @@ use crate::aero::{AeroError, Air};
 use crate::design::{Battery, Motors, Power};
 use crate::mass::MassItem;
 use crate::material::{Bound, Properties, PropertyError};
-use battery::Pack;
-use blade::Twist;
+use battery::{Pack, SECONDS_PER_HOUR};
 use motor::MotorFits;
 use polar::Polar;
 
 /// The name of the battery line in the mass list.
 pub const BATTERY: &str = "battery";
-
-const JOULES_PER_WATT_HOUR: f64 = 3600.0;
 
 #[derive(Debug, Clone, PartialEq, Error)]
 pub enum PowerError {
@@ -43,6 +42,8 @@ pub enum PowerError {
     Constants(#[from] PropertyError),
     #[error("data/propellers.toml: {0}")]
     Blade(#[from] toml::de::Error),
+    #[error("a blade needs two or more stations, from the hub outwards")]
+    Stations,
     #[error("the airspeed must be zero or more, and the shaft speed above zero")]
     Speed,
     #[error(
@@ -122,7 +123,7 @@ pub struct PowerModel {
 impl PowerModel {
     pub fn new() -> Result<Self, PowerError> {
         let constants = Properties::parse(include_str!("../../data/power.toml"))?;
-        Self::with_constants(constants, Polar::new()?)
+        Self::with_constants(constants, Polar::new()?, mean_blade()?)
     }
 
     pub(crate) fn constants(&self) -> &Properties {
@@ -134,14 +135,19 @@ impl PowerModel {
         Self::with_constants(
             self.constants.shifted(name, bound, share)?,
             self.polar.clone(),
+            self.mean_blade.clone(),
         )
     }
 
-    fn with_constants(constants: Properties, polar: Polar) -> Result<Self, PowerError> {
+    fn with_constants(
+        constants: Properties,
+        polar: Polar,
+        mean_blade: BladeGeometry,
+    ) -> Result<Self, PowerError> {
         let get = |name: &str| constants.get(name);
         Ok(Self {
             polar,
-            mean_blade: mean_blade()?,
+            mean_blade,
             torque_factor: get("propeller.torque")?,
             propeller_mass: PowerLaw::read(&constants, "propeller_mass")?,
             motor: MotorFits {
@@ -154,7 +160,7 @@ impl PowerModel {
             pack: Pack {
                 open_voltage_share: get("battery.open_voltage_share")?,
                 resistance_factor: get("battery.resistance_factor")?,
-                energy_per_mass: get("battery.energy_per_mass")? * JOULES_PER_WATT_HOUR,
+                energy_per_mass: get("battery.energy_per_mass")? * SECONDS_PER_HOUR,
                 discharge_rate: get("battery.discharge_rate")?,
                 density: get("battery.density")?,
             },
@@ -172,15 +178,15 @@ impl PowerModel {
         airspeed: T,
         shaft_speed: T,
     ) -> Result<Rotor<T>, PowerError> {
-        blade::loads(
-            &self.polar,
-            geometry,
-            Twist::Measured,
-            diameter,
-            air,
-            airspeed,
-            shaft_speed,
-        )
+        let outwards = |a: &Station, b: &Station| a.radius < b.radius;
+        if geometry.stations.len() < 2 || !geometry.stations.is_sorted_by(outwards) {
+            return Err(PowerError::Stations);
+        }
+        let measured = |radius| {
+            let (chord, twist) = geometry.at(radius);
+            (chord, T::from(twist))
+        };
+        blade::loads(&self.polar, measured, diameter, air, airspeed, shaft_speed)
     }
 
     /// `shaft_speed` is in radians per second.
@@ -193,10 +199,15 @@ impl PowerModel {
         shaft_speed: T,
     ) -> Result<OperatingPoint<T>, PowerError> {
         let propeller = &power.propeller;
+        // Every strip would screw forward by the same pitch.
+        let pitch = propeller.pitch / propeller.diameter;
+        let blade = |radius| {
+            let (chord, _) = self.mean_blade.at(radius);
+            (chord, (pitch / (PI * radius)).atan())
+        };
         let mut rotor = blade::loads(
             &self.polar,
-            &self.mean_blade,
-            Twist::ConstantPitch(propeller.pitch / propeller.diameter),
+            blade,
             propeller.diameter,
             air,
             airspeed,

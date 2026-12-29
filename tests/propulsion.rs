@@ -131,7 +131,7 @@ fn compare(
     diameter: f64,
     rpm: f64,
     [j, ct, cp, _]: [f64; 4],
-) -> (f64, f64, String) {
+) -> ([f64; 3], String) {
     let revolutions = rpm / 60.0;
     let speed = TAU * revolutions;
     let Rotor { thrust, torque } = model
@@ -145,34 +145,36 @@ fn compare(
         thrust_error * 100.0,
         power_error * 100.0
     );
-    (thrust_error, power_error, row)
+    let efficiency_error = (1.0 + thrust_error) / (1.0 + power_error) - 1.0;
+    ([thrust_error, power_error, efficiency_error], row)
+}
+
+/// The rows from 0.6 of the advance ratio of greatest efficiency up to that advance ratio.
+fn working_range(run: &Run, peak: f64) -> impl Iterator<Item = [f64; 4]> {
+    let rows = run.data.iter().copied();
+    rows.filter(move |row| (0.6 * peak..=peak).contains(&row[0]))
+}
+
+/// The advance ratio of greatest efficiency.
+fn peak<'a>(rows: impl Iterator<Item = &'a [f64; 4]>) -> f64 {
+    rows.max_by(|a, b| a[3].total_cmp(&b[3])).unwrap()[0]
 }
 
 /// The largest relative errors of thrust, power, and efficiency, for the measured blade and
 /// for the blade that sizing would use.
 ///
-/// They are over the working range, which runs from 0.6 of the advance ratio of greatest
-/// efficiency up to that advance ratio. Run with `--nocapture` to see the table.
+/// They are over the working range. Run with `--nocapture` to see the table.
 fn worst_errors(model: &PowerModel, propeller: &Measured) -> [[f64; 3]; 2] {
     let mut worst = [[0.0_f64; 3]; 2];
     for run in &propeller.run {
-        let peak = run
-            .data
-            .iter()
-            .max_by(|a, b| a[3].total_cmp(&b[3]))
-            .unwrap()[0];
+        let peak = peak(run.data.iter());
         let blades = [propeller.blade(), propeller.sizing_blade()];
         for ((name, blade), worst) in ["measured", "sizing"].iter().zip(&blades).zip(&mut worst) {
             println!("{}, {} rpm, {name} blade", propeller.name, run.rpm);
-            for &row in &run.data {
-                if row[0] < 0.6 * peak || row[0] > peak {
-                    continue;
-                }
-                let (thrust, power, line) =
-                    compare(model, blade, propeller.diameter_m, run.rpm, row);
+            for row in working_range(run, peak) {
+                let (errors, line) = compare(model, blade, propeller.diameter_m, run.rpm, row);
                 println!("  {line}");
-                let efficiency = (1.0 + thrust) / (1.0 + power) - 1.0;
-                for (worst, error) in worst.iter_mut().zip([thrust, power, efficiency]) {
+                for (worst, error) in worst.iter_mut().zip(errors) {
                     *worst = worst.max(error.abs());
                 }
             }
@@ -220,19 +222,11 @@ fn efficiency_holds_at_other_speeds() {
             .find(|propeller| propeller.name == other.name)
             .unwrap();
         // Some of these runs stop before the greatest efficiency, so take it from all runs.
-        let peak = propeller
-            .run
-            .iter()
-            .flat_map(|run| &run.data)
-            .max_by(|a, b| a[3].total_cmp(&b[3]))
-            .unwrap()[0];
+        let peak = peak(propeller.run.iter().flat_map(|run| &run.data));
         for run in other.run {
             let mut greatest = 0.0_f64;
-            for &row in &run.data {
-                if row[0] < 0.6 * peak || row[0] > peak {
-                    continue;
-                }
-                let (thrust, power, line) = compare(
+            for row in working_range(&run, peak) {
+                let ([thrust, _, efficiency], line) = compare(
                     &model,
                     &propeller.blade(),
                     propeller.diameter_m,
@@ -240,7 +234,6 @@ fn efficiency_holds_at_other_speeds() {
                     row,
                 );
                 println!("{}, {} rpm  {line}", propeller.name, run.rpm);
-                let efficiency = (1.0 + thrust) / (1.0 + power) - 1.0;
                 assert!(efficiency.abs() < LIMIT, "{}, {} rpm", other.name, run.rpm);
                 greatest = greatest.max(thrust.abs());
             }
@@ -265,7 +258,7 @@ fn chemical_power_is_useful_power_plus_losses() {
             let point = operate(&model, motors, &x);
             let out = point.thrust * airspeed + point.losses.total();
             assert!((point.chemical_power / out - 1.0).abs() < 1e-9);
-            // The same from the circuit: open voltage times current.
+            // The propeller gives less power than the shaft puts in.
             let shaft = point.shaft_torque * x[7] * motors.count();
             assert!(point.thrust * airspeed < shaft);
             for loss in [
@@ -377,7 +370,7 @@ fn gradients_match_a_numerical_check() {
 }
 
 #[test]
-fn mass_lines_have_the_names_that_sizing_looks_up() {
+fn mass_lines_have_names_that_users_can_correct() {
     let model = PowerModel::new().unwrap();
     let position = [0.1, 0.0, 0.0];
     let parts = model.mass_items(&power(&POINT), Motors::Two, position);
@@ -409,6 +402,9 @@ fn limits_and_errors_at_extreme_points() {
         matches!(slow, Err(PowerError::OutsidePolar { .. })),
         "{slow:?}"
     );
+    let stub = BladeGeometry { stations: vec![] };
+    let rotor = model.propeller(&stub, 0.3, AIR, 10.0, 600.0);
+    assert_eq!(rotor, Err(PowerError::Stations));
     let backwards = model.operate(&power(&POINT), Motors::One, AIR, -1.0, 600.0);
     assert_eq!(backwards, Err(PowerError::Speed));
 }

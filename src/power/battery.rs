@@ -3,7 +3,7 @@
 use crate::Scalar;
 use crate::design::Battery;
 
-const SECONDS_PER_HOUR: f64 = 3600.0;
+pub(super) const SECONDS_PER_HOUR: f64 = 3600.0;
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Pack {
