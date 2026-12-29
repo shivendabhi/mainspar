@@ -112,7 +112,7 @@ pub fn sensitivities(
 ) -> Result<Option<Vec<Sensitivity>>, SizingError> {
     let problem = Problem::new(brief, concept, models)?;
     let near = problem.nearest(&aircraft.unknowns);
-    let multipliers_at = |x: &[f64]| multipliers(&problem.values(x)?, x, problem.bounds());
+    let multipliers_at = |x: &[f64]| multipliers(&problem.values(x)?, x, &problem.bounds);
     // The search may have stopped a little short of the best aircraft.
     let found = multipliers_at(&near)
         .map(|multipliers| (near.clone(), multipliers))

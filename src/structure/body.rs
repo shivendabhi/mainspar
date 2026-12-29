@@ -76,6 +76,7 @@ pub struct Formers {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Plate {
+    /// Without "body", which its line in the mass list starts with.
     pub name: &'static str,
     pub layup: Layup,
     pub size: PlateSize,
@@ -97,13 +98,13 @@ pub(super) fn body_items<T: Scalar>(
     construction: &BodyConstruction,
 ) -> Vec<MassItem<T>> {
     let position = [body.length * 0.5, T::from(0.0), T::from(0.0)];
-    let item = |name: &'static str, mass: T| MassItem::calculated(name, mass, position);
+    let item = |part: &str, mass: T| MassItem::calculated(format!("body {part}"), mass, position);
     let section = construction.cross_section;
     let perimeter = section.perimeter(body.width, body.height) * BODY_FULLNESS;
     let shell = perimeter * body.length * construction.shell.areal_mass;
-    let mut items = vec![item("body shell", shell)];
+    let mut items = vec![item("shell", shell)];
     if construction.shell_joints > 0.0 {
-        items.push(item("body joints", shell * construction.shell_joints));
+        items.push(item("joints", shell * construction.shell_joints));
     }
     if let Some(truss) = &construction.truss {
         let longerons = body.length * 4.0 * truss.longeron_area;
@@ -111,14 +112,14 @@ pub(super) fn body_items<T: Scalar>(
         let side = perimeter * 0.25;
         let diagonal = (side * side + truss.bay * truss.bay).sqrt();
         let webs = ((bays + 1.0) * side + bays * diagonal) * 4.0 * truss.web_area;
-        items.push(item("body longerons", longerons * truss.density));
-        items.push(item("body posts and diagonals", webs * truss.density));
+        items.push(item("longerons", longerons * truss.density));
+        items.push(item("posts and diagonals", webs * truss.density));
     }
     if let Some(formers) = &construction.formers {
         let area = section.area(body.width, body.height) * BODY_FULLNESS.powi(2);
         let count: T = count_at_spacing(body.length, formers.spacing);
         let mass = area * count * formers.layup.areal_mass * formers.solid_fraction;
-        items.push(item("body formers", mass));
+        items.push(item("formers", mass));
     }
     for plate in &construction.plates {
         let area = match plate.size {

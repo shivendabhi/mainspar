@@ -126,15 +126,17 @@ impl Brief {
             ..self.mission
         };
         farthest.check()?;
-        check_all([(
-            (self.lowest_airspeed() - farthest.headwind) * farthest.climb_time()
-                <= farthest.distance,
-            "a distance at least as long as the climb covers at the lowest cruise airspeed",
-        )])?;
-        check_all([(
-            (self.fixed.airspeed).is_none_or(|airspeed| airspeed > farthest.headwind),
-            "a fixed airspeed above the headwind",
-        )])?;
+        check_all([
+            (
+                (self.lowest_airspeed() - farthest.headwind) * farthest.climb_time()
+                    <= farthest.distance,
+                "a distance at least as long as the climb covers at the lowest cruise airspeed",
+            ),
+            (
+                (self.fixed.airspeed).is_none_or(|airspeed| airspeed > farthest.headwind),
+                "a fixed airspeed above the headwind",
+            ),
+        ])?;
         self.rules.check()?;
         let avionics = &self.avionics;
         check_all([

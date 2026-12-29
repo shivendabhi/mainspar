@@ -6,7 +6,7 @@ use crate::optimize::{Minimum, TOLERANCE, meet_constraints, minimize};
 use crate::parallel::in_parallel;
 use crate::sizing::problem::Problem;
 use crate::sizing::requirements::{Kind, Requirement};
-use crate::sizing::unknowns::{COUNT, NAMES};
+use crate::sizing::unknowns::{COUNT, Unknowns};
 use crate::sizing::{Outcome, SizingError};
 
 /// For one search. Most need about 40.
@@ -120,11 +120,11 @@ impl Problem<'_> {
     pub(crate) fn solve(&self, start: &[f64]) -> Option<Minimum> {
         let search =
             |start: &[f64]| minimize(|x| self.values(x), start, &self.bounds, MAX_EVALUATIONS);
-        let camber = |&index: &usize| NAMES[index] == "wing_camber";
-        let Some(place) = self.free.iter().position(camber) else {
+        let index = Unknowns::from_array(std::array::from_fn(|index| index)).wing_camber;
+        let Some(place) = self.free.iter().position(|&free| free == index) else {
             return search(start);
         };
-        let camber = self.variables[self.free[place]];
+        let camber = self.variables[index];
         let (little, much) = camber.usual;
         best([little, much].into_iter().filter_map(|value| {
             let mut start = start.to_vec();
@@ -144,10 +144,9 @@ impl Problem<'_> {
         let limiting = self.missed_demands(&closest)?;
         // This search can find an aircraft that the first one missed. It stops at any that
         // works, so look for the best from there.
-        if limiting.is_empty()
-            && let Some(best) = self.solve(&closest)
-        {
-            return Ok(Found::Best(best.x));
+        if limiting.is_empty() {
+            let best = self.solve(&closest);
+            return Ok(Found::Best(best.map_or(closest, |best| best.x)));
         }
         Ok(Found::Nothing {
             limiting,

@@ -36,7 +36,7 @@ pub(crate) struct Problem<'a> {
     /// `x`.
     pub(super) free: Vec<usize>,
     /// Of `x`.
-    pub(super) bounds: Vec<(f64, f64)>,
+    pub(crate) bounds: Vec<(f64, f64)>,
 }
 
 impl<'a> Problem<'a> {
@@ -350,9 +350,5 @@ impl<'a> Problem<'a> {
                 x.clamp(low, high)
             })
             .collect()
-    }
-
-    pub(crate) fn bounds(&self) -> &[(f64, f64)] {
-        &self.bounds
     }
 }
