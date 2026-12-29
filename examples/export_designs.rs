@@ -50,11 +50,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn print(name: &str, aircraft: &Aircraft) {
-    let (design, performance) = (&aircraft.design, &aircraft.performance);
-    let (wing, power) = (&design.wing, &design.power);
-    // Of the level tail that the tail stands for, which has an aspect ratio of 4.
-    let tail_span = (design.tail.level_area() * 4.0).sqrt();
-    let boom = design.body.boom.as_ref().expect("the sizer adds a boom");
+    let performance = &aircraft.performance;
+    let own = &aircraft.unknowns;
     let table = |title: &str, rows: &[(&str, f64)]| {
         println!("\n[\"{name}\".{title}]");
         for (key, value) in rows {
@@ -64,30 +61,27 @@ fn print(name: &str, aircraft: &Aircraft) {
     table(
         "unknowns",
         &[
-            ("airspeed", aircraft.cruise.airspeed),
-            ("angle", aircraft.cruise.angle),
-            ("tail_angle", aircraft.cruise.tail_angle),
-            ("cruise_shaft_speed", performance.cruise_shaft_speed),
-            ("climb_shaft_speed", performance.climb_shaft_speed),
-            ("span", wing.surface.span),
-            ("chord", wing.surface.root_chord),
-            ("taper", wing.surface.tip_chord / wing.surface.root_chord),
-            ("thickness", wing.surface.thickness_ratio),
-            ("camber", wing.camber),
-            ("skin", wing.skin),
-            ("wing_x", wing.x),
-            ("tail_arm", design.tail.arm),
-            ("tail_span", tail_span),
-            ("body_length", design.body.length),
-            ("boom_diameter", boom.front_diameter),
-            ("motor_mass", power.motor.mass),
-            ("torque_constant", power.motor.torque_constant),
-            ("propeller_diameter", power.propeller.diameter),
-            (
-                "pitch_ratio",
-                power.propeller.pitch / power.propeller.diameter,
-            ),
-            ("battery_mass", power.battery.mass),
+            ("airspeed", own.airspeed),
+            ("angle", own.angle),
+            ("tail_angle", own.tail_angle),
+            ("cruise_shaft_speed", own.cruise_shaft_speed),
+            ("climb_shaft_speed", own.climb_shaft_speed),
+            ("span", own.wing_span),
+            ("chord", own.wing_chord),
+            ("taper", own.wing_taper),
+            ("thickness", own.wing_thickness),
+            ("camber", own.wing_camber),
+            ("skin", own.wing_skin),
+            ("wing_x", own.wing_x),
+            ("tail_arm", own.tail_arm),
+            ("tail_span", own.tail_span),
+            ("body_length", own.body_length),
+            ("boom_diameter", own.boom_diameter),
+            ("motor_mass", own.motor_mass),
+            ("torque_constant", own.torque_constant),
+            ("propeller_diameter", own.propeller_diameter),
+            ("pitch_ratio", own.propeller_pitch),
+            ("battery_mass", own.battery_mass),
         ],
     );
     let drag = &performance.drag;

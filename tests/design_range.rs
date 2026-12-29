@@ -3,6 +3,7 @@
 //! These checks hold for any correct weight model, so they need no measured weights.
 
 use mainspar::Scalar;
+use mainspar::aero::Airfoil;
 use mainspar::design::{Battery, Body, Boom, Design, Motor, Power, Propeller, Surface, Tail, Wing};
 use mainspar::loads::{LoadRequirements, WingStiffness};
 use mainspar::mass::MassList;
@@ -95,6 +96,7 @@ fn design<T: Scalar>(x: &[T], sample: &Sample) -> Design<T> {
                 tip_chord: root_chord * sample.taper,
                 thickness_ratio: x[3],
             },
+            airfoil: Airfoil::generic(),
             x: x[7] * 0.4,
             camber: zero,
             washout: zero,
@@ -180,42 +182,44 @@ fn without_thinnest_gauges() -> Properties {
     properties
 }
 
-fn requirements<T: Scalar>(manoeuvre_factor: f64) -> LoadRequirements<T> {
-    LoadRequirements {
-        manoeuvre_factor,
-        // Fast enough that stall never caps the load factor.
-        airspeed: T::from(100.0),
-        air_density: 1.225,
-        gust_speed: 0.0,
-        safety_factor: 1.5,
-        landing_factor: 4.0,
-        wing_max_lift: 1.4,
-        tail_max_lift: 0.8,
-        max_tip_deflection: None,
-        wing_stiffness: WingStiffness::calculated(),
-    }
-}
+/// Airspeed, gust speed, and tip deflection limit. Together with the loads above, the
+/// cases reach gusts, stall, and spars that the deflection sizes.
+type LoadCase = (f64, f64, Option<f64>);
+
+const LOAD_CASES: [LoadCase; 4] = [
+    // Fast enough that stall never caps the load factor.
+    (100.0, 0.0, None),
+    (25.0, 0.0, Some(0.02)),
+    (25.0, 6.0, None),
+    (14.0, 15.0, None),
+];
 
 fn weigh<T: Scalar>(
     x: &[T],
     sample: &Sample,
     construction: &Construction,
-    load_factor: f64,
+    (airspeed, gust_speed, max_tip_deflection): LoadCase,
 ) -> MassList<T> {
-    mass_list(
-        &design(x, sample),
-        construction,
-        &requirements(load_factor),
-        x[0],
-        &[],
-    )
+    let requirements = LoadRequirements {
+        manoeuvre_factor: sample.load_factor,
+        airspeed: T::from(airspeed),
+        air_density: 1.225,
+        gust_speed,
+        safety_factor: 1.5,
+        landing_factor: 4.0,
+        wing_max_lift: 1.4,
+        tail_max_lift: 0.8,
+        max_tip_deflection,
+        wing_stiffness: WingStiffness::calculated(),
+    };
+    mass_list(&design(x, sample), construction, &requirements, x[0], &[])
 }
 
 fn for_each_design(check: impl Fn(&Sample, &Construction, MassList<f64>)) {
     let properties = Properties::standard();
     for construction in WINGS.map(|wing| construction(wing, &properties)) {
         for sample in samples() {
-            let list = weigh(&sample.point, &sample, &construction, sample.load_factor);
+            let list = weigh(&sample.point, &sample, &construction, LOAD_CASES[0]);
             check(&sample, &construction, list);
         }
     }
@@ -245,11 +249,12 @@ fn harder_loads_never_make_a_lighter_aircraft() {
         let total = list.total();
         let mut heavier = sample.point;
         heavier[0] *= 1.1;
-        for (point, factor) in [
-            (&sample.point, sample.load_factor * 1.1),
-            (&heavier, sample.load_factor),
-        ] {
-            let loaded = weigh(point, sample, construction, factor);
+        let harder = Sample {
+            load_factor: sample.load_factor * 1.1,
+            ..*sample
+        };
+        for (point, sample) in [(&sample.point, &harder), (&heavier, sample)] {
+            let loaded = weigh(point, sample, construction, LOAD_CASES[0]);
             assert!(loaded.total() >= total, "{sample:?}");
         }
     });
@@ -302,7 +307,7 @@ fn spars_sized_by_strength_follow_the_square_cube_law() {
         }
         let spar = |sample: &Sample, scale: f64| {
             let construction = with_scaled_cores(construction.clone(), scale);
-            let list = weigh(&sample.point, sample, &construction, sample.load_factor);
+            let list = weigh(&sample.point, sample, &construction, LOAD_CASES[0]);
             let spar = list.items.iter().find(|item| item.name.0 == "wing spar");
             spar.unwrap().mass
         };
@@ -313,15 +318,6 @@ fn spars_sized_by_strength_follow_the_square_cube_law() {
         );
     }
 }
-
-/// Airspeed, gust speed, and tip deflection limit. Together with the loads above, they
-/// reach gusts, stall, and spars that the deflection sizes.
-const LOAD_CASES: [(f64, f64, Option<f64>); 4] = [
-    (100.0, 0.0, None),
-    (25.0, 0.0, Some(0.02)),
-    (25.0, 6.0, None),
-    (14.0, 15.0, None),
-];
 
 /// The total mass, or its moment about the nose, which also depends on the positions.
 fn measure<T: Scalar>(list: &MassList<T>, moment: bool) -> T {
@@ -338,28 +334,13 @@ fn measure<T: Scalar>(list: &MassList<T>, moment: bool) -> T {
 fn assert_gradient_matches(
     sample: &Sample,
     construction: &Construction,
-    (airspeed, gust_speed, max_tip_deflection): (f64, f64, Option<f64>),
+    case: LoadCase,
     moment: bool,
 ) {
-    fn weigh_at<T: Scalar>(
-        x: &[T],
-        sample: &Sample,
-        construction: &Construction,
-        (airspeed, gust_speed, max_tip_deflection): (f64, f64, Option<f64>),
-    ) -> MassList<T> {
-        let requirements = LoadRequirements {
-            airspeed: T::from(airspeed),
-            gust_speed,
-            max_tip_deflection,
-            ..requirements(sample.load_factor)
-        };
-        mass_list(&design(x, sample), construction, &requirements, x[0], &[])
-    }
-    let case = (airspeed, gust_speed, max_tip_deflection);
-    let value = |x: &Point| measure(&weigh_at(x, sample, construction, case), moment);
+    let value = |x: &Point| measure(&weigh(x, sample, construction, case), moment);
     let (dual_value, exact) = gradient(
         |x: SVector<_, VARIABLES>| {
-            measure(&weigh_at(x.as_slice(), sample, construction, case), moment)
+            measure(&weigh(x.as_slice(), sample, construction, case), moment)
         },
         &SVector::from(sample.point),
     );
@@ -405,7 +386,7 @@ fn an_extra_kilogram_adds_less_than_a_kilogram_of_airframe() {
     for_each_design(|sample, construction, list| {
         let mut heavier = sample.point;
         heavier[0] *= 1.01;
-        let added = weigh(&heavier, sample, construction, sample.load_factor).total();
+        let added = weigh(&heavier, sample, construction, LOAD_CASES[0]).total();
         let growth = (added - list.total()) / (heavier[0] - sample.point[0]);
         assert!((0.0..1.0).contains(&growth), "{growth} for {sample:?}");
     });
@@ -418,12 +399,7 @@ fn ranges_hold_the_best_estimate() {
         for sample in samples().step_by(10) {
             let weigh = |properties: &Properties| {
                 let construction = construction(wing, properties);
-                Ok::<_, PropertyError>(weigh(
-                    &sample.point,
-                    &sample,
-                    &construction,
-                    sample.load_factor,
-                ))
+                Ok::<_, PropertyError>(weigh(&sample.point, &sample, &construction, LOAD_CASES[0]))
             };
             let (_, total) = mass_range(&properties, weigh).unwrap();
             assert!(

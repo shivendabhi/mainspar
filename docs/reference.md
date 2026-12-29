@@ -2,11 +2,11 @@
 
 This page lists every input and result of the Python package. All quantities are in SI units, and angles are in radians. In a table of inputs, an empty default means that you must give a value.
 
-**Inputs:** [Study](#study), [Mission](#mission), [Concept](#concept), [Style](#style), [Avionics](#avionics), [Rules](#rules), [Score](#score)
+**Inputs:** [Study](#study), [Mission](#mission), [Concept](#concept), [Style](#style), [Airfoil](#airfoil), [Avionics](#avionics), [Rules](#rules), [Score](#score)
 
-**Results:** [Result](#result), [Aircraft](#aircraft), [Requirement](#requirement), [Steps](#steps), [Sensitivity](#sensitivity)
+**Results:** [Result](#result), [AirfoilResult](#airfoilresult), [CustomAirfoil](#customairfoil), [Aircraft](#aircraft), [Built](#built), [Requirement](#requirement), [Steps](#steps), [Sensitivity](#sensitivity)
 
-The Rust types have the same fields under the same names, except where a section says otherwise.
+The Rust types are close to these. To see their fields, run `cargo doc --open` in the repository.
 
 ## Study
 
@@ -17,6 +17,7 @@ A study is a mission, and how to size an aircraft for it.
 | `mission` | | [`Mission`](#mission) | | The flight |
 | `concepts` | | [`Concept`](#concept) list | `()` | What `solve` compares |
 | `style` | | [`Style`](#style) | | How the aircraft is built |
+| `airfoil` | | [`Airfoil`](#airfoil) | `None` | Airfoil of the wing. With `None`, sizing chooses the camber and the thickness of a NACA four-digit airfoil |
 | `avionics` | | [`Avionics`](#avionics) | | Equipment that mainspar does not estimate |
 | `battery_voltage` | V | Above 0 | | Voltage of the full battery with no current |
 | `rules` | | [`Rules`](#rules) | `Rules()` | Design margins |
@@ -31,7 +32,10 @@ A study is a mission, and how to size an aircraft for it.
 |---|---|
 | `solve()` | A [`Result`](#result) that compares every concept |
 | `size(concept)` | The best [`Aircraft`](#aircraft), or a [`NoAircraft`](#noaircraft) |
+| `airfoils(concept, candidates)` | An [`AirfoilResult`](#airfoilresult) that compares a list of [`Airfoil`](#airfoil), and the NACA four-digit airfoil |
+| `custom_airfoil(concept, rivals=())` | A [`CustomAirfoil`](#customairfoil), which changes the airfoil of the study a little |
 | `evaluate(concept, design)` | The [`Aircraft`](#aircraft) with the dimensions `design` on this mission, whether or not it meets the requirements |
+| `build(concept, aircraft)` | A [`Built`](#built), the aircraft again with a wing of real parts |
 | `steps(concept, guesses=None)` | The [`Steps`](#steps) to an aircraft |
 | `sensitivities(concept, aircraft)` | A list of [`Sensitivity`](#sensitivity), with the largest change for 1% first. `None` when the result does not change smoothly |
 | `corrected(concept, design, numbers, source="")` | A new study, with the models corrected by `numbers` for `design` |
@@ -41,7 +45,7 @@ A study is a mission, and how to size an aircraft for it.
 
 The function `sweep(studies, concept)` sizes one aircraft for each study, and returns them in a list.
 
-Every method raises a `ValueError` when an input is not valid.
+Every method raises a `ValueError` when an input is not valid. It raises a `RuntimeError` for a design that the models do not cover, such as a wing that is far too thick.
 
 In Rust, `sizing::Brief` holds these inputs, and `starts` is an argument of the functions that search. The brief also holds the [`properties`](guide.md#change-a-material) of the materials.
 
@@ -96,6 +100,22 @@ The style is how you build. Every concept of a study has the same style.
 | `body` | `"wood-frame"` | Wood truss under film, with plywood where loads enter |
 | | `"shell"` | Moulded composite shell with plywood frames |
 | `landing_gear` | `True`, `False` | Whether the aircraft has landing gear. Its mass is a share of the takeoff mass |
+
+## Airfoil
+
+An airfoil is a name and an outline. `Airfoil.read(path)` reads both from a coordinate file, and `write(path)` writes one. The file does not hold `lift_limit`.
+
+| Input | Meaning |
+|---|---|
+| `name` | Name in the results |
+| `outline` | At least 20 points `(x, y)` around the airfoil from the trailing edge, in either direction. The chord line may lie at an angle, and have any length |
+| `lift_limit` | Another `Airfoil`, or `None`. The greatest lift of the wing is never more than with that one. `custom_airfoil` sets it to the airfoil that it started from |
+
+An `Airfoil` also has its `camber` and its `thickness`, both divided by chord. For the wing, the camber can be from 0.02 to 0.05, and the thickness from 0.09 to 0.18. You cannot use an airfoil together with `wing_camber` or `wing_thickness` in `Study.fixed`.
+
+An outline that is open, crosses itself, or is not smooth raises a `ValueError`. A file may list the points around the airfoil, or the number of points on each side and then each side from the front.
+
+In Rust, `aero::Airfoil` has the functions `from_dat`, `from_outline`, and `with_lift_limit`.
 
 ## Avionics
 
@@ -187,6 +207,50 @@ When the concept may not be able to fly the mission, `high` is infinite for a ta
 | `limiting` | Each [`Requirement`](#requirement) that the closest aircraft misses. Empty when the search found no aircraft at all |
 | `flies_with` | The uncertain inputs that let the concept fly, each alone at one end of its range |
 
+## AirfoilResult
+
+`Study.airfoils` returns an `AirfoilResult`.
+
+| Field | Meaning |
+|---|---|
+| `ranked` | A [`RankedAirfoil`](#rankedairfoil) for each airfoil that gives an aircraft, from the best to the worst. `NACA four-digit` stands for the airfoil that sizing takes when a study has none |
+| `not_judged` | Dictionary of the airfoils that the models do not cover or are not sure about, with the reason. They may be better or worse than the others |
+| `failed` | Dictionary of the airfoils without an aircraft that flies the mission, with each [`Requirement`](#requirement) that the closest one misses |
+
+In Rust, the type is `study::AirfoilStudy`.
+
+### RankedAirfoil
+
+| Field | Meaning |
+|---|---|
+| `name` | Name of the airfoil |
+| `aircraft` | The best [`Aircraft`](#aircraft) with it |
+| `merit` | Takeoff mass in kg, or the score |
+| `behind` | How much worse `merit` is than that of the best airfoil |
+| `points` | A `WingPoint` for `cruise and climb`, `stall`, and `highest airspeed`. Each has a `name`, and the mean `lift_coefficient` and `reynolds` number of the wing |
+| `ties` | Whether the airfoil may be as good as the best. It is then behind by less than 10% of airfoil drag and 10% of greatest lift are worth together |
+| `merit_at_low_reynolds` | For an airfoil that ties, `merit` when the wing and tail act as they do at 70% of their Reynolds number |
+| `merit_when_rough` | For an airfoil that ties, `merit` when the flow over the wing and tail is turbulent from 5% of the chord, as on a rough or dirty surface |
+
+The last two are `None` for an airfoil that does not tie, and when no aircraft flies the mission under that condition. Below a Reynolds number of 100,000 in cruise, the order of the airfoils means nothing.
+
+## CustomAirfoil
+
+`Study.custom_airfoil` returns a `CustomAirfoil`.
+
+| Field | Meaning |
+|---|---|
+| `airfoil` | The new [`Airfoil`](#airfoil), with the start as its `lift_limit` |
+| `aircraft` | The [`Aircraft`](#aircraft) with it |
+| `merit` | Takeoff mass in kilograms, or the score |
+| `start_merit` | `merit` with the airfoil of the study |
+| `merit_with_predicted_lift` | `merit` with all the greatest lift that the airfoil network predicts for the new shape. `None` when the network is not sure |
+| `against` | List of the reasons to keep the airfoil of the study. Empty when the new shape is worth it |
+
+Drag is a mean over several flight conditions here, so `merit` differs a little from that of `Study.airfoils`. The function raises a `ValueError` when the study has no airfoil, when no aircraft with it flies the mission, or when the models are not sure about it.
+
+In Rust, the function is `study::custom_airfoil`.
+
 ## Aircraft
 
 | Field | Meaning |
@@ -267,6 +331,29 @@ Sizing finds these numbers, and every other dimension follows from them. You can
 ### NoAircraft
 
 You get a `NoAircraft` when no aircraft of the concept flies the mission. Its field `limiting` lists each [`Requirement`](#requirement) that the closest aircraft misses. The list is empty when the search found no aircraft at all.
+
+## Built
+
+`Study.build` returns a `Built`. Its `aircraft` is an [`Aircraft`](#aircraft) whose takeoff mass counts the parts, to within 0.1%, and its `wing` is a `WingParts`:
+
+| Field | Meaning |
+|---|---|
+| `parts` | A list of `WingPart`, one for each solid |
+| `masses` | Dictionary with the mass in kg of each line of `Aircraft.masses` that has parts |
+| `caps` | The width and the height of a spar cap at five values of `distance` from the middle of the wing, all in metres. The edges are straight from one to the next |
+| `web_thicknesses` | Thickness of the web between each two of these places in metres, laminate and core together |
+| `ribs` | Number of ribs, with one in the middle of the wing |
+| `rib_spacing` | From the middle of one rib to the middle of the next, in metres. `None` for a wing without ribs |
+
+`write(path)` writes the solids to a STEP file in millimetres.
+
+A `WingPart` has a `name`, the `line` of the mass list that it belongs to, a `mass`, a `volume` in cubic metres, and its `centre` of gravity in metres from the nose (aft, right, and up).
+
+The skin has a whole number of layers. A layer is 0.12 mm in a shell and 0.12 mm on each face of a nose box, and balsa comes in steps of 0.8 mm. `build` tries the skins from stock on both sides of the one that sizing chose, and keeps the better aircraft. To choose the skin yourself, set `wing_skin` in `Study.fixed`.
+
+`build` raises a `ValueError` when a part does not fit into the wing, when no aircraft with a skin from stock flies the mission, or when the study is corrected with a better mass for the wing or for one of these lines. The parts bring their own masses.
+
+In Rust, the function is `parts::build`, and `WingParts::step` returns the text of the file.
 
 ## Requirement
 
@@ -358,7 +445,7 @@ The steps start from these assumptions. Pass a dictionary as `guesses` to replac
 
 The changes hold when the design adapts. An input that changes nothing is left out. So are the altitude, the temperature, and the size of the payload.
 
-`name` is an uncertain input of the models, such as `battery.energy_per_mass`, or one of these inputs of the study:
+The inputs of the study have these names:
 
 | Name | Input |
 |---|---|

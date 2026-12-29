@@ -11,3 +11,6 @@
 *.pptx
 
 __pycache__/
+# The compiled part of the Python package, when you build it in place.
+*.pyd
+*.so

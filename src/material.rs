@@ -23,7 +23,7 @@ pub enum Bound {
 pub enum PropertyError {
     #[error("no property is named `{0}`")]
     Unknown(String),
-    #[error("`{0}` needs low <= value <= high")]
+    #[error("`{0}` needs finite numbers with low <= value <= high")]
     Unordered(String),
     #[error("{0}")]
     Syntax(#[from] toml::de::Error),
@@ -79,8 +79,14 @@ impl Properties {
         Ok(properties)
     }
 
-    /// Adds a property, or replaces the one with the same name. The user is its source.
-    pub fn insert(&mut self, name: String, estimate: Estimate) -> Result<(), PropertyError> {
+    /// Adds a property, or replaces the one with the same name and gives it back. The user is the
+    /// source of the new one. No model reads a new name, so `None` can mean that `name` has a
+    /// mistake.
+    pub fn insert(
+        &mut self,
+        name: String,
+        estimate: Estimate,
+    ) -> Result<Option<Property>, PropertyError> {
         let unit = self
             .0
             .get(&name)
@@ -96,13 +102,13 @@ impl Properties {
         )
     }
 
-    fn put(&mut self, name: String, property: Property) -> Result<(), PropertyError> {
+    fn put(&mut self, name: String, property: Property) -> Result<Option<Property>, PropertyError> {
         let Estimate { value, low, high } = property.estimate;
-        if !(low <= value && value <= high) {
+        let finite = [value, low, high].iter().all(|number| number.is_finite());
+        if !(finite && low <= value && value <= high) {
             return Err(PropertyError::Unordered(name));
         }
-        self.0.insert(name, property);
-        Ok(())
+        Ok(self.0.insert(name, property))
     }
 
     /// The value of a property with its range.
@@ -119,10 +125,7 @@ impl Properties {
     }
 
     pub fn get(&self, name: &str) -> Result<f64, PropertyError> {
-        self.0
-            .get(name)
-            .map(|property| property.estimate.value)
-            .ok_or_else(|| PropertyError::Unknown(name.to_owned()))
+        Ok(self.estimate(name)?.value)
     }
 
     /// Names of the properties whose range has a width.

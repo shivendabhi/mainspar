@@ -10,11 +10,12 @@ use std::f64::consts::PI;
 use zephyr_vlm::core::Vec3;
 
 use crate::Scalar;
+use crate::aero::airfoil::{FLAP_HINGE, Flap};
 use crate::aero::geometry::{flap_share, strip_edge, wing_sheet};
 use crate::aero::lattice::{Direction, Flow, Lattice, lift_direction};
-use crate::aero::section::{Airfoil, FLAP_HINGE, Flap};
-use crate::aero::{AeroError, Aerodynamics, Air, body, wing_airfoil};
+use crate::aero::{AeroError, Aerodynamics, Air, Airfoil, body, wing_section};
 use crate::design::{Design, Lift, Wing};
+use crate::loads::smaller;
 
 /// The wing alone at its stall.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -156,14 +157,14 @@ impl Aerodynamics {
         airspeed: f64,
     ) -> Result<Vec<T>, AeroError> {
         let strips = self.grid.wing[1];
-        let airfoil_at = |span: f64| {
+        let max_lift = |airfoil: &Airfoil, camber: T, thinner: f64, span: f64, flap: Flap| {
             let chord = wing.surface.chord_at(span);
             let root = wing.surface.root_chord * wing.surface.thickness_ratio;
             let tip = wing.surface.tip_chord * tip_thickness_ratio;
-            Airfoil {
-                thickness_ratio: (root + (tip - root) * span) / chord,
-                ..wing_airfoil(wing)
-            }
+            let thickness_ratio = (root + (tip - root) * span) / chord * thinner;
+            let reynolds = chord * (airspeed * air.density / air.viscosity);
+            let section = airfoil.section(camber, thickness_ratio, flap);
+            self.sections.max_lift(&section, reynolds)
         };
         // The limit varies slowly along the span, so three stations describe it.
         let factors = &self.factors;
@@ -174,9 +175,15 @@ impl Aerodynamics {
             };
             let mut limits = [T::from(0.0); 3];
             for (limit, span) in limits.iter_mut().zip([0.0, 0.5, 1.0]) {
-                let chord = wing.surface.chord_at(span);
-                let reynolds = chord * (airspeed * air.density / air.viscosity);
-                *limit = self.sections.max_lift(&airfoil_at(span), flap, reynolds)? * factor;
+                let mut own = max_lift(&wing.airfoil, wing.camber, 1.0, span, flap)?;
+                if let Some(tested) = &wing.airfoil.lift_limit
+                    && let (Some([_, own_thickness]), Some([camber, thickness])) =
+                        (wing.airfoil.proportions(), tested.proportions())
+                {
+                    let thinner = thickness / own_thickness;
+                    own = smaller(own, max_lift(tested, T::from(camber), thinner, span, flap)?);
+                }
+                *limit = own * factor;
             }
             Ok::<_, AeroError>(limits)
         };
@@ -214,12 +221,10 @@ impl Aerodynamics {
     ) -> Result<T, AeroError> {
         /// Angle of attack in degrees, inside Bora's range with the flap up or down.
         const ANGLE: f64 = 5.0;
-        let airfoil = wing_airfoil(wing);
         let reynolds = wing.surface.mean_chord() * (airspeed * air.density / air.viscosity);
         let lift_with = |flap| {
-            let flow = self
-                .sections
-                .at_angle(&airfoil, flap, reynolds, T::from(ANGLE))?;
+            let section = wing_section(wing, flap);
+            let flow = self.sections.at_angle(&section, reynolds, T::from(ANGLE))?;
             Ok::<_, AeroError>(flow.lift)
         };
         let added = lift_with(Flap::Down)? - lift_with(Flap::Up)?;

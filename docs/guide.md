@@ -5,6 +5,8 @@ This guide builds one study in Python and then puts questions to it. Read the fi
 - [What is the best aircraft of one concept?](#size-one-concept)
 - [Why does it look like that?](#arrive-at-an-aircraft-step-by-step)
 - [What if I change a dimension or the mission?](#try-other-values)
+- [Which airfoil should the wing have?](#choose-an-airfoil)
+- [What do I cut and lay up for the wing?](#turn-the-wing-into-parts)
 - [What if the lightest aircraft is not what I want?](#size-for-a-score)
 - [Which inputs matter most?](#find-out-what-matters)
 - [What if I have a measurement?](#use-better-numbers)
@@ -221,6 +223,96 @@ for requirement in stretched.requirements:
         print(requirement.name, f"{requirement.excess:.1%}")
 ```
 
+## Choose an airfoil
+
+Without an airfoil of yours, sizing chooses the camber and the thickness of a NACA four-digit airfoil. To use a published one, download its coordinate file, for example from the [UIUC airfoil database](https://m-selig.ae.illinois.edu/ads/coord_database.html). `airfoils` sizes the aircraft with each candidate and ranks them. It takes a few seconds for each one.
+
+```python
+from pathlib import Path
+
+from mainspar import Airfoil
+
+candidates = [Airfoil.read(path) for path in Path("airfoils").glob("*.dat")]
+found = study.airfoils(concept, candidates)
+
+for own in found.ranked:
+    print(f"{own.name:24}{own.merit:.3f} kg  {'tie' if own.ties else ''}")
+for name, reason in found.not_judged.items():
+    print(f"{name:24}not judged: {reason}")
+```
+
+The best airfoil depends on the aircraft. One with little drag can still lose, because a wing with less greatest lift needs more area to meet the stall speed.
+
+Airfoils that tie are too close for mainspar to separate. To choose between them:
+
+1. Look in `points` for the lift coefficient and the Reynolds number of the wing in cruise and at the stall.
+2. Compare the drag and the greatest lift at those points in a wind tunnel report, such as the [UIUC low-speed airfoil tests](https://m-selig.ae.illinois.edu/pd.html).
+3. Compare `merit_when_rough`. An airfoil that loses little on a rough surface forgives a wing that is not perfectly smooth.
+
+An airfoil that is not judged may be good or bad. Its camber or thickness is outside the range of the models, or the airfoil network is not sure about it. The network is often unsure about airfoils with a flap down, so a concept with flaps leaves more airfoils out.
+
+Then give the study the airfoil that you chose. Every method uses it, and sizing leaves its camber and thickness alone.
+
+```python
+from dataclasses import replace
+
+chosen = replace(study, airfoil=Airfoil.read("airfoils/sa7038.dat"))
+best = chosen.size(concept)
+```
+
+### Change an airfoil
+
+`custom_airfoil` changes the outline of the chosen airfoil a little to suit this one aircraft. It takes a minute or two. Give it the other airfoils that you would use, so that the new shape has to beat them too.
+
+```python
+custom = chosen.custom_airfoil(concept, rivals=[Airfoil.read("airfoils/sd7037.dat")])
+
+print(f"{custom.start_merit:.3f} kg before, {custom.merit:.3f} kg after")
+if custom.against:
+    print("keep the published airfoil:", "; ".join(custom.against))
+else:
+    custom.airfoil.write("custom.dat")
+```
+
+Most published airfoils are hard to beat, so `against` often has a reason to keep the one that you have. A new shape has no wind tunnel test. Build a short piece of the wing or run a second program before you rely on it.
+
+For the same reason, `custom.airfoil` has a `lift_limit`, which holds its greatest lift to that of the airfoil that you started from. A coordinate file has no place for this limit. Set it again when you read the file:
+
+```python
+airfoil = replace(Airfoil.read("custom.dat"), lift_limit=chosen.airfoil)
+```
+
+## Turn the wing into parts
+
+Sizing works with any skin thickness and with a number of ribs that need not be whole. `build` turns the wing of an aircraft into parts that you can make. It takes the skin and the web from stock, gives each spar cap a width and a height, and puts the ribs at equal distances. Then it sizes the aircraft again with the masses of these parts.
+
+```python
+built = study.build(concept, best)
+
+print(f"{best.takeoff_mass:.3f} kg before, {built.aircraft.takeoff_mass:.3f} kg with real parts")
+for line, mass in built.wing.masses.items():
+    print(f"{line:16}{mass * 1000:7.1f} g")
+print(f"{built.wing.ribs} ribs, {built.wing.rib_spacing * 1000:.1f} mm apart")
+```
+
+```
+2.370 kg before, 2.374 kg with real parts
+wing spar          29.2 g
+wing nose box     184.2 g
+wing ribs          18.0 g
+25 ribs, 70.4 mm apart
+```
+
+`built.aircraft` meets every requirement of the study with these parts. Its span and chord can differ a little from those of `best`, so work with `built.aircraft` from here on.
+
+`write` saves every part as a solid in a STEP file, which most CAD programs open:
+
+```python
+built.wing.write("wing.step")
+```
+
+The wing in the file has the [shape to build](#get-the-shape-to-build), with its washout and its lower tips. The file has the caps, the web, the skin, the ribs, and the foam cores. You add the covering, the leading and trailing edges, the ailerons, and the joints yourself.
+
 ## Size for a score
 
 The best aircraft is the lightest one, unless you say otherwise. A `Score` is a formula of your own, where more is better. This study looks for the longest flight with a takeoff mass of up to 3 kg:
@@ -294,7 +386,7 @@ def better(design):
 rounds, corrected = study.refine(concept, better, source="my program")
 ```
 
-`design` is a dictionary like `best.unknowns`. In each round, `refine` also asks for the numbers of a few neighbours with a slightly different wing span, chord, thickness, and airspeed. They show how the correction changes with each dimension, and without them the rounds can settle on the wrong aircraft. Use `along` to choose other dimensions.
+`design` is a dictionary like `best.unknowns`. In each round, `refine` also asks for the numbers of a few neighbours with a slightly different wing span, chord, thickness, and airspeed. It leaves out a dimension that you or the airfoil already set. The neighbours show how the correction changes with each dimension, and without them the rounds can settle on the wrong aircraft. Use `along` to choose other dimensions.
 
 [`compare/calculix/refine.py`](../compare/calculix/README.md) is an example that you can run. It corrects the stiffness of a wing with a finite element program.
 
@@ -328,7 +420,9 @@ The functions have other names than in Python:
 | `Study` | `sizing::Brief` |
 | `Study.solve` | `study::compare` |
 | `Study.size`, `sweep`, `Study.evaluate` | `sizing::size`, `sizing::sweep`, `sizing::evaluate` |
+| `Study.airfoils`, `Study.custom_airfoil` | `study::airfoils`, `study::custom_airfoil` |
 | `Study.steps` | `steps::walk` |
+| `Study.build` | `parts::build` |
 | `Study.sensitivities` | `study::sensitivities` |
 | `Study.corrected`, `Study.refine` | `Brief::correct`, `corrections::refine` |
 | `Study.score` | `Brief::goal`, with `goal::Goal::Highest` |
@@ -346,6 +440,6 @@ brief.properties.insert(
 )?;
 ```
 
-Use a name from the file. `foam.density` is the `density` line under `[foam]`. A narrower range than the one in the file also narrows the range of the takeoff mass.
+Use a name from the file. `insert` gives back the property that it replaced, and `None` for a name that the file does not have. `foam.density` is the `density` line under `[foam]`. A narrower range than the one in the file also narrows the range of the takeoff mass.
 
 The thicknesses of the wing skin in the file do not change the wing that `size` finds, because `wing_skin` is one of the unknowns. To choose the thickness yourself, fix `wing_skin`.

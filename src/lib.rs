@@ -9,13 +9,16 @@
 //! - [`sizing::evaluate`] works out what an aircraft of given dimensions does.
 //! - [`steps::walk`] arrives at an aircraft one decision at a time, and keeps a record.
 //! - [`study::compare`] ranks several concepts, with a 90% range for each.
+//! - [`study::airfoils`] ranks airfoils for one concept, and [`study::custom_airfoil`] changes
+//!   one a little.
+//! - [`parts::build`] turns the wing into parts, and writes them to a CAD file.
 //! - [`study::sensitivities`] tells how much each input matters.
 //! - [`corrections::refine`] corrects the models with better numbers for a design.
 //!
 //! All quantities are in SI units, and angles are in radians.
 //!
 //! ```no_run
-//! use mainspar::aero::{Aerodynamics, Grid};
+//! use mainspar::aero::{Aerodynamics, Airfoil, Grid};
 //! use mainspar::corrections::Corrections;
 //! use mainspar::design::Concept;
 //! use mainspar::goal::Goal;
@@ -52,6 +55,7 @@
 //!         body: BodyStyle::Shell,
 //!         landing_gear: false,
 //!     },
+//!     airfoil: Airfoil::generic(),
 //!     properties: Properties::standard(),
 //!     avionics: Avionics {
 //!         mass: 0.35,
@@ -86,11 +90,16 @@ pub mod material;
 pub mod mission;
 mod optimize;
 mod parallel;
+pub mod parts;
 pub mod power;
 pub mod sizing;
 pub mod steps;
 pub mod structure;
 pub mod study;
+
+// The unit tests share a file with the examples, which use the crate by its name.
+#[cfg(test)]
+extern crate self as mainspar;
 
 use num_dual::DualNum;
 

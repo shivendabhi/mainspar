@@ -90,6 +90,16 @@ impl WingStyle {
         (thinnest, 10.0 * thinnest)
     }
 
+    /// From one skin that you can build to the next. One more layer of carbon, on both faces of
+    /// a nose box, or a balsa sheet that is 1/32 in thicker.
+    pub(crate) fn skin_step(self) -> f64 {
+        let (thinnest, _) = self.skin_range();
+        match self {
+            Self::WoodRibs => 0.5 * thinnest,
+            Self::CarbonSparRibs | Self::Shell => thinnest,
+        }
+    }
+
     fn construction(self, properties: &Properties) -> Result<SurfaceConstruction, PropertyError> {
         let film = film(properties)?;
         let ribs = Some(wood_ribs(properties)?);
@@ -196,17 +206,17 @@ impl BodyStyle {
                 formers: None,
                 plates: vec![
                     plate(
-                        "body firewall and bulkhead",
+                        "firewall and bulkhead",
                         "practice.wood_body_plate",
                         PlateSize::Section(2.0),
                     )?,
                     plate(
-                        "body wing and gear mounts",
+                        "wing and gear mounts",
                         "practice.wood_body_plate",
                         PlateSize::Square(2.0),
                     )?,
                     Plate {
-                        name: "body floor",
+                        name: "floor",
                         layup: Layup::sheet(
                             properties.get("balsa.density")?,
                             properties.get("practice.wood_floor")?,
@@ -226,7 +236,7 @@ impl BodyStyle {
                     solid_fraction: 0.6,
                 }),
                 plates: vec![plate(
-                    "body wing and gear mounts",
+                    "wing and gear mounts",
                     "practice.shell_body_plate",
                     PlateSize::Square(2.0),
                 )?],
@@ -371,6 +381,22 @@ fn carbon_spar(properties: &Properties) -> Result<Spar, PropertyError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sizing_can_choose_the_skins_from_stock() {
+        for wing in [
+            WingStyle::WoodRibs,
+            WingStyle::CarbonSparRibs,
+            WingStyle::Shell,
+        ] {
+            let stock = wing.construction(&Properties::standard()).unwrap();
+            let (thinnest, thickest) = wing.skin_range();
+            assert!(
+                (thinnest..=thickest).contains(&stock.stock_skin()),
+                "{wing:?}"
+            );
+        }
+    }
 
     /// 0.5 * (50 GPa * 12 MPa * 5 MPa)^(1/3) = 72.11 MPa, in place of 150 MPa.
     #[test]

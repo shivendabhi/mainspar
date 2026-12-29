@@ -21,6 +21,14 @@ pub fn mass_range<E: From<PropertyError>>(
         for bound in [Bound::Low, Bound::High] {
             let moved = model(&properties.shifted(name, bound, 1.0)?)?;
             whole.add(moved.total() - list.total());
+            let names = |list: &MassList<f64>| -> Vec<_> {
+                list.items.iter().map(|item| item.name.clone()).collect()
+            };
+            assert_eq!(
+                names(&moved),
+                names(&list),
+                "`{name}` changes which lines there are"
+            );
             for (spread, (item, nominal)) in
                 lines.iter_mut().zip(moved.items.iter().zip(&list.items))
             {

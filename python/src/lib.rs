@@ -5,13 +5,14 @@
 
 use std::sync::{Arc, Mutex, OnceLock};
 
-use mainspar::aero::{Aerodynamics, Grid};
+use mainspar::aero::{self, AeroError, Aerodynamics, Airfoil, Grid};
 use mainspar::corrections::{self, BetterNumber, Corrections, Quantity};
 use mainspar::design::{Concept, Lift, Motors, TailShape};
 use mainspar::goal::{Flown, Goal, Range, Score};
 use mainspar::mass::SourceId;
 use mainspar::material::{Estimate, Properties};
 use mainspar::mission::{Mission, Rules};
+use mainspar::parts::{self, PartsError};
 use mainspar::power::PowerModel;
 use mainspar::sizing::{self, Avionics, Brief, Models, NAMES, SizingError, Unknowns};
 use mainspar::steps::{self, Guesses};
@@ -39,6 +40,17 @@ impl From<Stop> for PyErr {
     }
 }
 
+impl From<PartsError> for Stop {
+    fn from(error: PartsError) -> Self {
+        match error {
+            PartsError::Sizing(error) => error.into(),
+            PartsError::DoesNotFit { .. } | PartsError::MassGiven(_) | PartsError::NoAircraft => {
+                Self(PyValueError::new_err(error.to_string()))
+            }
+        }
+    }
+}
+
 impl From<SizingError> for Stop {
     fn from(error: SizingError) -> Self {
         let message = error.to_string();
@@ -50,9 +62,14 @@ impl From<SizingError> for Stop {
             SizingError::Brief(_)
             | SizingError::Correction(_)
             | SizingError::FixedOutOfRange { .. }
+            | SizingError::NoCustomAirfoil(_)
             | SizingError::NotADesign { .. }
             | SizingError::Score => PyValueError::new_err(message),
-            _ => PyRuntimeError::new_err(message),
+            SizingError::Aero(_)
+            | SizingError::Power(_)
+            | SizingError::Property(_)
+            | SizingError::NoLift
+            | SizingError::NoStart(_) => PyRuntimeError::new_err(message),
         })
     }
 }
@@ -65,6 +82,8 @@ type Case = (String, Option<Py<PyAny>>);
 struct BriefInput {
     mission: Mission,
     style: Style,
+    /// `None` is the generic airfoil.
+    airfoil: Option<AirfoilInput>,
     avionics: Avionics,
     battery_voltage: f64,
     rules: Rules,
@@ -72,6 +91,15 @@ struct BriefInput {
     /// The ranges of payload mass and distance that the score opens.
     open: [Option<Range>; 2],
     corrections: Vec<CorrectionInput>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AirfoilInput {
+    name: String,
+    outline: Vec<[f64; 2]>,
+    /// See [`Airfoil::with_lift_limit`].
+    lift_limit: Option<Box<AirfoilInput>>,
 }
 
 #[derive(Deserialize)]
@@ -172,6 +200,14 @@ fn parse<T: DeserializeOwned>(json: &str) -> PyResult<T> {
     })
 }
 
+/// What most calls start with.
+fn read(case: Case, concept: &str) -> PyResult<(Raised, Concept, Brief)> {
+    let raised = Raised::default();
+    let concept = parse::<ConceptInput>(concept)?.concept()?;
+    let brief = brief(case, &raised)?;
+    Ok((raised, concept, brief))
+}
+
 fn brief((json, formula): Case, raised: &Raised) -> PyResult<Brief> {
     let input: BriefInput = parse(&json)?;
     let open = input.open;
@@ -205,6 +241,10 @@ impl BriefInput {
             goal: Goal::Lightest,
             rules: self.rules,
             style: self.style,
+            airfoil: match self.airfoil {
+                Some(own) => Arc::new(own.airfoil()?),
+                None => Airfoil::generic(),
+            },
             properties: Properties::standard(),
             avionics: self.avionics,
             battery_voltage: self.battery_voltage,
@@ -212,6 +252,21 @@ impl BriefInput {
             corrections,
         })
     }
+}
+
+impl AirfoilInput {
+    fn airfoil(&self) -> PyResult<Airfoil> {
+        let own = Airfoil::from_outline(&self.name, &self.outline).map_err(bad_outline)?;
+        let Some(tested) = &self.lift_limit else {
+            return Ok(own);
+        };
+        let limited = own.with_lift_limit(Arc::new(tested.airfoil()?));
+        Ok(limited.expect("an outline gives an airfoil a shape of its own"))
+    }
+}
+
+fn bad_outline(error: AeroError) -> PyErr {
+    PyValueError::new_err(error.to_string())
 }
 
 impl Numbers {
@@ -290,13 +345,66 @@ fn contender(study: &Study, contender: &Contender) -> Value {
         |driver: &Driver| json!([driver.input, number(driver.at_low), number(driver.at_high)]);
     json!({
         "name": contender.entry.name,
-        "aircraft": value(&contender.aircraft),
+        "aircraft": contender.aircraft,
         "merit": estimate(&contender.merit),
         "behind": estimate(&contender.behind),
         "ties": study.ties(contender),
         "drivers": contender.drivers.iter().map(driver).collect::<Vec<_>>(),
-        "sensitivities": value(&contender.sensitivities),
+        "sensitivities": contender.sensitivities,
     })
+}
+
+/// The name and the points in a coordinate file.
+#[pyfunction]
+fn parse_dat(text: &str) -> PyResult<(String, Vec<[f64; 2]>)> {
+    aero::parse_dat(text).map_err(bad_outline)
+}
+
+/// The camber and the thickness of an airfoil, divided by chord.
+#[pyfunction]
+fn proportions(name: String, outline: Vec<[f64; 2]>) -> PyResult<[f64; 2]> {
+    let airfoil = Airfoil::from_outline(&name, &outline).map_err(bad_outline)?;
+    Ok(airfoil.proportions().expect("an outline has proportions"))
+}
+
+/// `candidates` is a list of [`AirfoilInput`].
+#[pyfunction]
+fn airfoils(
+    py: Python<'_>,
+    case: Case,
+    concept: &str,
+    candidates: &str,
+    starts: usize,
+) -> Result<String, Stop> {
+    let (raised, concept, brief) = read(case, concept)?;
+    let candidates = airfoil_list(candidates)?;
+    raised.run(py, |models| {
+        let study = study::airfoils(&brief, concept, models, &candidates, starts)?;
+        Ok(value(study))
+    })
+}
+
+/// `rivals` is a list of [`AirfoilInput`].
+#[pyfunction]
+fn custom_airfoil(
+    py: Python<'_>,
+    case: Case,
+    concept: &str,
+    rivals: &str,
+    starts: usize,
+) -> Result<String, Stop> {
+    let (raised, concept, brief) = read(case, concept)?;
+    let rivals = airfoil_list(rivals)?;
+    raised.run(py, |models| {
+        let found = study::custom_airfoil(&brief, concept, models, &rivals, starts)?;
+        Ok(json!({ "found": found, "outline": found.airfoil.outline() }))
+    })
+}
+
+fn airfoil_list(json: &str) -> PyResult<Vec<Arc<Airfoil>>> {
+    let inputs = parse::<Vec<AirfoilInput>>(json)?;
+    let airfoils = inputs.iter().map(|own| own.airfoil().map(Arc::new));
+    airfoils.collect()
 }
 
 #[pyfunction]
@@ -320,7 +428,7 @@ fn compare(py: Python<'_>, case: Case, concepts: &str, starts: usize) -> Result<
             "ranked": ranked.collect::<Vec<_>>(),
             "failed": study.failed.iter().map(|failure| json!({
                 "name": failure.entry.name,
-                "limiting": value(&failure.limiting),
+                "limiting": failure.limiting,
                 "flies_with": failure.flies_with,
             })).collect::<Vec<_>>(),
         }))
@@ -340,9 +448,8 @@ fn sweep(py: Python<'_>, cases: Vec<Case>, concept: &str, starts: usize) -> Resu
 
 #[pyfunction]
 fn evaluate(py: Python<'_>, case: Case, concept: &str, design: &str) -> Result<String, Stop> {
-    let raised = Raised::default();
-    let concept = parse::<ConceptInput>(concept)?.concept()?;
-    let (brief, design) = (brief(case, &raised)?, complete(parse(design)?)?);
+    let (raised, concept, brief) = read(case, concept)?;
+    let design = complete(parse(design)?)?;
     raised.run(py, |models| {
         Ok(value(sizing::evaluate(&brief, concept, models, &design)?))
     })
@@ -350,9 +457,8 @@ fn evaluate(py: Python<'_>, case: Case, concept: &str, design: &str) -> Result<S
 
 #[pyfunction]
 fn sensitivities(py: Python<'_>, case: Case, concept: &str, design: &str) -> Result<String, Stop> {
-    let raised = Raised::default();
-    let concept = parse::<ConceptInput>(concept)?.concept()?;
-    let (brief, design) = (brief(case, &raised)?, complete(parse(design)?)?);
+    let (raised, concept, brief) = read(case, concept)?;
+    let design = complete(parse(design)?)?;
     raised.run(py, |models| {
         let aircraft = sizing::evaluate(&brief, concept, models, &design)?;
         Ok(value(study::sensitivities(
@@ -369,12 +475,22 @@ fn walk(
     guesses: &str,
     starts: usize,
 ) -> Result<String, Stop> {
-    let raised = Raised::default();
-    let concept = parse::<ConceptInput>(concept)?.concept()?;
-    let (brief, guesses) = (brief(case, &raised)?, parse::<Guesses>(guesses)?);
+    let (raised, concept, brief) = read(case, concept)?;
+    let guesses: Guesses = parse(guesses)?;
     raised.run(py, |models| {
         let steps = steps::walk(&brief, concept, models, &guesses, starts)?;
-        Ok(json!({ "steps": value(&steps), "gap": steps.gap() }))
+        Ok(json!({ "steps": steps, "gap": steps.gap() }))
+    })
+}
+
+#[pyfunction]
+fn build(py: Python<'_>, case: Case, concept: &str, design: &str) -> Result<String, Stop> {
+    let (raised, concept, brief) = read(case, concept)?;
+    let design = complete(parse(design)?)?;
+    raised.run(py, |models| {
+        let ideal = sizing::evaluate(&brief, concept, models, &design)?;
+        let built = parts::build(&brief, concept, models, &ideal)?;
+        Ok(json!({ "built": built, "step": built.wing.step() }))
     })
 }
 
@@ -389,9 +505,7 @@ fn refine(
     along: Vec<String>,
     numbers: Py<PyAny>,
 ) -> Result<String, Stop> {
-    let raised = Raised::default();
-    let concept = parse::<ConceptInput>(concept)?.concept()?;
-    let brief = brief(case, &raised)?;
+    let (raised, concept, brief) = read(case, concept)?;
     let along: Vec<&str> = along.iter().map(String::as_str).collect();
     let better = |design: &Unknowns<f64>| -> Result<Vec<BetterNumber>, Stop> {
         let design = value(design).to_string();
@@ -406,9 +520,14 @@ fn refine(
 
 #[pymodule]
 fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add_function(wrap_pyfunction!(parse_dat, module)?)?;
+    module.add_function(wrap_pyfunction!(proportions, module)?)?;
+    module.add_function(wrap_pyfunction!(airfoils, module)?)?;
+    module.add_function(wrap_pyfunction!(custom_airfoil, module)?)?;
     module.add_function(wrap_pyfunction!(compare, module)?)?;
     module.add_function(wrap_pyfunction!(sweep, module)?)?;
     module.add_function(wrap_pyfunction!(evaluate, module)?)?;
+    module.add_function(wrap_pyfunction!(build, module)?)?;
     module.add_function(wrap_pyfunction!(sensitivities, module)?)?;
     module.add_function(wrap_pyfunction!(walk, module)?)?;
     module.add_function(wrap_pyfunction!(refine, module)?)

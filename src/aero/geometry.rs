@@ -1,8 +1,8 @@
 //! Nodes of the wing and tail for the vortex lattice.
 
 use crate::Scalar;
+use crate::aero::airfoil::FLAP_HINGE;
 use crate::aero::lattice::{Grid, Sheet, TIP_INSET};
-use crate::aero::section;
 use crate::design::{Design, Surface, Wing};
 
 /// The wing with its flap up, and the tail.
@@ -31,9 +31,9 @@ pub(super) fn wing_sheet<T: Scalar>(
 ) -> Sheet<T> {
     let zero = T::from(0.0);
     sheet(&wing.surface, zero, grid, [wing.x, zero], |span, x| {
-        let slope = wing.camber * section::camber_slope(x) + wing.washout * span;
+        let slope = wing.camber * wing.airfoil.lattice_slope(x, grid[0]) + wing.washout * span;
         match flap_angle {
-            Some(angle) if x > section::FLAP_HINGE => slope - angle * flap_share(span, grid[1]),
+            Some(angle) if x > FLAP_HINGE => slope - angle * flap_share(span, grid[1]),
             _ => slope,
         }
     })
@@ -113,6 +113,46 @@ fn sheet<T: Scalar>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::aero::Airfoil;
+    use crate::aero::lattice::Lattice;
+    use crate::fixtures::outline;
+
+    /// Without lift, a very long straight wing has the moment of its airfoil.
+    #[test]
+    fn the_lattice_has_the_moment_of_the_airfoil() {
+        const STRIPS: usize = 8;
+        const CAMBER: f64 = 0.03;
+        // Its camber is greatest at 63% of the chord.
+        let outline = outline(40, 0.12, |x| 0.0635 * (x - x.powi(4)));
+        let rear = Airfoil::from_outline("bent at the rear", &outline).unwrap();
+        for airfoil in [Airfoil::generic(), rear.into()] {
+            let wing = Wing {
+                surface: Surface {
+                    span: 30.0,
+                    root_chord: 0.3,
+                    tip_chord: 0.3,
+                    thickness_ratio: 0.12,
+                },
+                airfoil,
+                x: 0.0,
+                camber: CAMBER,
+                washout: 0.0,
+                skin: 0.0,
+            };
+            // The lattice stops short of the tips.
+            let area = wing.surface.area() * strip_edge(STRIPS, STRIPS);
+            let expected = CAMBER * wing.airfoil.moment_per_camber * wing.surface.root_chord;
+            for panels in [4, 8] {
+                let sheet = wing_sheet(&wing, [panels, STRIPS], None);
+                let mut lattice = Lattice::new(vec![sheet]).unwrap();
+                let flow = lattice.solve(CAMBER * wing.airfoil.zero_lift).unwrap();
+                let (force, moment) = flow.totals();
+                assert!((force.z / area).abs() < 0.005, "{}", force.z / area);
+                let share = moment.y / area / expected;
+                assert!((share - 1.0).abs() < 0.01, "{panels} panels: {share}");
+            }
+        }
+    }
 
     #[test]
     fn the_flap_covers_the_same_span_on_every_grid() {

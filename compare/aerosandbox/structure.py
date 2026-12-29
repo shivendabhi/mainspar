@@ -5,19 +5,18 @@ import numpy as onp
 
 import constants as c
 from constants import MATERIALS as M
+from sections import MOMENT_PER_CAMBER
 from surface import Surface
 
 STATIONS = 40
 DEPTH_RATIO = 0.85
-AIRFOIL_FULLNESS = 0.685
+AIRFOIL_FULLNESS = 0.68508
 # Second moment of area of the skin around the chord line, for a chord, an airfoil thickness,
 # and a skin thickness of one.
 SKIN_SECOND_MOMENT = 0.275387
 # Outline of an airfoil that is 12% thick, for a chord of one.
 OUTLINE = 2.0393
-# Pitching moment of an airfoil for each unit of camber, and how far the lift acts in front of
-# the line that the wing twists around, in chords.
-MOMENT_PER_CAMBER = -2.656
+# How far the lift acts in front of the line that the wing twists around, in chords.
 LIFT_ARM = 0.15
 GLUE = M["allowance.glue"]
 AS_BUILT = M["allowance.as_built"]
@@ -174,7 +173,7 @@ def _surface_parts(name, surface, skin, load, max_deflection=None):
     parts = {
         "spar": (spar, 0.0),
         # The skin is cut at a joint, so the joint carries what a spar without skin does.
-        "spar joints": (alone * M["practice.spar_joints"], 0.0),
+        "joints": (alone * M["practice.spar_joints"], 0.0),
         "foam core": (section_area * surface.span * M["foam.density"], 0.17),
         "skin": (wetted_area * skin * M["carbon_laminate.density"], 0.25),
         "hinge closeouts": (surface.span * closeouts, 0.25),
@@ -203,7 +202,7 @@ def _body_items(plane):
     formers = plane.body_length / M["practice.frame_spacing"] + 1
     parts = {
         "body shell": shell,
-        "body shell joints": shell * M["practice.shell_joints"],
+        "body joints": shell * M["practice.shell_joints"],
         "body formers": np.pi * a * b * c.BODY_FULLNESS**2 * formers * plate * 0.6,
         "body wing and gear mounts": 2 * c.BODY_WIDTH**2 * plate,
     }

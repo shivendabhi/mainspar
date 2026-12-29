@@ -41,7 +41,9 @@ pub enum SizingError {
     Brief(#[from] BriefError),
     #[error(transparent)]
     Correction(#[from] CorrectionError),
-    #[error("`{name}` can be fixed from {low} to {high}, and not at {value}")]
+    #[error("this airfoil cannot be changed, because {0}")]
+    NoCustomAirfoil(String),
+    #[error("`{name}` can be from {low} to {high}, and not {}", (value * 1e4).round() / 1e4)]
     FixedOutOfRange {
         name: &'static str,
         value: f64,
@@ -111,7 +113,8 @@ pub fn sweep(
 /// requirements tell what it misses.
 ///
 /// It carries the payload of the mission over the distance of the mission. Where a score
-/// leaves one of them open, it keeps its own.
+/// leaves one of them open, it keeps its own. An airfoil of the brief that is not generic sets
+/// the camber and the thickness of the wing.
 pub fn evaluate(
     brief: &Brief,
     concept: Concept,
@@ -119,13 +122,9 @@ pub fn evaluate(
     unknowns: &Unknowns<f64>,
 ) -> Result<Aircraft, SizingError> {
     let problem = Problem::new(brief, concept, models)?;
-    let mut unknowns = *unknowns;
-    let (payload_mass, distance) = brief.open();
-    if payload_mass.is_none() {
-        unknowns.payload_mass = brief.mission.payload.mass;
-    }
-    if distance.is_none() {
-        unknowns.distance = brief.mission.distance;
+    let (mut unknowns, set) = (*unknowns, brief.set());
+    for name in NAMES {
+        unknowns[name] = set[name].unwrap_or(unknowns[name]);
     }
     problem.check(&unknowns)?;
     problem.evaluate(&unknowns)

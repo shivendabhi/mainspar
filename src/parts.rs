@@ -1,0 +1,187 @@
+//! The wing of a finished aircraft as parts that you can build.
+//!
+//! Sizing works with a mass for each kind of part. [`WingParts`] turns the wing into whole parts
+//! with a shape, from the same numbers. Every solid gives its own mass.
+
+mod layout;
+mod loft;
+mod profile;
+mod step;
+
+use std::collections::BTreeMap;
+
+use serde::Serialize;
+use thiserror::Error;
+
+use crate::corrections::{BetterNumber, Quantity, refine};
+use crate::design::Concept;
+use crate::mass::SourceId;
+use crate::sizing::{Aircraft, Brief, Models, Outcome, SizingError, Unknowns, evaluate};
+use layout::Layout;
+use loft::Loft;
+
+#[derive(Debug, Clone, PartialEq, Error)]
+pub enum PartsError {
+    #[error(transparent)]
+    Sizing(#[from] SizingError),
+    #[error("the {part} does not fit into the wing {distance:.3} m from the middle")]
+    DoesNotFit { part: &'static str, distance: f64 },
+    #[error("the parts bring their own masses, but the brief has a better mass for `{0}`")]
+    MassGiven(String),
+    #[error("no aircraft with parts from stock flies the mission")]
+    NoAircraft,
+}
+
+/// An aircraft with the masses of real wing parts and a skin from stock.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Built {
+    /// Meets every requirement. Its takeoff mass counts the parts, to within 0.1%.
+    pub aircraft: Aircraft,
+    pub wing: WingParts,
+}
+
+/// Sizes an aircraft again with a wing that you can build.
+///
+/// The skin takes the thickness from stock on either side of that of `ideal`, and sizing finds
+/// the best aircraft with each. A `wing_skin` that the brief fixes stays. The masses of the parts
+/// are better numbers for the mass list, so the brief cannot have its own for the same parts.
+pub fn build(
+    brief: &Brief,
+    concept: Concept,
+    models: &Models,
+    ideal: &Aircraft,
+) -> Result<Built, PartsError> {
+    for (line, _) in WingParts::new(brief, ideal)?.masses() {
+        if let Some(name) = brief.corrections.better_mass_for(line) {
+            return Err(PartsError::MassGiven(name.to_owned()));
+        }
+    }
+    let skins = match brief.fixed.wing_skin {
+        Some(fixed) => vec![fixed],
+        None => {
+            let step = brief.style.wing.skin_step();
+            let (thinnest, thickest) = brief.style.wing.skin_range();
+            let steps = ideal.unknowns.wing_skin / step;
+            let mut skins = [(steps + ROUNDING).floor(), (steps - ROUNDING).ceil()]
+                .map(|steps| (steps * step).clamp(thinnest, thickest))
+                .to_vec();
+            skins.dedup();
+            skins
+        }
+    };
+    // The parts of one skin may fit where those of the other do not.
+    let (mut found, mut failed) = (Vec::new(), PartsError::NoAircraft);
+    for skin in skins {
+        match build_with_skin(brief, concept, models, skin) {
+            Ok(built) => found.push(built),
+            Err(PartsError::Sizing(error)) => return Err(error.into()),
+            Err(error) => failed = error,
+        }
+    }
+    let burden = |built: &Built| built.aircraft.burden();
+    let best = found
+        .into_iter()
+        .min_by(|a, b| burden(a).total_cmp(&burden(b)));
+    best.ok_or(failed)
+}
+
+fn build_with_skin(
+    brief: &Brief,
+    concept: Concept,
+    models: &Models,
+    skin: f64,
+) -> Result<Built, PartsError> {
+    const ROUNDS: usize = 6;
+    let mut brief = brief.clone();
+    brief.fixed.wing_skin = Some(skin);
+    let masses = |design: &Unknowns<f64>| {
+        let aircraft = evaluate(&brief, concept, models, design)?;
+        let wing = WingParts::new(&brief, &aircraft)?;
+        let better = wing.masses().into_iter().map(|(line, value)| BetterNumber {
+            quantity: Quantity::Mass(line.to_owned()),
+            value,
+            source: SourceId("wing parts".to_owned()),
+        });
+        Ok::<_, PartsError>(better.collect())
+    };
+    let mut found = refine(&brief, concept, models, 1, ROUNDS, &[], masses)?;
+    let Some(Outcome::Solved(aircraft)) = found.rounds.pop() else {
+        return Err(PartsError::NoAircraft);
+    };
+    let wing = WingParts::new(&found.brief, &aircraft)?;
+    Ok(Built {
+        aircraft: *aircraft,
+        wing,
+    })
+}
+
+/// Share of a layer that counts as none.
+const ROUNDING: f64 = 1e-6;
+
+/// The wing as parts. Coordinates are in metres from the nose, x aft, y to the right, and z up,
+/// with the chord at the wing root level.
+///
+/// The wing has the shape to build, with [`build_washout`](crate::structure::WingFlex) and with
+/// its tips lower by `tip_rise`. The covering, the edges, the hinges, and the joints have no shape
+/// here.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct WingParts {
+    /// Each solid of the wing.
+    pub parts: Vec<WingPart>,
+    /// Caps at the root, at the tip, and at three places between them. Their edges are straight
+    /// from one place to the next.
+    pub caps: Vec<CapSize>,
+    /// Of the web between each two places, laminate and core together.
+    pub web_thicknesses: [f64; STRETCHES],
+    pub ribs: usize,
+    /// Distance from the middle of one rib to the middle of the next.
+    pub rib_spacing: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct WingPart {
+    pub name: String,
+    /// Line of the mass list that the part belongs to.
+    pub line: String,
+    pub mass: f64,
+    pub volume: f64,
+    pub centre: [f64; 3],
+    #[serde(skip)]
+    solid: Loft,
+}
+
+/// One spar cap at a distance from the middle of the wing.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct CapSize {
+    pub distance: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+/// Each half of the wing has this many stretches with straight edges.
+const STRETCHES: usize = 4;
+
+impl WingParts {
+    /// The parts of the wing of an aircraft that was sized for `brief`.
+    pub fn new(brief: &Brief, aircraft: &Aircraft) -> Result<Self, PartsError> {
+        Layout::new(brief, aircraft)?.parts()
+    }
+
+    /// Mass of each line of the mass list that has parts here.
+    pub fn masses(&self) -> BTreeMap<&str, f64> {
+        let mut masses = BTreeMap::new();
+        for part in &self.parts {
+            *masses.entry(&*part.line).or_insert(0.0) += part.mass;
+        }
+        masses
+    }
+
+    /// The text of a STEP file with every solid.
+    pub fn step(&self) -> String {
+        let solids = self.parts.iter();
+        step::write("wing", solids.map(|part| (part.name.as_str(), &part.solid)))
+    }
+}
+
+#[cfg(test)]
+mod tests;

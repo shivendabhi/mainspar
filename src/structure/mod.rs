@@ -15,11 +15,13 @@ pub use flex::WingFlex;
 pub use range::mass_range;
 pub use section::{Core, SizedSkin, SkinSupport};
 pub use style::{BodyStyle, Style, TailStyle, WingStyle};
+pub(crate) use surface::{FOAM_CORE, RIBS, SPAR};
 pub use surface::{
     Ribs, Skin, Spar, SparSection, Strip, SurfaceConstruction, SurfaceLoads, surface_items,
 };
 
 use crate::Scalar;
+use crate::aero::Airfoil;
 use crate::design::{Design, Surface, Tail};
 use crate::loads::LoadRequirements;
 use crate::mass::{MassItem, MassList};
@@ -69,6 +71,7 @@ pub fn mass_list<T: Scalar>(
     let wing = surface_items(
         "wing",
         &design.wing.surface,
+        &design.wing.airfoil,
         &construction.wing,
         design.wing.skin,
         wing_loads(&design.wing.surface, requirements, takeoff_mass),
@@ -136,6 +139,7 @@ fn tail_items<T: Scalar>(
         let parts = surface_items(
             name,
             surface,
+            &Airfoil::generic(),
             &construction.tail,
             T::from(construction.tail.stock_skin()),
             loads,
@@ -212,6 +216,7 @@ mod tests {
         let design = Design {
             wing: Wing {
                 surface: surface(2.0, 0.25),
+                airfoil: Airfoil::generic(),
                 x: 0.5,
                 camber: 0.0,
                 washout: 0.0,

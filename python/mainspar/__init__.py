@@ -6,9 +6,12 @@ methods answer different questions:
 - :meth:`Study.solve` compares concepts, with a 90% range for each.
 - :meth:`Study.size` finds the best aircraft of one concept, and :func:`sweep` does so for
   a list of studies.
+- :meth:`Study.airfoils` ranks airfoils for one concept, and :meth:`Study.custom_airfoil`
+  changes one a little.
 - :meth:`Study.evaluate` works out what an aircraft of given dimensions does.
 - :meth:`Study.steps` arrives at an aircraft one decision at a time, and keeps a record.
 - :meth:`Study.sensitivities` tells how much each input matters.
+- :meth:`Study.build` turns the wing into parts, and writes them to a CAD file.
 - :meth:`Study.corrected` and :meth:`Study.refine` correct the models with better numbers.
 
 All quantities are in SI units, and angles are in radians.
@@ -19,6 +22,8 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
+from os import PathLike
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Literal
 
@@ -26,10 +31,15 @@ from . import _native
 
 __all__ = [
     "Aircraft",
+    "Airfoil",
+    "AirfoilResult",
     "Avionics",
+    "Built",
+    "CapSize",
     "Concept",
     "Contender",
     "Correction",
+    "CustomAirfoil",
     "Decision",
     "Driver",
     "Estimate",
@@ -38,6 +48,7 @@ __all__ = [
     "Mission",
     "NoAircraft",
     "Part",
+    "RankedAirfoil",
     "Requirement",
     "Result",
     "Rules",
@@ -48,6 +59,9 @@ __all__ = [
     "Study",
     "Style",
     "Trial",
+    "WingPart",
+    "WingParts",
+    "WingPoint",
     "sweep",
 ]
 
@@ -112,6 +126,49 @@ class Style:
     """A wood truss under film, or a moulded composite shell."""
     landing_gear: bool
     """Whether the aircraft has one. Its mass is a share of the takeoff mass."""
+
+
+@dataclass(frozen=True)
+class Airfoil:
+    """An airfoil for the wing, from the points of its outline."""
+
+    name: str
+    outline: Sequence[tuple[float, float]] = field(repr=False)
+    """Around the airfoil from the trailing edge. The chord line may lie at an angle, and have
+    any length."""
+    lift_limit: Airfoil | None = field(default=None, repr=False)
+    """A tested airfoil whose greatest lift this one may not pass."""
+    camber: float = field(init=False)
+    """Greatest height of the camber line, divided by chord."""
+    thickness: float = field(init=False)
+    """Greatest thickness, divided by chord."""
+
+    def __post_init__(self) -> None:
+        outline = tuple((float(x), float(y)) for x, y in self.outline)
+        camber, thickness = _native.proportions(self.name, outline)
+        object.__setattr__(self, "outline", outline)
+        object.__setattr__(self, "camber", camber)
+        object.__setattr__(self, "thickness", thickness)
+
+    @classmethod
+    def read(cls, path: str | PathLike[str]) -> Airfoil:
+        """Reads a coordinate file, such as those of the University of Illinois."""
+        # Old files can have letters in other encodings, in their first line.
+        return cls(*_native.parse_dat(Path(path).read_text(encoding="utf-8", errors="replace")))
+
+    def write(self, path: str | PathLike[str]) -> None:
+        """Writes the name and the outline to a coordinate file, which has no place for
+        ``lift_limit``."""
+        points = (f"{x:.6f} {y:.6f}\n" for x, y in self.outline)
+        Path(path).write_text(f"{self.name}\n{''.join(points)}", encoding="utf-8")
+
+    def _input(self) -> dict:
+        limit = self.lift_limit
+        return {
+            "name": self.name,
+            "outline": self.outline,
+            "lift_limit": None if limit is None else limit._input(),
+        }
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -375,6 +432,129 @@ class Result:
 
 
 @dataclass(frozen=True)
+class WingPoint:
+    """How the wing flies in one part of the mission, to look up in a wind tunnel test."""
+
+    name: str
+    lift_coefficient: float
+    reynolds: float
+
+
+@dataclass(frozen=True)
+class RankedAirfoil:
+    """An airfoil with the best aircraft that it gives."""
+
+    name: str
+    aircraft: Aircraft
+    merit: float
+    """The takeoff mass in kilograms, or the score."""
+    behind: float
+    """How much worse ``merit`` is than that of the best airfoil."""
+    points: list[WingPoint]
+    ties: bool
+    """Whether the airfoil may be as good as the best. It is then behind by less than errors of
+    10% in the drag of the airfoil and in its greatest lift are worth."""
+    merit_at_low_reynolds: float | None = None
+    """For an airfoil that ties, ``merit`` when the wing and tail act as they do at 70% of their
+    Reynolds number. ``None`` when that gives no aircraft."""
+    merit_when_rough: float | None = None
+    """The same with turbulent flow from 5% of the chord, as on a rough or dirty surface."""
+
+
+@dataclass(frozen=True)
+class AirfoilResult:
+    """What a comparison of airfoils found."""
+
+    ranked: list[RankedAirfoil]
+    """From the best to the worst. ``NACA four-digit`` is the airfoil that sizing takes when a
+    study has none."""
+    not_judged: dict[str, str]
+    """The airfoils that the model is not sure about, with the reason. They may be better or
+    worse than the others."""
+    failed: dict[str, list[Requirement]]
+    """The airfoils without an aircraft that flies the mission, with the demands that the closest
+    one misses."""
+
+
+@dataclass(frozen=True)
+class CustomAirfoil:
+    """A new shape close to the airfoil of a study, and the case against it."""
+
+    airfoil: Airfoil
+    """The new shape. Its greatest lift is limited to that of the start."""
+    aircraft: Aircraft
+    merit: float
+    """Takeoff mass in kilograms, or the score."""
+    start_merit: float
+    """The same for the start, sized in the same way."""
+    merit_with_predicted_lift: float | None
+    """``merit`` with all the greatest lift that the model predicts for the new shape, which
+    nobody has tested. ``None`` when the model is not sure."""
+    against: list[str]
+    """Why the start is the better choice. Empty when the new shape is worth it."""
+
+
+@dataclass(frozen=True)
+class CapSize:
+    """One spar cap at a distance from the middle of the wing, in metres."""
+
+    distance: float
+    width: float
+    height: float
+
+
+@dataclass(frozen=True)
+class WingPart:
+    """One solid of the wing."""
+
+    name: str
+    line: str
+    """Name in ``Aircraft.masses`` of the line that the part belongs to."""
+    mass: float
+    volume: float
+    """In cubic metres."""
+    centre: tuple[float, float, float]
+    """Centre of gravity in metres from the nose, along x aft, y right, and z up."""
+
+
+@dataclass(frozen=True)
+class WingParts:
+    """The wing as parts that you can build."""
+
+    parts: list[WingPart]
+    caps: list[CapSize]
+    """At the root, at the tip, and at three places between them. The edges of a cap are
+    straight from one place to the next."""
+    web_thicknesses: list[float]
+    """Of the web between each two places, laminate and core together."""
+    ribs: int
+    rib_spacing: float | None
+    """``None`` for a wing without ribs."""
+    _step: str = field(repr=False)
+
+    @property
+    def masses(self) -> dict[str, float]:
+        """Kilograms for each line of ``Aircraft.masses`` that has parts."""
+        masses: dict[str, float] = {}
+        for part in self.parts:
+            masses[part.line] = masses.get(part.line, 0.0) + part.mass
+        return masses
+
+    def write(self, path: str | PathLike[str]) -> None:
+        """Writes every part as a solid to a STEP file, which CAD programs open."""
+        Path(path).write_text(self._step, encoding="ascii")
+
+
+@dataclass(frozen=True)
+class Built:
+    """An aircraft with real wing parts."""
+
+    aircraft: Aircraft
+    """It meets every requirement. Its takeoff mass counts the parts, to within 0.1%."""
+    wing: WingParts
+
+
+@dataclass(frozen=True)
 class Sketch:
     """An aircraft of a few numbers, from the range equation."""
 
@@ -465,6 +645,9 @@ class Study:
     concepts: Sequence[Concept] = ()
     """What :meth:`solve` compares."""
     style: Style
+    airfoil: Airfoil | None = None
+    """Of the wing, used as it is. With ``None``, sizing chooses the camber and the thickness of a
+    NACA four-digit airfoil."""
     avionics: Avionics
     battery_voltage: float
     """Of the full battery with no current, in volts."""
@@ -507,6 +690,63 @@ class Study:
         """Finds the best aircraft of one concept."""
         return sweep([self], concept)[0]
 
+    def airfoils(self, concept: Concept, candidates: Sequence[Airfoil]) -> AirfoilResult:
+        """Sizes one concept with each airfoil in turn, and ranks the airfoils.
+
+        The order of airfoils that tie means little. Below a Reynolds number of 100,000 in
+        cruise, the model does not know the order at all.
+        """
+        names = {_GENERIC, *(own.name for own in candidates)}
+        if len(names) <= len(candidates):
+            raise ValueError(f"each airfoil needs a name of its own, other than {_GENERIC!r}")
+        inputs = json.dumps([own._input() for own in candidates])
+        found = json.loads(
+            _native.airfoils(self._case(), _concept(concept), inputs, self._starts())
+        )
+        return AirfoilResult(
+            ranked=[
+                RankedAirfoil(
+                    name=own["airfoil"],
+                    aircraft=_aircraft(own["aircraft"]),
+                    merit=own["merit"],
+                    behind=own["behind"],
+                    points=[WingPoint(**point) for point in own["points"]],
+                    ties=own["tie"] is not None,
+                    **(own["tie"] or {}),
+                )
+                for own in found["ranked"]
+            ],
+            not_judged=dict(found["not_judged"]),
+            failed={name: _requirements(limiting) for name, limiting in found["failed"]},
+        )
+
+    def custom_airfoil(
+        self, concept: Concept, rivals: Sequence[Airfoil] = ()
+    ) -> CustomAirfoil:
+        """Looks for a better aircraft with small changes to the airfoil of the study.
+
+        No point of the outline moves by more than 0.5% of the chord. The new shape also has
+        to beat ``rivals``, such as the best of ``airfoils``, and the NACA four-digit airfoil.
+        """
+        start = self.airfoil
+        if start is None:
+            raise ValueError("the study needs an airfoil to start from")
+        rival_inputs = json.dumps([own._input() for own in rivals])
+        answer = json.loads(
+            _native.custom_airfoil(
+                self._case(), _concept(concept), rival_inputs, self._starts()
+            )
+        )
+        found = answer["found"]
+        return CustomAirfoil(
+            airfoil=Airfoil(found["airfoil"], answer["outline"], start),
+            aircraft=_aircraft(found["aircraft"]),
+            merit=found["merit"],
+            start_merit=found["start_merit"],
+            merit_with_predicted_lift=found["merit_with_predicted_lift"],
+            against=found["against"],
+        )
+
     def evaluate(
         self, concept: Concept, design: Aircraft | Mapping[str, float]
     ) -> Aircraft:
@@ -534,6 +774,30 @@ class Study:
             _native.sensitivities(self._case(), _concept(concept), _design(aircraft))
         )
         return None if found is None else [Sensitivity(**own) for own in found]
+
+    def build(self, concept: Concept, aircraft: Aircraft) -> Built:
+        """Turns the wing of an aircraft into parts, and sizes the aircraft again with their
+        masses and with a skin and a web from stock.
+
+        It repeats this until the takeoff mass or the score stays the same.
+        """
+        answer = json.loads(
+            _native.build(self._case(), _concept(concept), _design(aircraft))
+        )
+        wing = answer["built"]["wing"]
+        return Built(
+            aircraft=_aircraft(answer["built"]["aircraft"]),
+            wing=WingParts(
+                parts=[
+                    WingPart(**own | {"centre": tuple(own["centre"])}) for own in wing["parts"]
+                ],
+                caps=[CapSize(**own) for own in wing["caps"]],
+                web_thicknesses=wing["web_thicknesses"],
+                ribs=wing["ribs"],
+                rib_spacing=wing["rib_spacing"],
+                _step=answer["step"],
+            ),
+        )
 
     def steps(self, concept: Concept, guesses: Mapping[str, float] | None = None) -> Steps:
         """Arrives at an aircraft one decision at a time, and keeps a record of it.
@@ -611,6 +875,8 @@ class Study:
 
         The result is the aircraft of each round, and the corrected study.
         """
+        if rounds < 1:
+            raise ValueError("refine needs at least one round")
         study = self
 
         def answer(design: str) -> str:
@@ -632,13 +898,10 @@ class Study:
 
     def _case(self) -> tuple[str, Callable[..., float] | None]:
         """The study as the native module takes it: JSON, and the formula of the score."""
-        score = self.score
+        brief, score = json.dumps(self._brief(), allow_nan=False), self.score
         if score is None:
-            return json.dumps(self._brief(), allow_nan=False), None
-        return (
-            json.dumps(self._brief(), allow_nan=False),
-            lambda **flown: score.formula(Flown(**flown)),
-        )
+            return brief, None
+        return brief, lambda **flown: score.formula(Flown(**flown))
 
     def _brief(self) -> dict[str, Any]:
         mission = asdict(self.mission)
@@ -651,6 +914,7 @@ class Study:
         return {
             "mission": mission,
             "style": asdict(self.style),
+            "airfoil": None if self.airfoil is None else self.airfoil._input(),
             "avionics": asdict(self.avionics),
             "battery_voltage": self.battery_voltage,
             "rules": {name: value for name, value in rules if value is not None},
@@ -672,7 +936,8 @@ def sweep(studies: Sequence[Study], concept: Concept) -> list[Aircraft | NoAircr
     """Sizes one aircraft for each study, such as studies with a longer and longer wing.
 
     Each search starts from the aircraft before it, which is faster than :meth:`Study.size`.
-    So put the studies in an order in which the aircraft changes little by little.
+    So put the studies in an order in which the aircraft changes little by little. All of them
+    use the largest ``starts`` among them.
     """
     if not studies:
         return []
@@ -680,6 +945,9 @@ def sweep(studies: Sequence[Study], concept: Concept) -> list[Aircraft | NoAircr
     starts = max(study._starts() for study in studies)
     found = json.loads(_native.sweep(cases, _concept(concept), starts))
     return [_outcome(outcome) for outcome in found]
+
+
+_GENERIC = "NACA four-digit"
 
 
 def _concept(concept: Concept) -> str:

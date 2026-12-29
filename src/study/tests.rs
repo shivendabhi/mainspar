@@ -1,10 +1,13 @@
 //! Checks of the comparison. Run them with `cargo test --release`.
 
+use std::sync::Arc;
+
 use super::sensitivity::NUMBERS;
 use super::*;
+use crate::aero::Airfoil;
 use crate::corrections::{BetterNumber, Quantity};
 use crate::design::{Lift, Motors, TailShape};
-use crate::fixtures::{brief, models};
+use crate::fixtures::{brief, models, outline, two_parabolas};
 use crate::goal::Score;
 use crate::mass::SourceId;
 use crate::parallel::in_parallel;
@@ -19,6 +22,139 @@ fn entry(name: &str, lift: Lift, motors: Motors) -> Entry {
             ..Concept::default()
         },
     }
+}
+
+fn airfoil(name: &str, camber: f64, peak: f64, thickness: f64) -> Arc<Airfoil> {
+    let outline = outline(40, thickness, two_parabolas(camber, peak));
+    Arc::new(Airfoil::from_outline(name, &outline).unwrap())
+}
+
+#[test]
+#[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
+fn airfoils_tie_lose_or_are_not_judged() {
+    let candidates = [
+        airfoil("thick", 0.03, 0.4, 0.18),
+        airfoil("close", 0.024, 0.4, 0.092),
+        airfoil("bent at the rear", 0.045, 0.85, 0.10),
+        airfoil("flat", 0.0, 0.4, 0.12),
+    ];
+    let study = airfoils(&brief(), Concept::default(), &models(), &candidates, 2).unwrap();
+    for own in &study.ranked {
+        println!("{} {:.3} {:?}", own.airfoil.name(), own.merit, own.tie);
+    }
+    println!("{:?} {:?}", study.not_judged, study.failed);
+    let names: Vec<_> = study.ranked.iter().map(|own| own.airfoil.name()).collect();
+    assert_eq!(names, ["NACA four-digit", "close", "thick"]);
+    let [best, close, thick] = &study.ranked[..] else {
+        unreachable!()
+    };
+    assert_eq!(best.behind, 0.0);
+    assert!(close.behind < 0.4 && thick.behind > 1.0 && thick.tie.is_none());
+    let tie = close.tie.unwrap();
+    assert!(tie.merit_when_rough.unwrap() > tie.merit_at_low_reynolds.unwrap());
+    assert!(tie.merit_at_low_reynolds.unwrap() > close.merit);
+    let reasons = study.not_judged.iter().map(|(own, why)| (own.name(), why));
+    let [(rear, unsure), (flat, outside)] = reasons.collect::<Vec<_>>()[..] else {
+        panic!("{:?}", study.not_judged);
+    };
+    assert_eq!([rear, flat], ["bent at the rear", "flat"]);
+    assert!(unsure.contains("confidence"), "{unsure}");
+    assert!(outside.contains("wing_camber"), "{outside}");
+}
+
+#[test]
+#[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
+fn a_changed_airfoil_is_kept_only_when_it_is_worth_it() {
+    let models = models();
+    let starts = [
+        airfoil("much camber", 0.045, 0.3, 0.092),
+        airfoil("little camber", 0.025, 0.3, 0.092),
+    ];
+    let found = in_parallel(&starts, |start| {
+        let mut brief = brief();
+        brief.airfoil = start.clone();
+        brief.mission.payload.mass = 0.3;
+        brief.mission.distance = 30e3;
+        brief.mission.stall_speed = 8.0;
+        custom_airfoil(&brief, Concept::default(), &models, &[], 1).unwrap()
+    });
+    let [kept, refused] = &found[..] else {
+        unreachable!()
+    };
+    assert_eq!(kept.against, [""; 0]);
+    assert!(kept.merit < 0.99 * kept.start_merit);
+    assert!(kept.merit_with_predicted_lift.unwrap() <= kept.merit);
+    assert!(refused.merit < refused.start_merit);
+    let reasons = refused.against.join(", ");
+    assert!(reasons.contains("15% of the airfoil drag"), "{reasons}");
+    assert!(reasons.contains("NACA four-digit"), "{reasons}");
+}
+
+/// Better numbers that agree with the models change nothing, and must not cancel the trials.
+#[test]
+#[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
+fn better_numbers_leave_the_ties_alone() {
+    let (mut brief, models, concept) = (brief(), models(), Concept::default());
+    let candidates = [airfoil("close", 0.024, 0.4, 0.092)];
+    let before = airfoils(&brief, concept, &models, &candidates, 2).unwrap();
+    let aircraft = &before.ranked[0].aircraft;
+    let number = |quantity, value| BetterNumber {
+        quantity,
+        value,
+        source: SourceId("the same model".to_owned()),
+    };
+    let numbers = vec![
+        number(Quantity::Drag, aircraft.performance.drag.total()),
+        number(Quantity::StallLift, aircraft.performance.stall.lift()),
+    ];
+    let own = brief.clone();
+    (brief.corrections).add(&own, concept, &aircraft.unknowns, numbers);
+    let after = airfoils(&brief, concept, &models, &candidates, 2).unwrap();
+    for (before, after) in before.ranked.iter().zip(&after.ranked) {
+        let [before, after] = [before, after].map(|own| own.tie.unwrap().merit_when_rough.unwrap());
+        println!("{before} {after}");
+        assert!((before / after - 1.0).abs() < 1e-3);
+    }
+    assert_eq!(after.ranked.len(), 2);
+}
+
+/// The generic airfoil has to be at least 12% thick with flaps, because the model is not sure
+/// about thinner ones.
+#[test]
+#[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
+fn a_thin_airfoil_can_have_flaps() {
+    let thin = airfoil("thin", 0.035, 0.4, 0.10);
+    let concept = Concept {
+        lift: Lift::Flapped,
+        ..Concept::default()
+    };
+    let study = airfoils(&brief(), concept, &models(), &[thin], 2).unwrap();
+    println!("{:?}", study.not_judged);
+    assert!(
+        study
+            .not_judged
+            .iter()
+            .all(|(_, why)| !why.contains("wing_thickness"))
+    );
+}
+
+/// The model is sure of these airfoils, so the mission is at fault.
+#[test]
+#[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
+fn no_airfoil_flies_a_mission_that_is_too_far() {
+    let mut brief = brief();
+    brief.mission.distance = 5e6;
+    brief.mission.time_limit = 1e5;
+    let candidates = [airfoil("own", 0.024, 0.4, 0.092)];
+    let study = airfoils(&brief, Concept::default(), &models(), &candidates, 2).unwrap();
+    println!("{:?} {:?}", study.not_judged, study.failed);
+    assert_eq!((study.ranked.len(), study.failed.len()), (0, 2));
+    assert!(
+        study
+            .failed
+            .iter()
+            .all(|(_, limiting)| !limiting.is_empty())
+    );
 }
 
 #[test]
@@ -133,8 +269,12 @@ fn the_low_end_of_the_mass_rises_with_the_distance() {
         // The same speed over the ground.
         brief.mission.time_limit *= distance / brief.mission.distance;
         brief.mission.distance = distance;
-        let solved = solve(&brief, &models, entry("flaps", Lift::Flapped, Motors::One));
-        let mut inputs = Input::all(&brief, &models, &[solved.entry.concept]);
+        let solved = solve(
+            &brief,
+            &models,
+            entry("flaps", Lift::Flapped, Motors::One).concept,
+        );
+        let mut inputs = Input::all(&brief, &models, &[solved.concept]);
         let lighter = |input: &Input| LIGHTER.into_iter().find(|(name, _)| *name == input.name);
         inputs.retain(|input| lighter(input).is_some());
         // The other ends ground the aircraft, which takes long to find out.
@@ -189,8 +329,12 @@ fn each_input_moves_the_mass_the_right_way() {
         "battery.energy_per_mass",
     ];
     let (brief, models) = (brief(), models());
-    let solved = solve(&brief, &models, entry("f2", Lift::Flapped, Motors::Two));
-    let mut inputs = Input::all(&brief, &models, &[solved.entry.concept]);
+    let solved = solve(
+        &brief,
+        &models,
+        entry("f2", Lift::Flapped, Motors::Two).concept,
+    );
+    let mut inputs = Input::all(&brief, &models, &[solved.concept]);
     let is_in = |names: &[&str], input: &Input| names.contains(&input.name.as_str());
     inputs.retain(|input| is_in(&HEAVIER, input) || is_in(&LIGHTER, input));
     assert_eq!(inputs.len(), HEAVIER.len() + LIGHTER.len());
@@ -245,31 +389,29 @@ fn a_mission_at_the_edge_still_has_sensitivities() {
     brief.mission.climb_height = 359.99;
     brief.mission.battery_reserve = 0.1;
     let models = models();
-    let solved = solve(&brief, &models, entry("plain", Lift::Plain, Motors::One));
+    let solved = solve(
+        &brief,
+        &models,
+        entry("plain", Lift::Plain, Motors::One).concept,
+    );
     let list = solved.sensitivities(&brief, &models);
     assert!(list.iter().any(|own| own.name == "time limit"));
 }
 
 impl Solved {
     fn sensitivities(&self, brief: &Brief, models: &Models) -> Vec<Sensitivity> {
-        sensitivities(brief, self.entry.concept, models, &self.aircraft)
+        sensitivities(brief, self.concept, models, &self.aircraft)
             .unwrap()
             .expect("the burden changes smoothly")
     }
 }
 
-fn solve(brief: &Brief, models: &Models, entry: Entry) -> Solved {
-    let problem = Problem::new(brief, entry.concept, models).unwrap();
+fn solve(brief: &Brief, models: &Models, concept: Concept) -> Solved {
+    let problem = Problem::new(brief, concept, models).unwrap();
     let Found::Best(x) = problem.search(4).unwrap() else {
         panic!("no aircraft");
     };
-    let aircraft = problem.aircraft(&x).unwrap();
-    Solved {
-        burden: aircraft.burden(),
-        entry,
-        aircraft,
-        x,
-    }
+    Solved::new(&problem, concept, x).unwrap()
 }
 
 #[test]
@@ -295,17 +437,14 @@ fn sensitivities_match_sizing_again() {
     let (brief, models) = (brief(), models());
     let mut wrong = Vec::new();
     for concept in [
-        entry("plain", Lift::Plain, Motors::One),
-        Entry {
-            name: "flaps, two motors, V tail".to_owned(),
-            concept: Concept {
-                lift: Lift::Flapped,
-                motors: Motors::Two,
-                tail: TailShape::Vee,
-            },
+        Concept::default(),
+        Concept {
+            lift: Lift::Flapped,
+            motors: Motors::Two,
+            tail: TailShape::Vee,
         },
     ] {
-        let solved = solve(&brief, &models, concept.clone());
+        let solved = solve(&brief, &models, concept);
         let list = solved.sensitivities(&brief, &models);
         let list: Vec<_> = list
             .into_iter()
@@ -315,13 +454,13 @@ fn sensitivities_match_sizing_again() {
             let number = NUMBERS.iter().find(|n| n.name == own.name).unwrap();
             let mass_at = |share: f64| {
                 let brief = number.set(&brief, own.value * (1.0 + share));
-                let problem = Problem::new(&brief, concept.concept, &models).unwrap();
+                let problem = Problem::new(&brief, concept, &models).unwrap();
                 let best = problem.search_near(&solved.x).unwrap();
                 best.values.objective.exp()
             };
             (mass_at(STEP) - mass_at(-STEP)) / (2.0 * STEP * own.value)
         });
-        println!("{}, {:.3} kg", concept.name, solved.burden);
+        println!("{concept:?}, {:.3} kg", solved.burden);
         for (own, again) in list.iter().zip(again) {
             let per_percent = again * own.value * 0.01;
             println!(
@@ -372,7 +511,11 @@ fn a_mission_without_payload_mass_has_sensitivities() {
     let mut brief = brief();
     brief.mission.payload.mass = 0.0;
     let models = models();
-    let solved = solve(&brief, &models, entry("plain", Lift::Plain, Motors::One));
+    let solved = solve(
+        &brief,
+        &models,
+        entry("plain", Lift::Plain, Motors::One).concept,
+    );
     let list = solved.sensitivities(&brief, &models);
     assert!(list.iter().any(|own| own.name == "distance"));
 }
@@ -407,7 +550,7 @@ fn a_score_ranks_concepts_and_has_sensitivities() {
         assert!(estimate.low < estimate.value && estimate.value < estimate.high);
     }
 
-    let solved = solve(&brief, &models, best.entry.clone());
+    let solved = solve(&brief, &models, best.entry.concept);
     let list = solved.sensitivities(&brief, &models);
     let slope = |name: &str| list.iter().find(|own| own.name == name).unwrap().per_unit;
     let score_with =
@@ -422,7 +565,7 @@ fn a_score_ranks_concepts_and_has_sensitivities() {
     println!("{expected:.4} h for 1 kg, again {again:.4}");
     assert!((expected / again - 1.0).abs() < 0.02);
 
-    let inputs = Input::all(&brief, &models, &[solved.entry.concept]);
+    let inputs = Input::all(&brief, &models, &[solved.concept]);
     let battery = inputs
         .iter()
         .find(|input| input.name == "battery.energy_per_mass");

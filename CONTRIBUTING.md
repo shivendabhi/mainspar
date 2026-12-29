@@ -34,8 +34,9 @@ Start with `src/sizing/problem.rs`. Its function `evaluate` takes one aircraft t
 | `src/sizing/search.rs` | The search for the best aircraft |
 | `src/goal.rs` | What makes one aircraft better than another |
 | `src/steps.rs` | An aircraft one decision at a time |
-| `src/study.rs` | The comparison of concepts, the ranges, and the sensitivities |
+| `src/study.rs` | The comparison of concepts and of airfoils, the ranges, and the sensitivities |
 | `src/corrections.rs` | Better numbers that correct the models |
+| `src/parts.rs` | The wing as solids, and the STEP file |
 | `src/aero/`, `src/power/`, `src/structure/` | The models |
 | `python/` | The Python package. `python/src/lib.rs` connects it to the Rust library |
 | `data/` | The numbers that the models read, and the published aircraft that the tests use |
@@ -48,7 +49,7 @@ The optimizer needs the slope of every result. Write model functions for any `Sc
 
 - Give the source of the number. If there is none, start the `source` text with "Assumption".
 - In `data/aircraft/`, copy the value and unit as the report prints them, and give the page.
-- Do not commit the reports. They belong to their authors, and a test fails if one is in the repository.
+- Do not commit the reports. They belong to their authors, and a test fails if one is in `data/`.
 
 Three sets of stored results follow from the models. Update them when you change the results on purpose, and look at the difference before you commit it.
 

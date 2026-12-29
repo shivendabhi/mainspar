@@ -1,9 +1,23 @@
 """Run these with ``python -m unittest discover python/tests`` after installing the package."""
 
+import math
+import tempfile
 import unittest
 from dataclasses import replace
+from pathlib import Path
 
-from mainspar import Avionics, Concept, Mission, NoAircraft, Rules, Score, Study, Style, sweep
+from mainspar import (
+    Airfoil,
+    Avionics,
+    Concept,
+    Mission,
+    NoAircraft,
+    Rules,
+    Score,
+    Study,
+    Style,
+    sweep,
+)
 
 PLAIN = Concept("plain", flaps=False, motors=1)
 STUDY = Study(
@@ -26,6 +40,18 @@ STUDY = Study(
 )
 
 
+def _outline(camber, thickness):
+    points = []
+    for step in range(-40, 41):
+        x = 0.5 * (1 - math.cos(math.pi * step / 40))
+        half = 5 * thickness * (
+            0.2969 * math.sqrt(x)
+            + x * (-0.1260 + x * (-0.3516 + x * (0.2843 - 0.1015 * x)))
+        )
+        points.append((x, 4 * camber * x * (1 - x) + (half if step <= 0 else -half)))
+    return points
+
+
 class StudyTest(unittest.TestCase):
     def test_solves_a_study(self):
         result = STUDY.solve()
@@ -44,6 +70,8 @@ class StudyTest(unittest.TestCase):
         self.assertGreater(slopes["distance"], 0.0)
         self.assertLess(slopes["battery.energy_per_mass"], 0.0)
         self.assertFalse(plain.ties)
+        alone = STUDY.sensitivities(PLAIN, aircraft)
+        self.assertEqual(alone[0].name, plain.sensitivities[0].name)
 
     def test_sizing_keeps_a_fixed_span_and_an_aircraft_can_be_flown_again(self):
         studies = [replace(STUDY, fixed={"wing_span": span}) for span in (2.6, 3.0, 3.4)]
@@ -54,12 +82,74 @@ class StudyTest(unittest.TestCase):
         longer = STUDY.evaluate(PLAIN, found[1].unknowns | {"wing_span": 3.1})
         self.assertTrue(any(own.excess > 1e-3 for own in longer.requirements))
 
+    def test_the_wing_keeps_the_airfoil_of_a_file(self):
+        points = _outline(camber=0.025, thickness=0.12)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "own.dat")
+            path.write_text("Own\n" + "\n".join(f"{x:.6f} {y:.6f}" for x, y in points))
+            airfoil = Airfoil.read(path)
+        self.assertEqual(airfoil.name, "Own")
+        self.assertAlmostEqual(airfoil.camber, 0.025, delta=2e-4)
+        self.assertAlmostEqual(airfoil.thickness, 0.12, delta=2e-4)
+        wing = replace(STUDY, airfoil=airfoil).size(PLAIN).design.wing
+        self.assertAlmostEqual(wing.camber, airfoil.camber)
+        self.assertAlmostEqual(wing.surface.thickness_ratio, airfoil.thickness)
+        with self.assertRaisesRegex(ValueError, "the outline of `Half` has 10 points"):
+            Airfoil("Half", points[:10])
+        # Lists, as other programs give them, make the same airfoil.
+        self.assertEqual(hash(Airfoil("Own", [list(at) for at in airfoil.outline])), hash(airfoil))
+
+    def test_airfoils_are_ranked_or_not_judged(self):
+        thin = Airfoil("thin", _outline(camber=0.025, thickness=0.10))
+        flat = Airfoil("flat", _outline(camber=0.0, thickness=0.10))
+        found = STUDY.airfoils(PLAIN, [thin, flat])
+        self.assertEqual({own.name for own in found.ranked}, {"NACA four-digit", "thin"})
+        best, second = found.ranked
+        self.assertEqual(best.behind, 0.0)
+        self.assertTrue(second.ties)
+        self.assertGreater(second.merit_when_rough, second.merit)
+        self.assertAlmostEqual(second.aircraft.takeoff_mass, second.merit, places=6)
+        self.assertEqual(second.points[0].name, "cruise and climb")
+        self.assertIn("wing_camber", found.not_judged["flat"])
+        with self.assertRaisesRegex(ValueError, "a name of its own"):
+            STUDY.airfoils(PLAIN, [thin, thin])
+
+    def test_a_changed_airfoil_comes_with_the_case_against_it(self):
+        start = Airfoil("start", _outline(camber=0.025, thickness=0.10))
+        found = replace(STUDY, airfoil=start, starts=1).custom_airfoil(PLAIN)
+        self.assertLess(found.merit, found.start_merit)
+        self.assertAlmostEqual(found.airfoil.camber, start.camber, delta=5e-3)
+        self.assertTrue(any("15% of the airfoil drag" in reason for reason in found.against))
+        again = replace(STUDY, airfoil=found.airfoil).size(PLAIN)
+        self.assertLess(again.takeoff_mass, replace(STUDY, airfoil=start).size(PLAIN).takeoff_mass)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "changed.dat")
+            found.airfoil.write(path)
+            self.assertAlmostEqual(Airfoil.read(path).camber, found.airfoil.camber, delta=1e-4)
+        with self.assertRaisesRegex(ValueError, "needs an airfoil"):
+            STUDY.custom_airfoil(PLAIN)
+
     def test_the_steps_arrive_at_the_aircraft_that_sizing_finds(self):
         steps = STUDY.steps(PLAIN, guesses={"lift_to_drag": 10.0})
         self.assertEqual(steps.closure.lift_to_drag, 10.0)
         self.assertLess(abs(steps.gap), 0.01)
         self.assertLess(steps.last.takeoff_mass, steps.first.takeoff_mass)
         self.assertEqual(steps.decisions[0].name, "wing_span")
+
+    def test_a_built_wing_has_parts_and_a_step_file(self):
+        ideal = STUDY.size(PLAIN)
+        built = STUDY.build(PLAIN, ideal)
+        self.assertAlmostEqual(built.aircraft.takeoff_mass, ideal.takeoff_mass, delta=0.05)
+        self.assertTrue(all(own.excess < 1e-6 for own in built.aircraft.requirements))
+        self.assertIn("wing skin", built.wing.masses)
+        for line, mass in built.wing.masses.items():
+            self.assertAlmostEqual(mass, built.aircraft.masses[line], delta=0.005)
+        self.assertEqual((built.wing.ribs, built.wing.rib_spacing), (0, None))
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "wing.step")
+            built.wing.write(path)
+            solids = path.read_text().count("MANIFOLD_SOLID_BREP")
+        self.assertEqual(solids, len(built.wing.parts))
 
     def test_a_score_opens_the_distance(self):
         score = Score(lambda flown: flown.distance / 1e3, distance=(20e3, 500e3))
@@ -135,7 +225,7 @@ class StudyTest(unittest.TestCase):
             "whole number": replace(STUDY, starts=2.5),
             "a whole number": replace(STUDY, starts="3"),
             "wingspan": replace(STUDY, fixed={"wingspan": 3.0}),
-            "can be fixed from": replace(STUDY, fixed={"wing_span": 90.0}),
+            "can be from": replace(STUDY, fixed={"wing_span": 90.0}),
             "above zero": replace(STUDY, score=Score(lambda flown: -1.0)),
         }
         for word, study in cases.items():

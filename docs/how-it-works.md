@@ -71,6 +71,35 @@ The skin of the wing and its spar share the work. mainspar chooses the skin thic
 
 The aerodynamics work with the shape that the wing has in cruise. mainspar takes the bend and the twist out of that shape, and the result is the shape to build. The air loads therefore do not have to be worked out again for a bent wing.
 
+### Real parts
+
+Sizing needs numbers that change smoothly, so it gives the wing a skin of any thickness and lets a wing have 24.6 ribs. When you ask for parts, mainspar rounds these numbers to what you can buy and cut:
+
+- **Skin and web.** A whole number of layers, or the next balsa sheet.
+- **Ribs.** A whole number at equal distances, no farther apart than the usual spacing. Each has a hole in front of the spar and one behind it.
+- **Spar caps.** Flat strips of carbon or square sticks of wood. They lie inside the airfoil, so their middles are closer together than the simple formula of the sizing says. The caps get wider until they are as strong and as stiff as the sizing asks for.
+
+Every part is a solid with a volume and a mass. These masses go back into the mass list as [better numbers](#better-numbers), and the aircraft is sized again until it stops changing.
+
+### The airfoil
+
+An airfoil that you choose is one smooth curve above and one below, fitted to its outline. Every model reads the same curves. The network takes them for drag and greatest lift, the lattice for the zero-lift angle and the pitching moment, and the structure for the depth of the spar and the area of the skin.
+
+Airfoils are compared by the whole aircraft and not by one number such as lift over drag. The aircraft adapts to each airfoil, so a thicker one gets credit for a lighter spar, and one with more greatest lift for a smaller wing. Published airfoils often end up close together. The network can be wrong by about 10% in drag and in greatest lift, so mainspar treats a smaller lead as a tie and leaves the choice to wind tunnel data.
+
+The network also reports how sure it is. When the search finds a better aircraft only where the network is not sure, the airfoil is not judged.
+
+A network that searches freely finds shapes that are good only in its own eyes. A changed airfoil therefore stays close to one that people have flown and tested:
+
+- No point of the outline moves by more than 0.5% of the chord.
+- The nose keeps its shape, and the sides get no new waves.
+- The rear stays at least 90% as thick, so that you can build it.
+- The pitching moment grows by about 10% at most.
+- The greatest lift counts only up to that of the tested airfoil.
+- Drag is the mean of four points around each flight condition, so a shape that is good at a single point gains nothing.
+
+The whole aircraft is sized again for each shape. The new shape is worth it only when it gains more than 15% of the airfoil drag is worth, beats the other airfoils, and still gains with a rough surface.
+
 ### Better numbers
 
 A scale, a wind tunnel, or a slower program knows more about one design than these models do. When you give mainspar such a number, it works out its own number for the same design and takes the ratio of the two. The ratio then multiplies the model for every aircraft that it tries. Afterwards the model agrees with your number and still knows how the quantity changes with the shape.
@@ -95,19 +124,20 @@ There are three possible answers:
 
 A sensitivity is the change of the takeoff mass or the score when one input changes a little and the design adapts. It comes from the slopes that the optimizer already has, so mainspar can give one for every input without sizing the aircraft again. A requirement with room to spare has no effect, and leaves its input out of the list.
 
-## What release 0.2 covers
+## What release 0.3 covers
 
 This release covers these aircraft:
 
 - battery aircraft with a fixed wing, one body, and a tail on a boom
 - one motor in the nose, or two on the wing
-- a wing with or without plain flaps
+- a wing with or without plain flaps, and with an airfoil that you choose
 - a horizontal tail with a fin, or a V tail
-- wood or composite construction
+- wood or composite construction, with the wing as parts in a STEP file
 - takeoff masses from about 1 to 17 kg
 
 It leaves these subjects out:
 
+- the tail and the body as parts, and any joint between parts
 - takeoff and landing distance, turns, and descent
 - loss of a motor in flight
 - flutter, fatigue, and the way that a bending wing softens a gust

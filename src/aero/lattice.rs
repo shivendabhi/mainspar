@@ -26,7 +26,8 @@ pub(super) struct Sheet<T> {
 /// gives the right lift and induced drag with few strips.
 pub(super) const TIP_INSET: f64 = 0.25;
 
-/// Panels along the chord and along the half span of each surface.
+/// Panels along the chord and along the half span of each surface. A wing needs at least two along
+/// the chord to have the moment of its airfoil.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Grid {
     pub wing: [usize; 2],
@@ -181,23 +182,24 @@ impl<T: Scalar> Lattice<T> {
             ..FlightCondition::default()
         };
         self.solver.solve(&condition).map_err(AeroError::lattice)?;
-        let mut flow = Flow {
+        let loads = self.adjoint(&condition)?.strip_loads();
+        Ok(Flow {
             lattice: self,
             condition,
-            loads: (Vec::new(), Vec::new()),
-        };
-        flow.loads = flow.adjoint()?.strip_loads();
-        Ok(flow)
+            loads,
+        })
+    }
+
+    fn adjoint<'a>(
+        &'a self,
+        condition: &'a FlightCondition,
+    ) -> Result<StripLoadAdjoint<'a>, AeroError> {
+        let nose = vec![Vec3::zeros(); self.solver.mesh().strip_count()];
+        StripLoadAdjoint::new(&self.solver, condition, &nose).map_err(AeroError::lattice)
     }
 }
 
 impl<T: Scalar> Flow<'_, T> {
-    fn adjoint(&self) -> Result<StripLoadAdjoint<'_>, AeroError> {
-        let nose = vec![Vec3::zeros(); self.lattice.solver.mesh().strip_count()];
-        StripLoadAdjoint::new(&self.lattice.solver, &self.condition, &nose)
-            .map_err(AeroError::lattice)
-    }
-
     /// Strips on the right half, by surface and then from root to tip.
     pub fn strips(&self) -> Vec<Strip<T>> {
         let mut strips = Vec::new();
@@ -271,7 +273,7 @@ impl<T: Scalar> Flow<'_, T> {
         weights: [Weights; N],
     ) -> Result<[Change<T>; N], AeroError> {
         let columns = weights.map(|Weights(column)| column);
-        let adjoint = self.adjoint()?;
+        let adjoint = self.lattice.adjoint(&self.condition)?;
         let nodes = adjoint
             .mesh_node_cotangents(&self.lattice.mesh, &columns)
             .map_err(AeroError::lattice)?;

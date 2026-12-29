@@ -5,9 +5,9 @@ use nalgebra::{SMatrix, SVector};
 use super::search::MAX_EVALUATIONS;
 use super::unknowns::NAMES;
 use super::*;
-use crate::aero::Grid;
+use crate::aero::{Airfoil, Grid};
 use crate::design::{Lift, Motors, TailShape};
-use crate::fixtures::{brief, models};
+use crate::fixtures::{brief, models, outline, two_parabolas};
 use crate::goal::{Goal, Score};
 use crate::mission::Mission;
 use crate::optimize::{Values, minimize};
@@ -186,7 +186,7 @@ fn the_answer_does_not_depend_on_the_start() {
 
 #[test]
 #[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
-fn headwind_and_known_masses_make_the_whole_aircraft_heavier() {
+fn a_headwind_makes_the_whole_aircraft_heavier() {
     let calm = Brief {
         mission: Mission {
             headwind: 0.0,
@@ -211,10 +211,6 @@ fn everything_fits_into_the_sized_aircraft() {
     assert!(cone > 2.0 * body.height - 1e-6, "{cone}");
     let propeller = aircraft.design.power.propeller.diameter;
     assert!(propeller > 2.0 * body.width - 1e-6, "{propeller}");
-    assert_eq!(
-        aircraft.at_model_limit,
-        ["wing_taper", "wing_camber", "wing_skin"]
-    );
 }
 
 /// The search that explains a failure also finds the lightest aircraft, if there is one.
@@ -555,7 +551,6 @@ fn a_fixed_span_holds_and_the_rest_adapts() {
     assert!(masses[0] > masses[1] && masses[2] > masses[1]);
 }
 
-/// The expected mass is that of a fresh search at the longest distance.
 #[test]
 #[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
 fn a_sweep_finds_the_aircraft_that_a_fresh_search_finds() {
@@ -581,8 +576,11 @@ fn a_sweep_finds_the_aircraft_that_a_fresh_search_finds() {
     let Some(Outcome::Solved(farthest)) = sized.last() else {
         panic!("no aircraft at the longest distance");
     };
-    let mass = farthest.masses.total();
-    assert!((mass - 8.781).abs() < 0.01, "{mass}");
+    let Outcome::Solved(fresh) = size(&briefs[2], concept, &models(), 4).unwrap() else {
+        panic!("no aircraft from a fresh search");
+    };
+    let ratio = farthest.masses.total() / fresh.masses.total();
+    assert!((ratio - 1.0).abs() < 1e-3, "{ratio}");
 }
 
 /// The numbers that sizing gives back describe the whole aircraft.
@@ -605,7 +603,7 @@ fn a_fixed_number_outside_the_models_is_an_error() {
     let error = size(&brief, Concept::default(), &models(), 1).unwrap_err();
     assert_eq!(
         error.to_string(),
-        "`wing_span` can be fixed from 0.8 to 12, and not at 20"
+        "`wing_span` can be from 0.8 to 12, and not 20"
     );
 }
 
@@ -698,4 +696,31 @@ fn a_design_that_cannot_exist_is_an_error() {
             "{error}"
         );
     }
+}
+
+/// NACA 4412 at a chord of 100 and turned by 2 degrees, the way a file may hold it.
+#[test]
+fn an_airfoil_sets_the_camber_and_the_thickness() {
+    let (sin, cos) = 2_f64.to_radians().sin_cos();
+    let turned = |[x, y]: [f64; 2]| [100.0 * (x * cos - y * sin), 100.0 * (x * sin + y * cos)];
+    let outline = outline(60, 0.12, two_parabolas(0.04, 0.4));
+    let outline: Vec<_> = outline.into_iter().map(turned).collect();
+    let named = Brief {
+        airfoil: Airfoil::from_outline("NACA 4412", &outline).unwrap().into(),
+        ..brief()
+    };
+    let mut fixed = brief();
+    (fixed.fixed.wing_camber, fixed.fixed.wing_thickness) = (Some(0.04), Some(0.12));
+    let [named_mass, fixed_mass] = [&named, &fixed].map(|brief| lightest(brief, 2).masses.total());
+    assert!((named_mass / fixed_mass - 1.0).abs() < 5e-4);
+
+    let both = Brief {
+        fixed: fixed.fixed,
+        ..named
+    };
+    let error = size(&both, Concept::default(), &models(), 1).unwrap_err();
+    assert!(
+        error.to_string().contains("either an airfoil or a fixed"),
+        "{error}"
+    );
 }

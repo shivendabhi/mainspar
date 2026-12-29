@@ -6,6 +6,7 @@
 
 use std::f64::consts::PI;
 
+use mainspar::aero::Airfoil;
 use mainspar::design::Surface;
 use mainspar::mass::MassList;
 use mainspar::material::{Estimate, Layup, Properties, PropertyError};
@@ -94,7 +95,15 @@ fn wing_section(properties: &Properties) -> Result<MassList<f64>, PropertyError>
         max_tip_deflection: None,
         bending_stiffness: 1.0,
     };
-    let mut items = surface_items("section", &surface, &construction, 0.0, unloaded, [0.0; 3]);
+    let mut items = surface_items(
+        "section",
+        &surface,
+        &Airfoil::generic(),
+        &construction,
+        0.0,
+        unloaded,
+        [0.0; 3],
+    );
     let parts: f64 = items.iter().map(|item| item.mass).sum();
     items.push(mainspar::mass::MassItem {
         name: "glue".into(),

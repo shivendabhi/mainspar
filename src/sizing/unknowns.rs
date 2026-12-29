@@ -176,10 +176,11 @@ impl Unknowns<Variable> {
         let mission = &brief.mission;
         let payload_mass = payload_mass.unwrap_or((mission.payload.mass, mission.payload.mass));
         let distance = distance.unwrap_or((mission.distance, mission.distance));
-        // Bora does not know thinner airfoils at their greatest lift.
-        let thinnest = match lift {
-            Lift::Plain => 0.09,
-            Lift::Flapped => 0.12,
+        // Bora does not know thinner airfoils at their greatest lift. With flaps, it knows some
+        // that the brief may give, but no thin NACA airfoils.
+        let thinnest = match (lift, brief.airfoil.proportions()) {
+            (Lift::Flapped, None) => 0.12,
+            _ => 0.09,
         };
         let skin = brief.style.wing.skin_range();
         let (ratio, linear) = (Variable::ratio, Variable::linear);

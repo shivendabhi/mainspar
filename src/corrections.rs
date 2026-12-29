@@ -86,8 +86,8 @@ impl Corrections {
     ///
     /// The design is an aircraft from sizing, or one near it. The models then agree exactly
     /// with the numbers of the last design. The designs before it tell how a correction
-    /// changes with the dimensions, by a factor of 1.5 at most. To say how it changes with the wing span, for example,
-    /// first give numbers for the same aircraft with a shorter wing.
+    /// changes with the dimensions, by a factor of 1.5 at most. To say how it changes with the
+    /// wing span, for example, first give numbers for the same aircraft with a shorter wing.
     ///
     /// A correction also applies to other concepts, unless they do not have the part.
     pub fn add(
@@ -145,8 +145,8 @@ pub struct Refined {
 ///
 /// `numbers` gives the better numbers for a design. Each round asks for them once for the
 /// aircraft, and once for a slightly different value of each dimension in `along`, such as
-/// `wing_span`. That tells how a correction changes with the dimension. Without it, the
-/// aircraft that stays the same need not be the best one.
+/// `wing_span`, that the brief leaves open. That tells how a correction changes with the
+/// dimension. Without it, the aircraft that stays the same need not be the best one.
 pub fn refine<E: From<SizingError>>(
     brief: &Brief,
     concept: Concept,
@@ -172,7 +172,11 @@ pub fn refine<E: From<SizingError>>(
             break;
         }
         last = Some(aircraft.log_burden);
+        let given = brief.given();
         for name in along {
+            if given.get(name).is_some_and(Option::is_some) {
+                continue;
+            }
             if let Some(near) = beside(&brief, concept, models, &aircraft.unknowns, name)? {
                 brief.correct(concept, &near, numbers(&near)?);
             }
@@ -230,6 +234,15 @@ pub(crate) struct Correction {
 const REACH: f64 = 0.4;
 
 impl Corrections {
+    /// The part with a better mass that a line of the mass list belongs to.
+    pub(crate) fn better_mass_for(&self, line: &str) -> Option<&str> {
+        let mut numbers = self.0.iter().flat_map(|check| &check.numbers);
+        numbers.find_map(|number| match &number.quantity {
+            Quantity::Mass(part) if covers(part, line) => Some(&**part),
+            _ => None,
+        })
+    }
+
     /// Moves a constant that is not common to all concepts. `properties` and `models` still
     /// have the old value. A design of a concept that `affects` leaves out keeps it, because
     /// an error in one airfoil says nothing about a design with another.

@@ -3,7 +3,7 @@
 use std::f64::consts::PI;
 
 use crate::Scalar;
-use crate::aero::half_thickness;
+use crate::aero::Airfoil;
 use crate::loads::{larger, smaller};
 use crate::material::Solid;
 use crate::structure::Spar;
@@ -102,10 +102,13 @@ impl SizedSkin {
 
     /// Second moment of area of both sides around the chord line, for a chord and an airfoil
     /// thickness of one.
-    pub(super) fn second_moment<T: Scalar>(&self, skin_thickness: T) -> T {
+    pub(super) fn second_moment<T: Scalar>(&self, airfoil: &Airfoil, skin_thickness: T) -> T {
         const STRIPS: u32 = 40;
         let width = self.coverage / f64::from(STRIPS);
-        let square = |strip: u32| half_thickness((f64::from(strip) + 0.5) * width).powi(2);
+        let square = |strip: u32| {
+            let height = airfoil.half_thickness((f64::from(strip) + 0.5) * width);
+            height * height
+        };
         skin_thickness * (2.0 * width * (0..STRIPS).map(square).sum::<f64>())
     }
 }
@@ -115,6 +118,7 @@ impl SizedSkin {
 pub(super) fn torsion_stiffness<T: Scalar>(
     spar: &Spar,
     skin: &SizedSkin,
+    airfoil: &Airfoil,
     thickness_ratio: T,
     skin_thickness: T,
 ) -> T {
@@ -124,11 +128,11 @@ pub(super) fn torsion_stiffness<T: Scalar>(
     let (mut area, mut length) = (T::from(0.0), T::from(0.0));
     for piece in 0..PIECES {
         let (front, rear) = (place(piece), place(piece + 1));
-        let heights = [front, rear].map(|x| thickness_ratio * half_thickness(x));
+        let heights = [front, rear].map(|x| thickness_ratio * airfoil.half_thickness(x));
         area += (heights[0] + heights[1]) * (rear - front);
         length += ((heights[1] - heights[0]).powi(2) + (rear - front).powi(2)).sqrt() * 2.0;
     }
-    let web = thickness_ratio * 2.0 * half_thickness(skin.coverage);
+    let web = thickness_ratio * 2.0 * airfoil.half_thickness(skin.coverage);
     let give = length / (skin_thickness * skin.shear_modulus)
         + web / (spar.minimum_web_thickness * spar.web_shear_modulus);
     area.powi(2) * 4.0 / give
@@ -226,7 +230,7 @@ mod tests {
     /// A chord of 0.25 m, 30 mm thick, under 0.2 mm of skin.
     fn section() -> Section<f64> {
         let skin = skin(1.0);
-        let second_moment = skin.second_moment(0.0002);
+        let second_moment = skin.second_moment(&Airfoil::generic(), 0.0002);
         Section::new(&spar(), Some((&skin, second_moment)), 0.25, 0.03)
     }
 
@@ -234,8 +238,10 @@ mod tests {
     /// the chord is 0.137694, and 0.088019 over the first 45%.
     #[test]
     fn the_second_moment_matches_the_exact_integral() {
-        assert!((skin(1.0).second_moment(1.0_f64) / (2.0 * 0.137694) - 1.0).abs() < 1e-3);
-        assert!((skin(0.45).second_moment(1.0_f64) / (2.0 * 0.088019) - 1.0).abs() < 1e-3);
+        for (coverage, integral) in [(1.0, 0.137694), (0.45, 0.088019)] {
+            let found: f64 = skin(coverage).second_moment(&Airfoil::generic(), 1.0);
+            assert!((found / (2.0 * integral) - 1.0).abs() < 1e-3);
+        }
     }
 
     /// Caps of 5 mm2 that are 24 mm apart have 100 GPa * 5e-6 * 0.024^2 / 2 = 144 N m2. The
@@ -312,7 +318,13 @@ mod tests {
     #[test]
     fn a_closed_tube_matches_the_formula_of_bredt() {
         for (coverage, expected) in [(1.0, 10603.0), (0.45, 7285.0)] {
-            let found = torsion_stiffness(&spar(), &skin(coverage), 0.12_f64, 0.0002);
+            let found = torsion_stiffness(
+                &spar(),
+                &skin(coverage),
+                &Airfoil::generic(),
+                0.12_f64,
+                0.0002,
+            );
             assert!((found / expected - 1.0).abs() < 0.01, "{found}");
         }
     }

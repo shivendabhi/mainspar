@@ -1,6 +1,6 @@
-//! The mission of the examples. 2 kg over 100 km in an hour, against a wind of 5 m/s.
+//! The mission of the examples and the unit tests. 2 kg over 100 km in an hour, against a wind of 5 m/s.
 
-use mainspar::aero::{Aerodynamics, Grid};
+use mainspar::aero::{Aerodynamics, Airfoil, Grid};
 use mainspar::corrections::Corrections;
 use mainspar::goal::Goal;
 use mainspar::material::Properties;
@@ -36,6 +36,7 @@ pub fn brief() -> Brief {
             body: BodyStyle::Shell,
             landing_gear: false,
         },
+        airfoil: Airfoil::generic(),
         properties: Properties::standard(),
         avionics: Avionics {
             mass: 0.35,

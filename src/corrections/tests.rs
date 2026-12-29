@@ -4,6 +4,7 @@ use crate::fixtures::{brief, models};
 use crate::goal::Score;
 use crate::material::Bound;
 use crate::parallel::try_in_parallel;
+use crate::structure::{BodyStyle, Style, TailStyle, WingStyle};
 
 fn solved(outcome: &Outcome) -> &Aircraft {
     match outcome {
@@ -172,8 +173,8 @@ fn corrections_lead_to_the_best_aircraft() {
         Ok::<_, SizingError>((gaps.collect::<Vec<_>>(), excesses.fold(0.0, f64::max)))
     })
     .unwrap();
-    for (gaps, miss) in &found {
-        println!("{gaps:7.4?}, misses a requirement by {miss:.4}");
+    for (index, (gaps, miss)) in found.iter().enumerate() {
+        println!("{index}: {gaps:7.4?}, misses a requirement by {miss:.4}");
     }
     let good = |(gaps, miss): &&(Vec<f64>, f64)| gaps.last().unwrap().abs() < 0.01 && *miss < 0.01;
     assert!(found.iter().filter(good).count() >= 8);
@@ -197,7 +198,7 @@ fn a_heavier_body_makes_the_whole_aircraft_heavier() {
     assert!(growth > 0.25);
 }
 
-/// An error in the density of the skin cannot change what a wing weighs that was on a scale.
+/// A builder who builds heavier cannot change what a wing weighs that was on a scale.
 #[test]
 fn a_weighed_part_no_longer_depends_on_the_models() {
     let (concept, models) = (Concept::default(), models());
@@ -223,6 +224,36 @@ fn a_weighed_part_no_longer_depends_on_the_models() {
     weighed.correct(concept, &design, vec![number(mass("wing"), 1.3)]);
     for mass in wing_masses(&weighed) {
         assert!((mass - 1.3).abs() < 1e-12);
+    }
+}
+
+/// Otherwise a better mass for the wing spar would also replace the line with its joints.
+#[test]
+fn a_better_mass_for_one_line_leaves_the_others_alone() {
+    let styles = [
+        (WingStyle::WoodRibs, TailStyle::Film, BodyStyle::WoodFrame),
+        (
+            WingStyle::CarbonSparRibs,
+            TailStyle::Shell,
+            BodyStyle::Shell,
+        ),
+        (WingStyle::Shell, TailStyle::Shell, BodyStyle::Shell),
+    ];
+    for (wing, tail, body) in styles {
+        let mut brief = brief();
+        brief.style = Style {
+            wing,
+            tail,
+            body,
+            ..brief.style
+        };
+        let design = middle(&brief);
+        let aircraft = evaluate(&brief, Concept::default(), &models(), &design).unwrap();
+        let names = || aircraft.masses.items.iter().map(|item| &*item.name.0);
+        for name in names() {
+            let own: Vec<_> = names().filter(|other| covers(name, other)).collect();
+            assert_eq!(own, [name]);
+        }
     }
 }
 
