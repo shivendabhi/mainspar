@@ -173,7 +173,7 @@ def _surface_parts(name, surface, skin, load, max_deflection=None):
     parts = {
         "spar": (spar, 0.0),
         # The skin is cut at a joint, so the joint carries what a spar without skin does.
-        "spar joints": (alone * M["practice.spar_joints"], 0.0),
+        "joints": (alone * M["practice.spar_joints"], 0.0),
         "foam core": (section_area * surface.span * M["foam.density"], 0.17),
         "skin": (wetted_area * skin * M["carbon_laminate.density"], 0.25),
         "hinge closeouts": (surface.span * closeouts, 0.25),
@@ -202,7 +202,7 @@ def _body_items(plane):
     formers = plane.body_length / M["practice.frame_spacing"] + 1
     parts = {
         "body shell": shell,
-        "body shell joints": shell * M["practice.shell_joints"],
+        "body joints": shell * M["practice.shell_joints"],
         "body formers": np.pi * a * b * c.BODY_FULLNESS**2 * formers * plate * 0.6,
         "body wing and gear mounts": 2 * c.BODY_WIDTH**2 * plate,
     }
