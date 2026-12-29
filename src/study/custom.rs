@@ -122,8 +122,9 @@ pub fn custom_airfoil(
     })
 }
 
-/// What speaks against the changed airfoil next to its start. `gain` is the share of the burden that
-/// it saves. `growth` gives the burden with an airfoil on a trial, divided by that of the start.
+/// What speaks against the changed airfoil next to its start. `gain` is the share of the burden
+/// that it saves. `growth` gives the burden with an airfoil on a trial, divided by that of the
+/// start.
 fn doubts(
     start: &Arc<Airfoil>,
     changed: &Arc<Airfoil>,
@@ -229,10 +230,13 @@ fn limits(start: &Airfoil, covered: [(f64, f64); 2], changes: &Changes) -> Optio
     let moment =
         |airfoil: &Airfoil| Some((airfoil.proportions()?[0] * airfoil.moment_per_camber).abs());
     let (from, to) = (moment(start)?, moment(&own)?);
-    let rear = |airfoil| sides(airfoil, 0.95).map(|[upper, lower]| upper - lower);
+    let rear = |airfoil| {
+        let [upper, lower] = sides(airfoil, 0.95);
+        upper - lower
+    };
     let mut all = vec![
         (to - from) / from.max(SMALL_MOMENT) - MOST_MOMENT_GROWTH,
-        LEAST_REAR_THICKNESS - rear(&own)? / rear(start)?,
+        LEAST_REAR_THICKNESS - rear(&own) / rear(start),
     ];
     let proportions = start.proportions()?.into_iter().zip(own.proportions()?);
     for ((from, to), (low, high)) in proportions.zip(covered) {
@@ -240,7 +244,7 @@ fn limits(start: &Airfoil, covered: [(f64, f64); 2], changes: &Changes) -> Optio
     }
     for place in 0..PLACES {
         let x = 0.5 * (1.0 - (PI * (f64::from(place) + 0.5) / f64::from(PLACES)).cos());
-        let (from, to) = (sides(start, x)?, sides(&own, x)?);
+        let (from, to) = (sides(start, x), sides(&own, x));
         for (from, to) in from.into_iter().zip(to) {
             let moved = (to - from) / FARTHEST;
             all.extend([moved - 1.0, -moved - 1.0]);
@@ -261,16 +265,15 @@ fn limits(start: &Airfoil, covered: [(f64, f64); 2], changes: &Changes) -> Optio
 }
 
 /// Heights of both sides of an airfoil with a shape of its own.
-fn sides(airfoil: &Airfoil, x: f64) -> Option<[f64; 2]> {
-    let [camber, thickness_ratio] = airfoil.proportions()?;
-    Some(airfoil.sides(x, camber, thickness_ratio))
+fn sides(airfoil: &Airfoil, x: f64) -> [f64; 2] {
+    let [camber, thickness_ratio] = airfoil.proportions().expect("a shape of its own");
+    airfoil.sides(x, camber, thickness_ratio)
 }
 
 /// Second derivative of both sides.
 fn bends(airfoil: &Airfoil, x: f64) -> [f64; 2] {
     const STEP: f64 = 0.009;
-    let [before, here, after] =
-        [x - STEP, x, x + STEP].map(|x| sides(airfoil, x).unwrap_or_default());
+    let [before, here, after] = [x - STEP, x, x + STEP].map(|x| sides(airfoil, x));
     [0, 1].map(|side| (before[side] - 2.0 * here[side] + after[side]) / STEP.powi(2))
 }
 

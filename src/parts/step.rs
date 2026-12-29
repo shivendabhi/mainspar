@@ -175,14 +175,12 @@ impl File {
 
     /// Between an edge of one section and the same edge of the next, facing away from the solid.
     fn surface(&mut self, edges: [(&Section, &Edge); 2]) -> Id {
-        let rows = edges.map(|(section, edge)| {
-            let control = section.control(edge);
+        let controls = edges.map(|(section, edge)| section.control(edge));
+        let (degree, [counts, knots]) = degree_and_knots(controls[0].len());
+        let [first, second] = controls.map(|control| {
             let row: Vec<_> = control.into_iter().map(|at| self.point(at)).collect();
             list(&row)
         });
-        let count = edges[0].0.control(edges[0].1).len();
-        let (degree, [counts, knots]) = degree_and_knots(count);
-        let [first, second] = rows;
         self.add(format!(
             "B_SPLINE_SURFACE_WITH_KNOTS('',1,{degree},({first},{second}),.UNSPECIFIED.,.F.,.F.,.F.,\
              (2,2),{counts},(0.,1.),{knots},.UNSPECIFIED.)"
