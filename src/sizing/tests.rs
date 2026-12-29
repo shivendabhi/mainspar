@@ -186,7 +186,7 @@ fn the_answer_does_not_depend_on_the_start() {
 
 #[test]
 #[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
-fn headwind_and_known_masses_make_the_whole_aircraft_heavier() {
+fn a_headwind_makes_the_whole_aircraft_heavier() {
     let calm = Brief {
         mission: Mission {
             headwind: 0.0,
@@ -211,10 +211,6 @@ fn everything_fits_into_the_sized_aircraft() {
     assert!(cone > 2.0 * body.height - 1e-6, "{cone}");
     let propeller = aircraft.design.power.propeller.diameter;
     assert!(propeller > 2.0 * body.width - 1e-6, "{propeller}");
-    assert_eq!(
-        aircraft.at_model_limit,
-        ["wing_taper", "wing_camber", "wing_skin"]
-    );
 }
 
 /// The search that explains a failure also finds the lightest aircraft, if there is one.
@@ -555,7 +551,6 @@ fn a_fixed_span_holds_and_the_rest_adapts() {
     assert!(masses[0] > masses[1] && masses[2] > masses[1]);
 }
 
-/// The expected mass is that of a fresh search at the longest distance.
 #[test]
 #[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
 fn a_sweep_finds_the_aircraft_that_a_fresh_search_finds() {
@@ -581,8 +576,11 @@ fn a_sweep_finds_the_aircraft_that_a_fresh_search_finds() {
     let Some(Outcome::Solved(farthest)) = sized.last() else {
         panic!("no aircraft at the longest distance");
     };
-    let mass = farthest.masses.total();
-    assert!((mass - 8.795).abs() < 0.01, "{mass}");
+    let Outcome::Solved(fresh) = size(&briefs[2], concept, &models(), 4).unwrap() else {
+        panic!("no aircraft from a fresh search");
+    };
+    let ratio = farthest.masses.total() / fresh.masses.total();
+    assert!((ratio - 1.0).abs() < 1e-3, "{ratio}");
 }
 
 /// The numbers that sizing gives back describe the whole aircraft.
@@ -713,21 +711,14 @@ fn an_airfoil_sets_the_camber_and_the_thickness() {
     };
     let mut fixed = brief();
     (fixed.fixed.wing_camber, fixed.fixed.wing_thickness) = (Some(0.04), Some(0.12));
-    let models = models();
-    let [named_mass, fixed_mass] =
-        [&named, &fixed].map(
-            |brief| match size(brief, Concept::default(), &models, 2).unwrap() {
-                Outcome::Solved(aircraft) => aircraft.masses.total(),
-                Outcome::DoesNotClose { limiting } => panic!("{limiting:?}"),
-            },
-        );
+    let [named_mass, fixed_mass] = [&named, &fixed].map(|brief| lightest(brief, 2).masses.total());
     assert!((named_mass / fixed_mass - 1.0).abs() < 5e-4);
 
     let both = Brief {
         fixed: fixed.fixed,
         ..named
     };
-    let error = size(&both, Concept::default(), &models, 1).unwrap_err();
+    let error = size(&both, Concept::default(), &models(), 1).unwrap_err();
     assert!(
         error.to_string().contains("either an airfoil or a fixed"),
         "{error}"

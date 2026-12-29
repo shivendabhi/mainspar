@@ -173,8 +173,8 @@ fn corrections_lead_to_the_best_aircraft() {
         Ok::<_, SizingError>((gaps.collect::<Vec<_>>(), excesses.fold(0.0, f64::max)))
     })
     .unwrap();
-    for (gaps, miss) in &found {
-        println!("{gaps:7.4?}, misses a requirement by {miss:.4}");
+    for (index, (gaps, miss)) in found.iter().enumerate() {
+        println!("{index}: {gaps:7.4?}, misses a requirement by {miss:.4}");
     }
     let good = |(gaps, miss): &&(Vec<f64>, f64)| gaps.last().unwrap().abs() < 0.01 && *miss < 0.01;
     assert!(found.iter().filter(good).count() >= 8);
@@ -198,7 +198,7 @@ fn a_heavier_body_makes_the_whole_aircraft_heavier() {
     assert!(growth > 0.25);
 }
 
-/// An error in the density of the skin cannot change what a wing weighs that was on a scale.
+/// A builder who builds heavier cannot change what a wing weighs that was on a scale.
 #[test]
 fn a_weighed_part_no_longer_depends_on_the_models() {
     let (concept, models) = (Concept::default(), models());
