@@ -7,7 +7,7 @@ use super::*;
 use crate::aero::Airfoil;
 use crate::corrections::{BetterNumber, Quantity};
 use crate::design::{Lift, Motors, TailShape};
-use crate::fixtures::{brief, models};
+use crate::fixtures::{brief, models, outline, two_parabolas};
 use crate::goal::Score;
 use crate::mass::SourceId;
 use crate::parallel::in_parallel;
@@ -24,17 +24,8 @@ fn entry(name: &str, lift: Lift, motors: Motors) -> Entry {
     }
 }
 
-/// A camber line of two parabolas that meet at `peak`, with the thickness of a NACA airfoil.
 fn airfoil(name: &str, camber: f64, peak: f64, thickness: f64) -> Arc<Airfoil> {
-    let outline: Vec<_> = (-40_i32..=40)
-        .map(|i| {
-            let x = 0.5 * (1.0 - (f64::from(i) * std::f64::consts::PI / 40.0).cos());
-            let from_peak = (x - peak) / if x < peak { peak } else { 1.0 - peak };
-            let half = thickness * Airfoil::generic().half_thickness(x);
-            let side = if i <= 0 { half } else { -half };
-            [x, camber * (1.0 - from_peak * from_peak) + side]
-        })
-        .collect();
+    let outline = outline(40, thickness, two_parabolas(camber, peak));
     Arc::new(Airfoil::from_outline(name, &outline).unwrap())
 }
 

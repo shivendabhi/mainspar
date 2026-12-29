@@ -1,6 +1,6 @@
 //! Lift and drag of one airfoil section, from Bora.
 
-use bora::{AeroInput, AeroScalarResult, KulfanParameters, ModelSize, NeuralFoil, input_index};
+use bora::{AeroInput, AeroScalarResult, ModelSize, NeuralFoil, input_index};
 
 use crate::Scalar;
 use crate::aero::AeroError;
@@ -179,17 +179,8 @@ impl Sections {
 
     /// Bora on the real parts, with the angle of attack in degrees.
     fn run_bora<T: Scalar>(&self, shape: &Shape<T>, reynolds: f64, angle: f64) -> AeroScalarResult {
-        let weights = shape.weights.map(|weight| weight.re());
-        let mut kulfan = KulfanParameters {
-            leading_edge_weight: weights[input_index::LEADING_EDGE_WEIGHT],
-            te_thickness: weights[input_index::TE_THICKNESS],
-            ..KulfanParameters::default()
-        };
-        let (upper, lower) = weights[..16].split_at(8);
-        kulfan.upper_weights.copy_from_slice(upper);
-        kulfan.lower_weights.copy_from_slice(lower);
         self.foil.analyze_scalars_with_gradients(&AeroInput {
-            kulfan,
+            kulfan: shape.kulfan(),
             alpha: angle + shape.turn.re(),
             re: reynolds,
             xtr_upper: self.trial.turbulent_from,

@@ -243,10 +243,11 @@ impl BriefInput {
 impl AirfoilInput {
     fn airfoil(&self) -> PyResult<Airfoil> {
         let own = Airfoil::from_outline(&self.name, &self.outline).map_err(bad_outline)?;
-        Ok(match &self.lift_limit {
-            Some(tested) => own.with_lift_limit(Arc::new(tested.airfoil()?)),
-            None => own,
-        })
+        let Some(tested) = &self.lift_limit else {
+            return Ok(own);
+        };
+        let limited = own.with_lift_limit(Arc::new(tested.airfoil()?));
+        Ok(limited.expect("an outline gives an airfoil a shape of its own"))
     }
 }
 

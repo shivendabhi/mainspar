@@ -115,6 +115,7 @@ mod tests {
     use super::*;
     use crate::aero::Airfoil;
     use crate::aero::lattice::Lattice;
+    use crate::fixtures::outline;
 
     /// Without lift, a very long straight wing has the moment of its airfoil.
     #[test]
@@ -122,14 +123,7 @@ mod tests {
         const STRIPS: usize = 8;
         const CAMBER: f64 = 0.03;
         // Its camber is greatest at 63% of the chord.
-        let outline: Vec<_> = (-40_i32..=40)
-            .map(|i| {
-                let x = 0.5 * (1.0 - (f64::from(i) * std::f64::consts::PI / 40.0).cos());
-                let half = 0.12 * Airfoil::generic().half_thickness(x);
-                let camber = 0.0635 * (x - x.powi(4));
-                [x, camber + if i <= 0 { half } else { -half }]
-            })
-            .collect();
+        let outline = outline(40, 0.12, |x| 0.0635 * (x - x.powi(4)));
         let rear = Airfoil::from_outline("bent at the rear", &outline).unwrap();
         for airfoil in [Airfoil::generic(), rear.into()] {
             let wing = Wing {

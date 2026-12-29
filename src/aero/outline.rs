@@ -26,7 +26,10 @@ pub fn parse_dat(text: &str) -> Result<(String, Vec<Point2>), AeroError> {
         .map(str::trim)
         .find(|line| !line.is_empty() && bora::parse_dat(line).is_err())
         .unwrap_or("unnamed airfoil");
-    let mut points = bora::parse_dat(text).map_err(AeroError::section)?;
+    let mut points = bora::parse_dat(text).map_err(|_| AeroError::Outline {
+        name: name.to_owned(),
+        reason: "has no points".to_owned(),
+    })?;
     let [upper, lower] = points[0];
     if upper.min(lower) >= 2.0 && upper + lower == (points.len() - 1) as f64 {
         points.remove(0);
@@ -43,8 +46,10 @@ pub(super) fn fit(outline: &[Point2]) -> Result<KulfanParameters, String> {
     const WIDEST_GAP: f64 = 0.03;
     /// Of the chord. Published airfoils stay within 0.3%.
     const FARTHEST: f64 = 0.005;
-    /// Of the chord. A symmetric airfoil can have a little less than this.
-    const LEAST_CAMBER: f64 = 0.005;
+    /// Of the chord. An airfoil that bends both ways can dip this far below the chord line.
+    const DEEPEST_DIP: f64 = 0.005;
+    /// Of the chord. The points of a symmetric airfoil can be this far off.
+    const NO_CAMBER: f64 = 0.001;
     if outline.len() < FEWEST {
         return Err(format!("has {} points, and needs {FEWEST}", outline.len()));
     }
@@ -81,7 +86,12 @@ pub(super) fn fit(outline: &[Point2]) -> Result<KulfanParameters, String> {
     let (lowest, highest) = (1..100).map(middle).fold((0.0, 0.0), |(low, high), y| {
         (f64::min(low, y), f64::max(high, y))
     });
-    if -lowest > highest.max(LEAST_CAMBER) {
+    let deepest = if highest < NO_CAMBER {
+        NO_CAMBER
+    } else {
+        highest.max(DEEPEST_DIP)
+    };
+    if -lowest > deepest {
         return Err("is upside down".to_owned());
     }
     for (index, point) in points.iter().enumerate() {
@@ -115,21 +125,11 @@ fn distance([x, y]: &Point2, curve: impl Fn(f64) -> f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fixtures::{outline, two_parabolas};
 
     /// NACA 4412 in the order of the Selig files: from the trailing edge over the top.
     fn naca_4412() -> Vec<Point2> {
-        (-40_i32..=40)
-            .map(|i| {
-                let x = 0.5 * (1.0 - (f64::from(i) * std::f64::consts::PI / 40.0).cos());
-                let camber = if x < 0.4 {
-                    x * (0.8 - x) / 0.16
-                } else {
-                    (0.2 + x * (0.8 - x)) / 0.36
-                };
-                let half = 0.12 * Airfoil::generic().half_thickness(x);
-                [x, 0.04 * camber + if i <= 0 { half } else { -half }]
-            })
-            .collect()
+        outline(40, 0.12, two_parabolas(0.04, 0.4))
     }
 
     fn text(points: &[Point2]) -> String {
@@ -181,7 +181,7 @@ mod tests {
         }
         let mut endless = points.clone();
         endless[3][1] = f64::NAN;
-        for (outline, expected) in [
+        for (broken, expected) in [
             (points[..10].to_vec(), "has 10 points"),
             (points[..60].to_vec(), "does not start and end"),
             (moved, "is not smooth. A point at 50%"),
@@ -189,14 +189,17 @@ mod tests {
             (crossed, "crosses"),
             (endless, "not a number"),
         ] {
-            let error = Airfoil::from_outline("a", &outline)
-                .unwrap_err()
-                .to_string();
+            let error = Airfoil::from_outline("a", &broken).unwrap_err().to_string();
             assert!(error.contains(expected), "{error}");
         }
-        assert!(Airfoil::from_dat("only a name").is_err());
+        let error = Airfoil::from_dat("only a name").unwrap_err();
+        assert!(error.to_string().contains("has no points"), "{error}");
         let upside_down: Vec<_> = points.iter().map(|[x, y]| [*x, -y]).collect();
         let error = Airfoil::from_outline("a", &upside_down).unwrap_err();
+        assert!(error.to_string().contains("upside down"), "{error}");
+        // With so little camber, the lift is wrong only a little. The user still has to know.
+        let slightly = outline(40, 0.12, two_parabolas(-0.004, 0.4));
+        let error = Airfoil::from_outline("a", &slightly).unwrap_err();
         assert!(error.to_string().contains("upside down"), "{error}");
     }
 

@@ -1,6 +1,7 @@
 //! The shape of an airfoil, and what the models need from it.
 
 use std::f64::consts::PI;
+use std::ops::Range;
 use std::sync::{Arc, LazyLock};
 
 use bora::{FittedAirfoil, KulfanParameters, Point2, input_index};
@@ -100,12 +101,13 @@ impl Airfoil {
     }
 
     /// The same airfoil, with no more greatest lift than `tested`, or than the limit of
-    /// `tested` if it has one.
-    pub fn with_lift_limit(self, tested: Arc<Airfoil>) -> Self {
-        Self {
+    /// `tested` if it has one. `None` when one of them has no shape of its own.
+    pub fn with_lift_limit(self, tested: Arc<Airfoil>) -> Option<Self> {
+        self.proportions().and(tested.proportions())?;
+        Some(Self {
             lift_limit: Some(tested.lift_limit.clone().unwrap_or(tested)),
             ..self
-        }
+        })
     }
 
     pub(crate) fn without_lift_limit(self) -> Self {
@@ -141,9 +143,7 @@ impl Airfoil {
 
     /// Heights of the upper and the lower side at a fraction of the chord, divided by chord.
     pub(crate) fn sides(&self, x: f64, camber: f64, thickness_ratio: f64) -> [f64; 2] {
-        let middle = camber * self.curves.camber_line(x);
-        let half = thickness_ratio * self.curves.half_thickness(x);
-        [middle + half, middle - half]
+        self.curves.sides(x, camber, thickness_ratio)
     }
 
     pub fn name(&self) -> &str {
@@ -250,6 +250,12 @@ impl Curves {
         }
     }
 
+    fn sides(&self, x: f64, camber: f64, thickness_ratio: f64) -> [f64; 2] {
+        let middle = camber * self.camber_line(x);
+        let half = thickness_ratio * self.half_thickness(x);
+        [middle + half, middle - half]
+    }
+
     /// Outline from the trailing edge over the top to the trailing edge.
     fn outline(&self, camber: f64, thickness_ratio: f64, flap: Flap) -> Vec<Point2> {
         const PANELS: i32 = 80;
@@ -260,9 +266,8 @@ impl Curves {
             .map(|i| {
                 let angle = PI * f64::from(i) / f64::from(PANELS);
                 let x = 0.5 * (1.0 - angle.cos());
-                let side = if i <= 0 { 1.0 } else { -1.0 };
-                let y =
-                    camber * self.camber_line(x) + side * thickness_ratio * self.half_thickness(x);
+                let [upper, lower] = self.sides(x, camber, thickness_ratio);
+                let y = if i <= 0 { upper } else { lower };
                 let bent = ((x - FLAP_HINGE) / BEND + 0.5).clamp(0.0, 1.0);
                 let turn = match flap {
                     Flap::Up => 0.0,
@@ -332,6 +337,8 @@ pub struct Section<T> {
 
 /// Weights of the shape functions, in the order of Bora's inputs.
 const WEIGHTS: usize = 18;
+const UPPER: Range<usize> = 0..8;
+const LOWER: Range<usize> = 8..16;
 
 /// An airfoil as Bora takes it. Bora wants unit chord with both ends on the axis, and
 /// a deflected flap turns and shortens the line between the ends.
@@ -411,6 +418,20 @@ impl Family {
     }
 }
 
+impl<T: Scalar> Shape<T> {
+    /// The plain weights, sorted the way Bora takes them.
+    pub fn kulfan(&self) -> KulfanParameters {
+        let weights = self.weights.map(|weight| weight.re());
+        let side = |range: Range<usize>| std::array::from_fn(|i| weights[range.start + i]);
+        KulfanParameters {
+            upper_weights: side(UPPER),
+            lower_weights: side(LOWER),
+            leading_edge_weight: weights[input_index::LEADING_EDGE_WEIGHT],
+            te_thickness: weights[input_index::TE_THICKNESS],
+        }
+    }
+}
+
 impl Shape<f64> {
     fn fit(outline: &[Point2]) -> Result<Self, AeroError> {
         let fitted = FittedAirfoil::from_coordinates(outline).map_err(AeroError::section)?;
@@ -421,8 +442,8 @@ impl Shape<f64> {
             te_thickness,
         } = fitted.kulfan;
         let mut weights = [0.0; WEIGHTS];
-        weights[..8].copy_from_slice(&upper_weights);
-        weights[8..16].copy_from_slice(&lower_weights);
+        weights[UPPER].copy_from_slice(&upper_weights);
+        weights[LOWER].copy_from_slice(&lower_weights);
         weights[input_index::LEADING_EDGE_WEIGHT] = leading_edge_weight;
         weights[input_index::TE_THICKNESS] = te_thickness;
         Ok(Self {

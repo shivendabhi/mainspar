@@ -72,7 +72,7 @@ pub fn custom_airfoil(
     let reshaped = |changes: &[f64]| -> Option<Arc<Airfoil>> {
         let name = format!("{} changed", start.name());
         let own = start.reshaped(&name, changes.try_into().ok()?)?.ok()?;
-        Some(Arc::new(own.with_lift_limit(start.clone())))
+        Some(Arc::new(own.with_lift_limit(start.clone())?))
     };
     let size_near = |airfoil: &Arc<Airfoil>| -> Option<Aircraft> {
         let brief = with(airfoil);
@@ -271,19 +271,13 @@ fn waves(airfoil: &Airfoil) -> [usize; 2] {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fixtures::outline;
 
     /// Each limit has a change that breaks it. The numbers are changes of the camber line at
     /// four places from the front to the rear, and then of half the thickness.
     #[test]
     fn a_change_can_break_each_limit() {
-        let x = |i: i32| 0.5 * (1.0 - (f64::from(i) * PI / 40.0).cos());
-        let points: Vec<_> = (-40..=40)
-            .map(|i| {
-                let half = 0.1 * Airfoil::generic().sides(x(i), 0.0, 1.0)[0];
-                let side = if i <= 0 { half } else { -half };
-                [x(i), 0.12 * x(i) * (1.0 - x(i)) + side]
-            })
-            .collect();
+        let points = outline(40, 0.1, |x| 0.12 * x * (1.0 - x));
         let start = Airfoil::from_outline("start", &points).unwrap();
         let [camber, thickness] = start.proportions().unwrap();
         let wide = [(0.0, 1.0); 2];
