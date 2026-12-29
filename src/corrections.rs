@@ -86,8 +86,8 @@ impl Corrections {
     ///
     /// The design is an aircraft from sizing, or one near it. The models then agree exactly
     /// with the numbers of the last design. The designs before it tell how a correction
-    /// changes with the dimensions, by a factor of 1.5 at most. To say how it changes with the wing span, for example,
-    /// first give numbers for the same aircraft with a shorter wing.
+    /// changes with the dimensions, by a factor of 1.5 at most. To say how it changes with the
+    /// wing span, for example, first give numbers for the same aircraft with a shorter wing.
     ///
     /// A correction also applies to other concepts, unless they do not have the part.
     pub fn add(
@@ -145,8 +145,8 @@ pub struct Refined {
 ///
 /// `numbers` gives the better numbers for a design. Each round asks for them once for the
 /// aircraft, and once for a slightly different value of each dimension in `along`, such as
-/// `wing_span`. That tells how a correction changes with the dimension. Without it, the
-/// aircraft that stays the same need not be the best one.
+/// `wing_span`, that the brief leaves open. That tells how a correction changes with the
+/// dimension. Without it, the aircraft that stays the same need not be the best one.
 pub fn refine<E: From<SizingError>>(
     brief: &Brief,
     concept: Concept,
@@ -172,7 +172,11 @@ pub fn refine<E: From<SizingError>>(
             break;
         }
         last = Some(aircraft.log_burden);
+        let given = brief.given();
         for name in along {
+            if given.get(name).is_some_and(Option::is_some) {
+                continue;
+            }
             if let Some(near) = beside(&brief, concept, models, &aircraft.unknowns, name)? {
                 brief.correct(concept, &near, numbers(&near)?);
             }

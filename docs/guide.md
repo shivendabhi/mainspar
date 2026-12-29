@@ -380,7 +380,7 @@ def better(design):
 rounds, corrected = study.refine(concept, better, source="my program")
 ```
 
-`design` is a dictionary like `best.unknowns`. In each round, `refine` also asks for the numbers of a few neighbours with a slightly different wing span, chord, thickness, and airspeed. They show how the correction changes with each dimension, and without them the rounds can settle on the wrong aircraft. Use `along` to choose other dimensions.
+`design` is a dictionary like `best.unknowns`. In each round, `refine` also asks for the numbers of a few neighbours with a slightly different wing span, chord, thickness, and airspeed. It leaves out a dimension that you or the airfoil already set. The neighbours show how the correction changes with each dimension, and without them the rounds can settle on the wrong aircraft. Use `along` to choose other dimensions.
 
 [`compare/calculix/refine.py`](../compare/calculix/README.md) is an example that you can run. It corrects the stiffness of a wing with a finite element program.
 
