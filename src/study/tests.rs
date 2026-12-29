@@ -71,6 +71,26 @@ fn airfoils_tie_lose_or_are_not_judged() {
     assert!(outside.contains("wing_camber"), "{outside}");
 }
 
+/// The generic airfoil has to be at least 12% thick with flaps, because the model is not sure
+/// about thinner ones.
+#[test]
+#[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
+fn a_thin_airfoil_can_have_flaps() {
+    let thin = airfoil("thin", 0.035, 0.4, 0.10);
+    let concept = Concept {
+        lift: Lift::Flapped,
+        ..Concept::default()
+    };
+    let study = airfoils(&brief(), concept, &models(), &[thin], 2).unwrap();
+    println!("{:?}", study.not_judged);
+    assert!(
+        study
+            .not_judged
+            .iter()
+            .all(|(_, why)| !why.contains("wing_thickness"))
+    );
+}
+
 /// The model is sure of these airfoils, so the mission is at fault.
 #[test]
 #[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
