@@ -34,8 +34,9 @@ Start with `src/sizing/problem.rs`. Its function `evaluate` takes one aircraft t
 | `src/sizing/search.rs` | The search for the best aircraft |
 | `src/goal.rs` | What makes one aircraft better than another |
 | `src/steps.rs` | An aircraft one decision at a time |
-| `src/study.rs` | The comparison of concepts, the ranges, and the sensitivities |
+| `src/study.rs` | The comparison of concepts and of airfoils, the ranges, and the sensitivities |
 | `src/corrections.rs` | Better numbers that correct the models |
+| `src/parts.rs` | The wing as solids, and the STEP file |
 | `src/aero/`, `src/power/`, `src/structure/` | The models |
 | `python/` | The Python package. `python/src/lib.rs` connects it to the Rust library |
 | `data/` | The numbers that the models read, and the published aircraft that the tests use |

@@ -8,6 +8,8 @@ With mainspar you can:
 
 - compare concepts, and see whether the difference between them is larger than what you do not know yet
 - work from the range equation to a finished aircraft one decision at a time, and keep the reason for each decision
+- choose an airfoil by the whole aircraft that it gives, and change it a little to suit that aircraft
+- turn the wing into parts, and open them in a CAD program
 - look for the lightest aircraft, or for the highest value of a formula that you write
 - hold any dimension at a value you choose, and size the rest around it
 - find out which inputs matter most, before you spend time on a test

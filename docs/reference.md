@@ -4,7 +4,7 @@ This page lists every input and result of the Python package. All quantities are
 
 **Inputs:** [Study](#study), [Mission](#mission), [Concept](#concept), [Style](#style), [Airfoil](#airfoil), [Avionics](#avionics), [Rules](#rules), [Score](#score)
 
-**Results:** [Result](#result), [AirfoilResult](#airfoilresult), [CustomAirfoil](#customairfoil), [Aircraft](#aircraft), [Requirement](#requirement), [Steps](#steps), [Sensitivity](#sensitivity)
+**Results:** [Result](#result), [AirfoilResult](#airfoilresult), [CustomAirfoil](#customairfoil), [Aircraft](#aircraft), [Built](#built), [Requirement](#requirement), [Steps](#steps), [Sensitivity](#sensitivity)
 
 The Rust types have the same fields under the same names, except where a section says otherwise.
 
@@ -35,6 +35,7 @@ A study is a mission, and how to size an aircraft for it.
 | `airfoils(concept, candidates)` | An [`AirfoilResult`](#airfoilresult) that compares a list of [`Airfoil`](#airfoil), and the NACA four-digit airfoil |
 | `custom_airfoil(concept, rivals=())` | A [`CustomAirfoil`](#customairfoil), which changes the airfoil of the study a little |
 | `evaluate(concept, design)` | The [`Aircraft`](#aircraft) with the dimensions `design` on this mission, whether or not it meets the requirements |
+| `build(concept, aircraft, rounds=6)` | A [`Built`](#built), the aircraft again with a wing of real parts |
 | `steps(concept, guesses=None)` | The [`Steps`](#steps) to an aircraft |
 | `sensitivities(concept, aircraft)` | A list of [`Sensitivity`](#sensitivity), with the largest change for 1% first. `None` when the result does not change smoothly |
 | `corrected(concept, design, numbers, source="")` | A new study, with the models corrected by `numbers` for `design` |
@@ -330,6 +331,29 @@ Sizing finds these numbers, and every other dimension follows from them. You can
 ### NoAircraft
 
 You get a `NoAircraft` when no aircraft of the concept flies the mission. Its field `limiting` lists each [`Requirement`](#requirement) that the closest aircraft misses. The list is empty when the search found no aircraft at all.
+
+## Built
+
+`Study.build` returns a `Built`. Its `aircraft` is an [`Aircraft`](#aircraft) with the masses of the parts, and its `wing` is a `WingParts`:
+
+| Field | Meaning |
+|---|---|
+| `parts` | A list of `WingPart`, one for each solid |
+| `masses` | Dictionary with the mass in kg of each line of `Aircraft.masses` that has parts |
+| `caps` | The width and the height of a spar cap at five values of `distance` from the middle of the wing, all in metres. The edges are straight from one to the next |
+| `web_thicknesses` | Thickness of the web between each two of these places in metres, laminate and core together |
+| `ribs` | Number of ribs, with one in the middle of the wing |
+| `rib_spacing` | From the middle of one rib to the middle of the next, in metres. `None` for a wing without ribs |
+
+`write(path)` writes the solids to a STEP file in millimetres.
+
+A `WingPart` has a `name`, the `line` of the mass list that it belongs to, a `mass`, a `volume` in cubic metres, and its `centre` of gravity in metres from the nose (aft, right, and up).
+
+The skin has a whole number of layers. A layer is 0.12 mm in a shell and 0.12 mm on each face of a nose box, and balsa comes in steps of 0.8 mm. `build` tries the skins from stock on both sides of the one that sizing chose, and keeps the better aircraft. To choose the skin yourself, set `wing_skin` in `Study.fixed`.
+
+`build` raises a `ValueError` when a part does not fit into the wing, or when no aircraft with a skin from stock flies the mission.
+
+In Rust, the function is `parts::build`, and `WingParts::step` returns the text of the file.
 
 ## Requirement
 

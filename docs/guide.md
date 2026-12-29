@@ -6,6 +6,7 @@ This guide builds one study in Python and then puts questions to it. Read the fi
 - [Why does it look like that?](#arrive-at-an-aircraft-step-by-step)
 - [What if I change a dimension or the mission?](#try-other-values)
 - [Which airfoil should the wing have?](#choose-an-airfoil)
+- [What do I cut and lay up for the wing?](#turn-the-wing-into-parts)
 - [What if the lightest aircraft is not what I want?](#size-for-a-score)
 - [Which inputs matter most?](#find-out-what-matters)
 - [What if I have a measurement?](#use-better-numbers)
@@ -274,6 +275,37 @@ else:
 ```
 
 Most published airfoils are hard to beat, so `against` often has a reason to keep the one that you have. A new shape has no wind tunnel test. Build a short piece of the wing or run a second program before you rely on it.
+
+## Turn the wing into parts
+
+Sizing works with any skin thickness and with a number of ribs that need not be whole. `build` turns the wing of an aircraft into parts that you can make. It takes the skin and the web from stock, gives each spar cap a width and a height, and puts the ribs at equal distances. Then it sizes the aircraft again with the masses of these parts.
+
+```python
+built = study.build(concept, best)
+
+print(f"{best.takeoff_mass:.3f} kg before, {built.aircraft.takeoff_mass:.3f} kg with real parts")
+for line, mass in built.wing.masses.items():
+    print(f"{line:16}{mass * 1000:7.1f} g")
+print(f"{built.wing.ribs} ribs, {built.wing.rib_spacing * 1000:.1f} mm apart")
+```
+
+```
+2.370 kg before, 2.374 kg with real parts
+wing spar          29.2 g
+wing nose box     184.2 g
+wing ribs          18.0 g
+25 ribs, 70.4 mm apart
+```
+
+`built.aircraft` meets every requirement of the study with these parts. Its span and chord can differ a little from those of `best`, so work with `built.aircraft` from here on.
+
+`write` saves every part as a solid in a STEP file, which most CAD programs open:
+
+```python
+built.wing.write("wing.step")
+```
+
+The wing in the file has the [shape to build](#get-the-shape-to-build), with its washout and its lower tips. The file has the caps, the web, the skin, the ribs, and the foam cores. You add the covering, the leading and trailing edges, the ailerons, and the joints yourself.
 
 ## Size for a score
 
