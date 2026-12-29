@@ -7,6 +7,7 @@ use serde::Serialize;
 use super::{Entry, Solved};
 use crate::aero::{Airfoil, Trial};
 use crate::design::Concept;
+use crate::optimize::TOLERANCE;
 use crate::parallel::try_in_parallel;
 use crate::sizing::{Aircraft, Brief, Found, Models, Problem, Requirement, SizingError};
 
@@ -49,7 +50,8 @@ pub struct Tie {
     pub merit_when_rough: Option<f64>,
 }
 
-/// The mean lift coefficient and Reynolds number of the wing in one part of the flight.
+/// The mean lift coefficient and Reynolds number of the wing in one part of the flight. Away from
+/// the stall, the lift includes the little that the tail makes.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct WingPoint {
     pub name: &'static str,
@@ -127,13 +129,6 @@ fn judge(
 ) -> Result<Verdict, SizingError> {
     /// Smaller gains, as a share of the burden, do not count.
     const SMALLEST_GAIN: f64 = 0.01;
-    let trusting = on_trial(
-        models,
-        Trial {
-            lowest_confidence: 0.0,
-            ..Trial::default()
-        },
-    );
     let problem = match Problem::new(brief, concept, models) {
         // The generic airfoil comes first, so any other number is an error before this.
         Err(error @ SizingError::FixedOutOfRange { .. })
@@ -143,10 +138,15 @@ fn judge(
         }
         problem => problem?,
     };
-    let trusting = Problem::new(brief, concept, &trusting)?;
+    let trust = Trial {
+        lowest_confidence: 0.0,
+        ..Trial::default()
+    };
+    let (trusting_brief, trusting_models) = on_trial(brief, models, trust)?;
+    let trusting = Problem::new(&trusting_brief, concept, &trusting_models)?;
     let solved = |x: Vec<f64>| {
         let aircraft = problem.aircraft(&x)?;
-        Ok::<_, SizingError>(Solved {
+        Ok::<_, SizingError>(Box::new(Solved {
             entry: Entry {
                 name: brief.airfoil.name().to_owned(),
                 concept,
@@ -154,44 +154,55 @@ fn judge(
             burden: aircraft.burden(),
             aircraft,
             x,
-        })
+        }))
     };
-    let (first, second) = match problem.search(starts) {
-        Ok(Found::Best(x)) => {
+    let look = |problem: &Problem| match problem.search(starts) {
+        // Nowhere to start from, so nothing is known to be in the way.
+        Err(SizingError::NoStart(_)) => Ok(Found::Nothing {
+            limiting: vec![],
+            closest: None,
+        }),
+        found => found,
+    };
+    let (first, second) = match look(&problem)? {
+        Found::Best(x) => {
             let second = trusting.search_near(&x).map(|best| best.x);
-            (Ok(solved(x)?), second)
+            (Some(solved(x)?), second)
         }
-        first @ (Ok(Found::Nothing { .. }) | Err(SizingError::NoStart(_))) => {
-            let second = match trusting.search(starts) {
-                Ok(Found::Best(x)) => Some(x),
-                Ok(Found::Nothing { .. }) => None,
-                Err(SizingError::NoStart(reason)) => {
-                    return Ok(Verdict::NotJudged(reason.to_string()));
-                }
-                Err(error) => return Err(error),
-            };
-            let limiting = match first {
-                Ok(Found::Nothing { limiting, .. }) => limiting,
-                _ => vec![],
-            };
-            (Err(limiting), second)
-        }
-        Err(error) => return Err(error),
+        Found::Nothing { limiting, .. } => match look(&trusting)? {
+            Found::Best(x) => (None, Some(x)),
+            Found::Nothing { limiting: more, .. } => {
+                let limiting = if limiting.is_empty() { more } else { limiting };
+                return Ok(if limiting.is_empty() {
+                    Verdict::NotJudged("the search found no aircraft, and not why".to_owned())
+                } else {
+                    Verdict::Fails(limiting)
+                });
+            }
+        },
     };
-    let Some(x) = second else {
-        return Ok(match first {
-            Ok(first) => Verdict::Flies(Box::new(first)),
-            Err(limiting) => Verdict::Fails(limiting),
-        });
-    };
-    let burden = trusting.aircraft(&x)?.burden();
-    Ok(match (first, solved(x)) {
-        (Ok(first), _) if first.burden <= burden * (1.0 + SMALLEST_GAIN) => {
-            Verdict::Flies(Box::new(first))
+    let better = match second {
+        Some(x) => {
+            let burden = trusting.aircraft(&x)?.burden();
+            let known = first.as_ref().map_or(f64::INFINITY, |first| first.burden);
+            (known > burden * (1.0 + SMALLEST_GAIN)).then_some(x)
         }
-        (_, Ok(second)) => Verdict::Flies(Box::new(second)),
-        (_, Err(reason)) => Verdict::NotJudged(reason.to_string()),
+        None => None,
+    };
+    Ok(match (better, first) {
+        (None, Some(first)) => Verdict::Flies(first),
+        (Some(x), _) => match solved(x) {
+            Ok(second) if second.aircraft.requirements.iter().all(is_met) => Verdict::Flies(second),
+            Ok(_) => Verdict::NotJudged("the model is not sure about its greatest lift".to_owned()),
+            Err(reason) => Verdict::NotJudged(reason.to_string()),
+        },
+        (None, None) => unreachable!("one of the searches found an aircraft"),
     })
+}
+
+/// As the search counts it.
+fn is_met(requirement: &Requirement<f64>) -> bool {
+    requirement.excess <= TOLERANCE
 }
 
 /// What an error of 10% in the drag of the airfoil and one of 10% in its greatest lift are worth
@@ -205,16 +216,16 @@ fn worth_of_errors(best: &Solved, brief: &Brief, models: &Models) -> Result<f64,
         max_lift: 0.9,
         ..Trial::default()
     };
-    let [drag, lift] =
-        [more_drag, less_lift].map(|trial| best.burden_with(brief, &on_trial(models, trial)));
-    Ok((drag? / best.burden - 1.0).hypot(lift? / best.burden - 1.0))
+    let growth = |trial| {
+        burden_on_trial(best, brief, models, trial).map(|burden| burden / best.burden - 1.0)
+    };
+    Ok(growth(more_drag)?.hypot(growth(less_lift)?))
 }
 
 fn tie(own: &Solved, brief: &Brief, models: &Models) -> Result<Tie, SizingError> {
-    let merit = |trial| match own.burden_with(brief, &on_trial(models, trial)) {
-        Ok(burden) if burden.is_finite() => Ok(Some(brief.goal.convert(burden))),
-        Ok(_) | Err(SizingError::NoStart(_)) => Ok(None),
-        Err(error) => Err(error),
+    let merit = |trial| {
+        let burden = burden_on_trial(own, brief, models, trial)?;
+        Ok::<_, SizingError>(burden.is_finite().then(|| brief.goal.convert(burden)))
     };
     Ok(Tie {
         merit_at_low_reynolds: merit(Trial {
@@ -228,11 +239,30 @@ fn tie(own: &Solved, brief: &Brief, models: &Models) -> Result<Tie, SizingError>
     })
 }
 
-fn on_trial(models: &Models, trial: Trial) -> Models {
-    Models {
+/// Burden when the design adapts to the trial, or infinity when no aircraft flies.
+fn burden_on_trial(
+    own: &Solved,
+    brief: &Brief,
+    models: &Models,
+    trial: Trial,
+) -> Result<f64, SizingError> {
+    let (brief, models) = on_trial(brief, models, trial)?;
+    match own.burden_with(&brief, &models) {
+        Err(SizingError::NoStart(_)) => Ok(f64::INFINITY),
+        burden => burden,
+    }
+}
+
+/// The better numbers of the brief stay compared with the models as they are. Otherwise a
+/// correction of the drag would take the trial back out.
+fn on_trial(brief: &Brief, models: &Models, trial: Trial) -> Result<(Brief, Models), SizingError> {
+    let mut brief = brief.clone();
+    (brief.corrections).shift(&brief.properties, models, |_| false, |_, _| Ok(()))?;
+    let models = Models {
         aerodynamics: models.aerodynamics.on_trial(trial),
         power: models.power.clone(),
-    }
+    };
+    Ok((brief, models))
 }
 
 /// The climb has the airspeed and the lift of the cruise.

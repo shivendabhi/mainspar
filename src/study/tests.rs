@@ -71,6 +71,34 @@ fn airfoils_tie_lose_or_are_not_judged() {
     assert!(outside.contains("wing_camber"), "{outside}");
 }
 
+/// Better numbers that agree with the models change nothing, and must not cancel the trials.
+#[test]
+#[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
+fn better_numbers_leave_the_ties_alone() {
+    let (mut brief, models, concept) = (brief(), models(), Concept::default());
+    let candidates = [airfoil("close", 0.024, 0.4, 0.092)];
+    let before = airfoils(&brief, concept, &models, &candidates, 2).unwrap();
+    let aircraft = &before.ranked[0].aircraft;
+    let number = |quantity, value| BetterNumber {
+        quantity,
+        value,
+        source: SourceId("the same model".to_owned()),
+    };
+    let numbers = vec![
+        number(Quantity::Drag, aircraft.performance.drag.total()),
+        number(Quantity::StallLift, aircraft.performance.stall.lift()),
+    ];
+    let own = brief.clone();
+    (brief.corrections).add(&own, concept, &aircraft.unknowns, numbers);
+    let after = airfoils(&brief, concept, &models, &candidates, 2).unwrap();
+    for (before, after) in before.ranked.iter().zip(&after.ranked) {
+        let [before, after] = [before, after].map(|own| own.tie.unwrap().merit_when_rough.unwrap());
+        println!("{before} {after}");
+        assert!((before / after - 1.0).abs() < 1e-3);
+    }
+    assert_eq!(after.ranked.len(), 2);
+}
+
 /// The generic airfoil has to be at least 12% thick with flaps, because the model is not sure
 /// about thinner ones.
 #[test]

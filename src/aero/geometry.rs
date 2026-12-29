@@ -116,36 +116,47 @@ mod tests {
     use crate::aero::Airfoil;
     use crate::aero::lattice::Lattice;
 
-    /// Without lift, a very long straight wing has the moment of its airfoil. Thin airfoil theory
-    /// puts the angle without lift at -1.038 degrees for each percent of camber.
+    /// Without lift, a very long straight wing has the moment of its airfoil.
     #[test]
     fn the_lattice_has_the_moment_of_the_airfoil() {
         const STRIPS: usize = 8;
         const CAMBER: f64 = 0.03;
-        let wing = Wing {
-            surface: Surface {
-                span: 30.0,
-                root_chord: 0.3,
-                tip_chord: 0.3,
-                thickness_ratio: 0.12,
-            },
-            airfoil: Airfoil::generic(),
-            x: 0.0,
-            camber: CAMBER,
-            washout: 0.0,
-            skin: 0.0,
-        };
-        // The lattice stops short of the tips.
-        let area = wing.surface.area() * strip_edge(STRIPS, STRIPS);
-        let expected = CAMBER * wing.airfoil.moment_per_camber * wing.surface.root_chord;
-        for panels in [4, 8] {
-            let sheet = wing_sheet(&wing, [panels, STRIPS], None);
-            let mut lattice = Lattice::new(vec![sheet]).unwrap();
-            let flow = lattice.solve(-1.038_f64.to_radians() * 100.0 * CAMBER);
-            let (force, moment) = flow.unwrap().totals();
-            assert!((force.z / area).abs() < 0.005, "{}", force.z / area);
-            let share = moment.y / area / expected;
-            assert!((share - 1.0).abs() < 0.01, "{panels} panels: {share}");
+        // Its camber is greatest at 63% of the chord.
+        let outline: Vec<_> = (-40_i32..=40)
+            .map(|i| {
+                let x = 0.5 * (1.0 - (f64::from(i) * std::f64::consts::PI / 40.0).cos());
+                let half = 0.12 * Airfoil::generic().half_thickness(x);
+                let camber = 0.0635 * (x - x.powi(4));
+                [x, camber + if i <= 0 { half } else { -half }]
+            })
+            .collect();
+        let rear = Airfoil::from_outline("bent at the rear", &outline).unwrap();
+        for airfoil in [Airfoil::generic(), rear.into()] {
+            let wing = Wing {
+                surface: Surface {
+                    span: 30.0,
+                    root_chord: 0.3,
+                    tip_chord: 0.3,
+                    thickness_ratio: 0.12,
+                },
+                airfoil,
+                x: 0.0,
+                camber: CAMBER,
+                washout: 0.0,
+                skin: 0.0,
+            };
+            // The lattice stops short of the tips.
+            let area = wing.surface.area() * strip_edge(STRIPS, STRIPS);
+            let expected = CAMBER * wing.airfoil.moment_per_camber * wing.surface.root_chord;
+            for panels in [4, 8] {
+                let sheet = wing_sheet(&wing, [panels, STRIPS], None);
+                let mut lattice = Lattice::new(vec![sheet]).unwrap();
+                let flow = lattice.solve(CAMBER * wing.airfoil.zero_lift).unwrap();
+                let (force, moment) = flow.totals();
+                assert!((force.z / area).abs() < 0.005, "{}", force.z / area);
+                let share = moment.y / area / expected;
+                assert!((share - 1.0).abs() < 0.01, "{panels} panels: {share}");
+            }
         }
     }
 

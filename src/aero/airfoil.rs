@@ -31,7 +31,7 @@ pub struct Airfoil {
     /// Area of the section, divided by thickness times chord.
     pub(crate) fullness: f64,
     /// Angle of attack without lift for each unit of camber, in radians.
-    zero_lift: f64,
+    pub(super) zero_lift: f64,
     clean: Family,
     flapped: Family,
 }

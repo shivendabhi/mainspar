@@ -9,8 +9,9 @@ impl Airfoil {
     /// One airfoil from the text of a coordinate file, as the collections of the University of
     /// Illinois and others have them.
     ///
-    /// The first line that is not a point is the name. The points go around the outline, or along
-    /// one side and then along the other.
+    /// The first line that is not a point is the name. The points go around the outline. After a
+    /// line with the number of points on each side, they go along one side from the front, and then
+    /// along the other.
     pub fn from_dat(text: &str) -> Result<Self, AeroError> {
         let (name, outline) = parse_dat(text)?;
         Self::from_outline(&name, &outline)
@@ -20,15 +21,14 @@ impl Airfoil {
 /// The name and the points in a coordinate file.
 pub fn parse_dat(text: &str) -> Result<(String, Vec<Point2>), AeroError> {
     let name = text
+        .trim_start_matches('\u{feff}')
         .lines()
         .map(str::trim)
-        .find(|line| line.contains(char::is_alphabetic))
+        .find(|line| !line.is_empty() && bora::parse_dat(line).is_err())
         .unwrap_or("unnamed airfoil");
     let mut points = bora::parse_dat(text).map_err(AeroError::section)?;
-    // Some files give the number of points on each side first, and then both sides from the
-    // front to the rear.
     let [upper, lower] = points[0];
-    if upper >= 2.0 && upper + lower == (points.len() - 1) as f64 {
+    if upper.min(lower) >= 2.0 && upper + lower == (points.len() - 1) as f64 {
         points.remove(0);
         points[..upper as usize].reverse();
     }
@@ -43,6 +43,8 @@ pub(super) fn fit(outline: &[Point2]) -> Result<KulfanParameters, String> {
     const WIDEST_GAP: f64 = 0.03;
     /// Of the chord. Published airfoils stay within 0.3%.
     const FARTHEST: f64 = 0.005;
+    /// Of the chord. A symmetric airfoil can have a little less than this.
+    const LEAST_CAMBER: f64 = 0.005;
     if outline.len() < FEWEST {
         return Err(format!("has {} points, and needs {FEWEST}", outline.len()));
     }
@@ -74,6 +76,13 @@ pub(super) fn fit(outline: &[Point2]) -> Result<KulfanParameters, String> {
     let kulfan = fit_kulfan_parameters(&points).map_err(|error| error.to_string())?;
     if (1..100).any(|i| middle_and_half(&kulfan, f64::from(i) / 100.0)[1] <= 0.0) {
         return Err("has an upper side that crosses the lower side".to_owned());
+    }
+    let middle = |i: u32| middle_and_half(&kulfan, f64::from(i) / 100.0)[0];
+    let (lowest, highest) = (1..100).map(middle).fold((0.0, 0.0), |(low, high), y| {
+        (f64::min(low, y), f64::max(high, y))
+    });
+    if -lowest > highest.max(LEAST_CAMBER) {
+        return Err("is upside down".to_owned());
     }
     for (index, point) in points.iter().enumerate() {
         let side = if index <= nose { 1.0 } else { -1.0 };
@@ -186,5 +195,16 @@ mod tests {
             assert!(error.contains(expected), "{error}");
         }
         assert!(Airfoil::from_dat("only a name").is_err());
+        let upside_down: Vec<_> = points.iter().map(|[x, y]| [*x, -y]).collect();
+        let error = Airfoil::from_outline("a", &upside_down).unwrap_err();
+        assert!(error.to_string().contains("upside down"), "{error}");
+    }
+
+    #[test]
+    fn a_name_can_be_a_number_and_a_point_is_not_a_count() {
+        let points = "100 0\n50 6\n0 0\n".to_owned() + &"50 -6\n".repeat(98);
+        let (name, points) = parse_dat(&format!("\u{feff}4412\n{points}")).unwrap();
+        assert_eq!(name, "4412");
+        assert_eq!((points.len(), points[0]), (101, [100.0, 0.0]));
     }
 }
