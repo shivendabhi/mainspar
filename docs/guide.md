@@ -259,6 +259,22 @@ chosen = replace(study, airfoil=Airfoil.read("airfoils/sa7038.dat"))
 best = chosen.size(concept)
 ```
 
+### Change an airfoil
+
+`custom_airfoil` changes the outline of the chosen airfoil a little to suit this one aircraft. It takes a minute or two. Give it the other airfoils that you would use, so that the new shape has to beat them too.
+
+```python
+custom = chosen.custom_airfoil(concept, rivals=[Airfoil.read("airfoils/sd7037.dat")])
+
+print(f"{custom.start_merit:.3f} kg before, {custom.merit:.3f} kg after")
+if custom.against:
+    print("keep the published airfoil:", "; ".join(custom.against))
+else:
+    custom.airfoil.write("custom.dat")
+```
+
+Most published airfoils are hard to beat, so `against` often has a reason to keep the one that you have. A new shape has no wind tunnel test. Build a short piece of the wing or run a second program before you rely on it.
+
 ## Size for a score
 
 The best aircraft is the lightest one, unless you say otherwise. A `Score` is a formula of your own, where more is better. This study looks for the longest flight with a takeoff mass of up to 3 kg:

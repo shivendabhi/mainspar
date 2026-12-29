@@ -4,7 +4,7 @@ This page lists every input and result of the Python package. All quantities are
 
 **Inputs:** [Study](#study), [Mission](#mission), [Concept](#concept), [Style](#style), [Airfoil](#airfoil), [Avionics](#avionics), [Rules](#rules), [Score](#score)
 
-**Results:** [Result](#result), [AirfoilResult](#airfoilresult), [Aircraft](#aircraft), [Requirement](#requirement), [Steps](#steps), [Sensitivity](#sensitivity)
+**Results:** [Result](#result), [AirfoilResult](#airfoilresult), [CustomAirfoil](#customairfoil), [Aircraft](#aircraft), [Requirement](#requirement), [Steps](#steps), [Sensitivity](#sensitivity)
 
 The Rust types have the same fields under the same names, except where a section says otherwise.
 
@@ -33,6 +33,7 @@ A study is a mission, and how to size an aircraft for it.
 | `solve()` | A [`Result`](#result) that compares every concept |
 | `size(concept)` | The best [`Aircraft`](#aircraft), or a [`NoAircraft`](#noaircraft) |
 | `airfoils(concept, candidates)` | An [`AirfoilResult`](#airfoilresult) that compares a list of [`Airfoil`](#airfoil), and the NACA four-digit airfoil |
+| `custom_airfoil(concept, rivals=())` | A [`CustomAirfoil`](#customairfoil), which changes the airfoil of the study a little |
 | `evaluate(concept, design)` | The [`Aircraft`](#aircraft) with the dimensions `design` on this mission, whether or not it meets the requirements |
 | `steps(concept, guesses=None)` | The [`Steps`](#steps) to an aircraft |
 | `sensitivities(concept, aircraft)` | A list of [`Sensitivity`](#sensitivity), with the largest change for 1% first. `None` when the result does not change smoothly |
@@ -101,18 +102,19 @@ The style is how you build. Every concept of a study has the same style.
 
 ## Airfoil
 
-An airfoil is a name and an outline. `Airfoil.read(path)` reads both from a coordinate file.
+An airfoil is a name and an outline. `Airfoil.read(path)` reads both from a coordinate file, and `write(path)` writes one.
 
 | Input | Meaning |
 |---|---|
 | `name` | Name in the results |
 | `outline` | At least 20 points `(x, y)` around the airfoil from the trailing edge, in either direction. The chord line may lie at an angle, and have any length |
+| `lift_limit` | Another `Airfoil`, or `None`. The greatest lift of the wing is never more than with that one. `custom_airfoil` sets it to the airfoil that it started from |
 
 An `Airfoil` also has its `camber` and its `thickness`, both divided by chord. For the wing, the camber can be from 0.02 to 0.05, and the thickness from 0.09 to 0.18. You cannot use an airfoil together with `wing_camber` or `wing_thickness` in `Study.fixed`.
 
 An outline that is open, crosses itself, or is not smooth raises a `ValueError`. A file may list the points around the airfoil, or the number of points on each side and then each side from the front.
 
-In Rust, `aero::Airfoil` has the functions `from_dat` and `from_outline`.
+In Rust, `aero::Airfoil` has the functions `from_dat`, `from_outline`, and `with_lift_limit`.
 
 ## Avionics
 
@@ -230,6 +232,23 @@ In Rust, the type is `study::AirfoilStudy`.
 | `merit_when_rough` | For an airfoil that ties, `merit` when the flow over the wing and tail is turbulent from 5% of the chord, as on a rough or dirty surface |
 
 The last two are `None` for an airfoil that does not tie, and when no aircraft flies the mission under that condition. Below a Reynolds number of 100,000 in cruise, the order of the airfoils means nothing.
+
+## CustomAirfoil
+
+`Study.custom_airfoil` returns a `CustomAirfoil`.
+
+| Field | Meaning |
+|---|---|
+| `airfoil` | The new [`Airfoil`](#airfoil), with the start as its `lift_limit` |
+| `aircraft` | The [`Aircraft`](#aircraft) with it |
+| `merit` | Takeoff mass in kilograms, or the score |
+| `start_merit` | `merit` with the airfoil of the study |
+| `merit_with_predicted_lift` | `merit` with all the greatest lift that the airfoil network predicts for the new shape. `None` when the network is not sure |
+| `against` | List of the reasons to keep the airfoil of the study. Empty when the new shape is worth it |
+
+Drag is a mean over several flight conditions here, so `merit` differs a little from that of `Study.airfoils`. The function raises a `ValueError` when the study has no airfoil, when no aircraft with it flies the mission, or when the models are not sure about it.
+
+In Rust, the function is `study::custom_airfoil`.
 
 ## Aircraft
 

@@ -79,6 +79,17 @@ Airfoils are compared by the whole aircraft and not by one number such as lift o
 
 The network also reports how sure it is. When the search finds a better aircraft only where the network is not sure, the airfoil is not judged.
 
+A network that searches freely finds shapes that are good only in its own eyes. A changed airfoil therefore stays close to one that people have flown and tested:
+
+- No point of the outline moves by more than 0.5% of the chord.
+- The nose keeps its shape, and the sides get no new waves.
+- The rear stays at least 90% as thick, so that you can build it.
+- The pitching moment grows by at most 10%.
+- The greatest lift counts only up to that of the tested airfoil.
+- Drag is the mean of four points around each flight condition, so a shape that is good at a single point gains nothing.
+
+The whole aircraft is sized again for each shape. The new shape is worth it only when it gains more than 15% less airfoil drag would, beats the other airfoils, and still gains with a rough surface.
+
 ### Better numbers
 
 A scale, a wind tunnel, or a slower program knows more about one design than these models do. When you give mainspar such a number, it works out its own number for the same design and takes the ratio of the two. The ratio then multiplies the model for every aircraft that it tries. Afterwards the model agrees with your number and still knows how the quantity changes with the shape.
