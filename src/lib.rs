@@ -12,6 +12,7 @@
 //! - [`study::airfoils`] ranks airfoils for one concept, and [`study::custom_airfoil`] changes
 //!   one a little.
 //! - [`parts::build`] turns the wing into parts, and writes them to a CAD file.
+//!   [`parts::SurfaceParts::tail`] does the parts of the tail.
 //! - [`study::sensitivities`] tells how much each input matters.
 //! - [`corrections::refine`] corrects the models with better numbers for a design.
 //!

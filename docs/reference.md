@@ -353,7 +353,7 @@ The skin has a whole number of layers. A layer is 0.12 mm in a shell and 0.12 mm
 
 `build` raises a `ValueError` when a part does not fit into the wing, when no aircraft with a skin from stock flies the mission, or when the study is corrected with a better mass for the wing or for one of these lines. The parts bring their own masses.
 
-In Rust, the function is `parts::build`, and `WingParts::step` returns the text of the file.
+In Rust, the function is `parts::build`, the types are `SurfaceParts` and `Part`, and `SurfaceParts::step` returns the text of the file. `SurfaceParts::tail` gives the parts of the tail, which Python does not have yet.
 
 ## Requirement
 

@@ -273,7 +273,7 @@ fn wing_edges(properties: &Properties) -> Result<Vec<Strip>, PropertyError> {
     ])
 }
 
-const SHEETING: &str = "sheeting";
+pub(crate) const SHEETING: &str = "sheeting";
 
 fn wood_sheeting(properties: &Properties) -> Result<Skin, PropertyError> {
     Ok(Skin {

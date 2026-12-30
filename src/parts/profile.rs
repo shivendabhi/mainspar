@@ -1,4 +1,4 @@
-//! The outline of the wing at one distance from the root, and what lies inside it.
+//! The outline of a surface at one distance from the root, and what lies inside it.
 
 use std::f64::consts::PI;
 

@@ -14,6 +14,7 @@ pub use boom::{BoomConstruction, boom_slope};
 pub use flex::WingFlex;
 pub use range::mass_range;
 pub use section::{Core, SizedSkin, SkinSupport};
+pub(crate) use style::SHEETING;
 pub use style::{BodyStyle, Style, TailStyle, WingStyle};
 pub(crate) use surface::{FOAM_CORE, RIBS, SPAR};
 pub use surface::{
@@ -129,12 +130,7 @@ fn tail_items<T: Scalar>(
 ) -> Vec<MassItem<T>> {
     let zero = T::from(0.0);
     let component = |name: &str, surface: &Surface<T>, height: T| {
-        let loads = SurfaceLoads {
-            limit: pressure * surface.area(),
-            safety_factor,
-            max_tip_deflection: None,
-            bending_stiffness: T::from(1.0),
-        };
+        let loads = tail_loads(surface, pressure, safety_factor);
         let position = [x, zero, height];
         let parts = surface_items(
             name,
@@ -162,6 +158,31 @@ fn tail_items<T: Scalar>(
         ..item
     }));
     items
+}
+
+fn tail_loads<T: Scalar>(surface: &Surface<T>, pressure: T, safety_factor: f64) -> SurfaceLoads<T> {
+    SurfaceLoads {
+        limit: pressure * surface.area(),
+        safety_factor,
+        max_tip_deflection: None,
+        bending_stiffness: T::from(1.0),
+    }
+}
+
+/// The spar that the mass list counts for a tail surface, from the root to the tip.
+pub(crate) fn tail_spar(
+    surface: &Surface<f64>,
+    construction: &SurfaceConstruction,
+    pressure: f64,
+    safety_factor: f64,
+) -> Vec<SparSection<f64>> {
+    let spar = construction.spar.as_ref().expect("every tail has a spar");
+    let skin = construction.sized_skin.as_ref().map(|skin| {
+        let thickness = construction.stock_skin();
+        (skin, skin.second_moment(&Airfoil::generic(), thickness))
+    });
+    let loads = tail_loads(surface, pressure, safety_factor);
+    surface::SizedSpar::new(spar, skin, surface, loads).sections()
 }
 
 /// The parts of a component and their glue, at the mass that the finished component has.
