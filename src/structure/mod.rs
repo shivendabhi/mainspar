@@ -89,7 +89,7 @@ pub fn mass_list<T: Scalar>(
     let tail_mass: T = tail.iter().map(|item| item.mass).sum();
     items.extend(tail);
 
-    let body = body::body_items(&design.body, &construction.body);
+    let body = body::body_items(&design.body, &construction.body, design.wing.x);
     items.extend(finished("body", body, allowances));
 
     if let Some(boom) = &design.body.boom {

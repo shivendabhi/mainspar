@@ -84,21 +84,29 @@ pub struct Plate {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PlateSize {
-    /// This many plates that fill the largest section, such as a firewall.
+    /// This many plates that fill the largest section, from the end of the nose to the start of
+    /// the cone. The first is a firewall.
     Section(f64),
-    /// As wide as the body, over this share of its length.
+    /// As wide as the body, over this share of its length, from the end of the nose.
     Floor(f64),
     /// This many plates, each as long as the body is wide.
     Square(f64),
 }
 
-/// The lines of the body, before glue.
+/// The lines of the body, before glue. The mounts sit at the wing, at `wing_x`.
 pub(super) fn body_items<T: Scalar>(
     body: &Body<T>,
     construction: &BodyConstruction,
+    wing_x: T,
 ) -> Vec<MassItem<T>> {
-    let position = [body.surface_centre(), T::from(0.0), T::from(0.0)];
-    let item = |part: &str, mass: T| MassItem::calculated(format!("body {part}"), mass, position);
+    let item_at = |part: &str, mass: T, x: T| {
+        MassItem::calculated(
+            format!("body {part}"),
+            mass,
+            [x, T::from(0.0), T::from(0.0)],
+        )
+    };
+    let item = |part: &str, mass: T| item_at(part, mass, body.surface_centre());
     let section = construction.cross_section;
     let perimeter = section.perimeter(body.width, body.height) * body.mean_perimeter();
     let shell = perimeter * body.length * construction.shell.areal_mass;
@@ -122,12 +130,18 @@ pub(super) fn body_items<T: Scalar>(
         items.push(item("formers", mass));
     }
     for plate in &construction.plates {
-        let area = match plate.size {
-            PlateSize::Section(count) => section.area(body.width, body.height) * count,
-            PlateSize::Floor(share) => body.length * body.width * share,
-            PlateSize::Square(count) => body.width * body.width * count,
+        let (area, x) = match plate.size {
+            PlateSize::Section(count) => (
+                section.area(body.width, body.height) * count,
+                (body.nose.length + body.length - body.cone.length) * 0.5,
+            ),
+            PlateSize::Floor(share) => (
+                body.length * body.width * share,
+                body.nose.length + body.length * share * 0.5,
+            ),
+            PlateSize::Square(count) => (body.width * body.width * count, wing_x),
         };
-        items.push(item(plate.name, area * plate.layup.areal_mass));
+        items.push(item_at(plate.name, area * plate.layup.areal_mass, x));
     }
     items
 }
@@ -167,7 +181,7 @@ mod tests {
             plates: vec![],
         };
         // pi * 0.1 m, at 0.8 of the largest perimeter, * 1 m * 0.5 kg/m2
-        let items = body_items(&body, &construction);
+        let items = body_items(&body, &construction, 0.45);
         assert!((items[0].mass - 0.125664).abs() < 1e-5);
         assert!((items[1].mass - 0.0125664).abs() < 1e-6);
         // Trapezoids of 0.15, 0.2, and 0.45 m, around 0.1111, 0.3, and 0.6667 m.
@@ -213,13 +227,18 @@ mod tests {
             0.1 * 2.0,
             0.08 * 2.0,
         ];
-        let items = body_items(&body, &construction);
+        let items = body_items(&body, &construction, 0.45);
         assert_eq!(items.len(), expected.len());
         for (item, want) in items.iter().zip(expected) {
             assert!(
                 (item.mass - want).abs() < 1e-12_f64,
                 "{item:?} is not {want}"
             );
+        }
+        // Between 0.2 and 0.4 m, from 0.2 m to 0.7 m, and at the wing.
+        let places = items[4..].iter().map(|item| item.position[0]);
+        for (x, want) in places.zip([0.3, 0.45, 0.45]) {
+            assert!((x - want).abs() < 1e-12_f64, "{x} is not {want}");
         }
     }
 }
