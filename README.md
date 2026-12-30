@@ -20,10 +20,10 @@ With mainspar you can:
 Which concept should carry 2 kg over 100 km in one hour, against a wind of 5 m/s? `python/examples/deliver.py` compares four of them and prints the takeoff mass of each, with its 90% range:
 
 ```
-Flaps, one motor          6.86 kg, 5.43 to 10.74
-Flaps, two motors         7.13 kg, 5.49 to 11.65
-Plain wing, one motor     7.18 kg, 5.54 to 12.10
-Plain wing, two motors    7.52 kg, 5.63 to 13.33
+Flaps, one motor          7.08 kg, 5.55 to 11.30
+Flaps, two motors         7.38 kg, 5.63 to 12.31
+Plain wing, one motor     7.43 kg, 5.68 to 12.83
+Plain wing, two motors    7.81 kg, 5.78 to 14.20
 Winner: none
 ```
 
