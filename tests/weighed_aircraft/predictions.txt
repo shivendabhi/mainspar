@@ -98,18 +98,18 @@ f92-reliant
   TOTAL                             2613.2  range 1961.0 to 3744.9
 
 gatech-fuel-cell
-  wing                              3264.9
+  wing                              3267.2
   tail                               632.3
-  body                              1922.4
+  body                              1960.5
   boom                               381.8
-  TOTAL                            15878.4  range 13308.1 to 20607.3
+  TOTAL                            15918.8  range 13314.0 to 20764.5
 
 helios-91
-  wing                              1358.2
+  wing                              1358.6
   tail                               172.9
-  body                               192.5
+  body                               218.7
   boom                               194.8
-  TOTAL                             3804.1  range 3035.4 to 5134.9
+  TOTAL                             3830.6  range 3041.6 to 5229.9
 
 hermes-cx7
   wing                               434.9
@@ -184,16 +184,16 @@ sunsailor-1
 ubi-bock-2026
   wing                              1106.6
   tail                               127.2
-  body                               546.0
-  landing gear                       541.3
-  TOTAL                             3168.1  range 2300.6 to 4775.2
+  body                               549.9
+  landing gear                       541.6
+  TOTAL                             3172.4  range 2300.7 to 4793.0
 
 upv-lince-2026
   wing                               816.4
   tail                               131.0
   body                               738.0
   landing gear                       392.8
-  TOTAL                             2908.0  range 2106.6 to 4368.4
+  TOTAL                             2908.0  range 2106.6 to 4368.6
 
 wpi-beluga-2023
   wing                               286.5

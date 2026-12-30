@@ -1,11 +1,12 @@
-//! Mass of the body.
+//! Mass of the body. Loads size its longerons and the plates under its mounts.
 
 use std::f64::consts::{PI, SQRT_2};
 
 use crate::Scalar;
 use crate::design::Body;
+use crate::loads::{larger, smaller};
 use crate::mass::MassItem;
-use crate::material::Layup;
+use crate::material::{Layup, Solid};
 use crate::structure::surface::count_at_spacing;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,8 +59,12 @@ pub struct BodyConstruction {
 /// Four longerons, with a post and a diagonal on each side of every bay.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Truss {
+    /// Average of the woods in it.
     pub density: f64,
-    pub longeron_area: f64,
+    /// The weakest wood of the longerons, which is the one at the rear.
+    pub rear_wood: Solid,
+    /// Section area of one longeron where the loads need less.
+    pub minimum_longeron_area: f64,
     /// Section area of one post or diagonal.
     pub web_area: f64,
     pub bay: f64,
@@ -78,7 +83,9 @@ pub struct Formers {
 pub struct Plate {
     /// Without "body", which its line in the mass list starts with.
     pub name: &'static str,
-    pub layup: Layup,
+    pub density: f64,
+    /// Of a mount, where the loads need less.
+    pub thickness: f64,
     pub size: PlateSize,
 }
 
@@ -89,15 +96,29 @@ pub enum PlateSize {
     Section(f64),
     /// As wide as the body, over this share of its length, from the end of the nose.
     Floor(f64),
-    /// This many plates, each as long as the body is wide.
-    Square(f64),
+    /// One plate under the wing and one over the landing gear, each as long as the body is wide.
+    /// `strength` is that of the plate in bending.
+    Mounts { strength: f64 },
+}
+
+/// Ultimate loads on the body, in newtons.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct BodyLoads<T> {
+    /// On the mount of the wing.
+    pub wing: T,
+    /// On the mount of the landing gear.
+    pub gear: T,
+    /// Across the body, at the tail.
+    pub tail: T,
 }
 
 /// The lines of the body, before glue. The mounts sit at the wing, at `wing_x`.
 pub(super) fn body_items<T: Scalar>(
     body: &Body<T>,
     construction: &BodyConstruction,
+    loads: &BodyLoads<T>,
     wing_x: T,
+    tail_arm: T,
 ) -> Vec<MassItem<T>> {
     let item_at = |part: &str, mass: T, x: T| {
         MassItem::calculated(
@@ -115,7 +136,7 @@ pub(super) fn body_items<T: Scalar>(
         items.push(item("joints", shell * construction.shell_joints));
     }
     if let Some(truss) = &construction.truss {
-        let longerons = body.length * 4.0 * truss.longeron_area;
+        let longerons = body.length * 4.0 * longeron_area(body, truss, loads, wing_x, tail_arm);
         let bays = body.length / truss.bay;
         let side = perimeter * 0.25;
         let diagonal = (side * side + truss.bay * truss.bay).sqrt();
@@ -130,26 +151,79 @@ pub(super) fn body_items<T: Scalar>(
         items.push(item("formers", mass));
     }
     for plate in &construction.plates {
-        let (area, x) = match plate.size {
+        let (volume, x) = match plate.size {
             PlateSize::Section(count) => (
-                section.area(body.width, body.height) * count,
+                section.area(body.width, body.height) * count * plate.thickness,
                 (body.nose.length + body.length - body.cone.length) * 0.5,
             ),
             PlateSize::Floor(share) => (
-                body.length * body.width * share,
+                body.length * body.width * share * plate.thickness,
                 body.nose.length + body.length * share * 0.5,
             ),
-            PlateSize::Square(count) => (body.width * body.width * count, wing_x),
+            PlateSize::Mounts { strength } => {
+                let thickness =
+                    |load| larger(mount_thickness(load, strength), T::from(plate.thickness));
+                let both = thickness(loads.wing) + thickness(loads.gear);
+                (body.width * body.width * both, wing_x)
+            }
         };
-        items.push(item_at(plate.name, area * plate.layup.areal_mass, x));
+        items.push(item_at(plate.name, volume * plate.density, x));
     }
     items
+}
+
+/// Section area of one longeron. The loads bend the body most at the wing, and in the thinner
+/// cone where the boom starts. Two longerons are pushed and two are pulled. The posts hold them
+/// straight, and each bay buckles as a strut with hinged ends.
+fn longeron_area<T: Scalar>(
+    body: &Body<T>,
+    truss: &Truss,
+    loads: &BodyLoads<T>,
+    wing_x: T,
+    tail_arm: T,
+) -> T {
+    let wood = truss.rear_wood;
+    let depth = smaller(body.width, body.height);
+    let push = |moment: T, x: T| {
+        let between = depth * body.size_at(x) - truss.minimum_longeron_area.sqrt();
+        moment / (between * 2.0)
+    };
+    // As if half of everything on board lay evenly between the wing and the cone.
+    let reach = larger(body.length - body.cone.length - wing_x, T::from(0.0));
+    let on_board = loads.wing * 0.5 * reach * 0.5;
+    let mut force = push(loads.tail * tail_arm + on_board, wing_x);
+    if let Some(boom) = &body.boom {
+        let front = wing_x + tail_arm - boom.length;
+        force = larger(force, push(loads.tail * boom.length, front));
+    }
+    let crushed = force / wood.strength;
+    // Euler's formula, with area^2 / 12 as the second moment of a square.
+    let buckled = (force * 12.0 / wood.modulus).sqrt() * (truss.bay / PI);
+    let needed = larger(crushed, buckled);
+    larger(needed, T::from(truss.minimum_longeron_area))
+}
+
+/// Thickness of a square plate that rests on both sides of the body and takes `load` along its
+/// centre line, from `stress = 6 (load width / 4) / (width thickness^2)`.
+fn mount_thickness<T: Scalar>(load: T, strength: f64) -> T {
+    (load * 1.5 / strength).sqrt()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::design::Taper;
+    use crate::design::{Boom, Taper};
+
+    const NO_LOADS: BodyLoads<f64> = BodyLoads {
+        wing: 0.0,
+        gear: 0.0,
+        tail: 0.0,
+    };
+    const WOOD: Solid = Solid {
+        density: 140.0,
+        modulus: 3e9,
+        strength: 10e6,
+    };
 
     /// Loses a fifth of its perimeter in its nose and cone.
     fn body(width: f64, height: f64) -> Body<f64> {
@@ -181,7 +255,7 @@ mod tests {
             plates: vec![],
         };
         // pi * 0.1 m, at 0.8 of the largest perimeter, * 1 m * 0.5 kg/m2
-        let items = body_items(&body, &construction, 0.45);
+        let items = body_items(&body, &construction, &NO_LOADS, 0.45, 1.0);
         assert!((items[0].mass - 0.125664).abs() < 1e-5);
         assert!((items[1].mass - 0.0125664).abs() < 1e-6);
         // Trapezoids of 0.15, 0.2, and 0.45 m, around 0.1111, 0.3, and 0.6667 m.
@@ -193,7 +267,8 @@ mod tests {
         let body = body(0.2, 0.1);
         let plate = |name, size| Plate {
             name,
-            layup: Layup { areal_mass: 2.0 },
+            density: 500.0,
+            thickness: 0.004,
             size,
         };
         let construction = BodyConstruction {
@@ -202,7 +277,8 @@ mod tests {
             shell_joints: 0.0,
             truss: Some(Truss {
                 density: 200.0,
-                longeron_area: 4e-5,
+                rear_wood: WOOD,
+                minimum_longeron_area: 4e-5,
                 web_area: 1e-5,
                 bay: 0.16,
             }),
@@ -214,7 +290,7 @@ mod tests {
             plates: vec![
                 plate("firewall", PlateSize::Section(3.0)),
                 plate("floor", PlateSize::Floor(0.5)),
-                plate("mounts", PlateSize::Square(2.0)),
+                plate("mounts", PlateSize::Mounts { strength: 50e6 }),
             ],
         };
         let expected = [
@@ -227,7 +303,7 @@ mod tests {
             0.1 * 2.0,
             0.08 * 2.0,
         ];
-        let items = body_items(&body, &construction, 0.45);
+        let items = body_items(&body, &construction, &NO_LOADS, 0.45, 1.0);
         assert_eq!(items.len(), expected.len());
         for (item, want) in items.iter().zip(expected) {
             assert!(
@@ -240,5 +316,50 @@ mod tests {
         for (x, want) in places.zip([0.3, 0.45, 0.45]) {
             assert!((x - want).abs() < 1e-12_f64, "{x} is not {want}");
         }
+
+        let loads = BodyLoads {
+            wing: 1200.0,
+            gear: 300.0,
+            tail: 100.0,
+        };
+        let items = body_items(&body, &construction, &loads, 0.45, 1.0);
+        // sqrt(1.5 * 1200 / 50e6) = 6 mm under the wing. The gear needs 3 mm and gets 4 mm.
+        assert!((items[6].mass - 0.04 * 0.010 * 500.0).abs() < 1e-12_f64);
+        // The cone has 23 / 24 of the full height at the wing. 100 N m over
+        // 2 * (0.0958333 - 0.0063246) m push with 558.6 N, which need 55.9 mm2 at 10 MPa.
+        // Buckling needs 0.16 / pi * sqrt(12 * 558.6 / 3e9) = 76.1 mm2.
+        let area = items[1].mass / (4.0 * 200.0);
+        assert!((area - 76.1e-6).abs() < 0.1e-6_f64, "{area}");
+    }
+
+    #[test]
+    fn longerons_carry_the_payload_and_the_boom() {
+        let mut body = body(0.2, 0.1);
+        body.boom = Some(Boom {
+            count: 1,
+            length: 0.9,
+            front_diameter: 0.03,
+            rear_diameter: 0.02,
+        });
+        let truss = Truss {
+            density: 200.0,
+            rear_wood: WOOD,
+            minimum_longeron_area: 4e-5,
+            web_area: 1e-5,
+            bay: 0.01,
+        };
+        let loads = |wing, tail| BodyLoads {
+            wing,
+            tail,
+            ..NO_LOADS
+        };
+        // 1000 N lie 0.1 m behind the wing on average, as the cone starts at 0.4 m. 100 N m over
+        // 2 * (0.1 - 0.0063246) m push with 533.8 N, on 10 MPa.
+        let area = longeron_area(&body, &truss, &loads(2000.0, 0.0), 0.2, 1.7);
+        assert!((area - 53.38e-6).abs() < 0.01e-6_f64, "{area}");
+        // The boom starts 0.1 m from the end, where the body has 7 / 12 of its height. 90 N m
+        // over 2 * (0.0583333 - 0.0063246) m push with 865.2 N.
+        let area = longeron_area(&body, &truss, &loads(0.0, 100.0), 0.8, 1.0);
+        assert!((area - 86.52e-6).abs() < 0.01e-6_f64, "{area}");
     }
 }

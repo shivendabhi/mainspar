@@ -137,7 +137,7 @@ The rules are the margins of the design. The defaults are assumptions for small 
 | `manoeuvre_factor` | | 3.8 | Lift in a manoeuvre, divided by weight. The default is that of the former FAR 23 normal category |
 | `gust_speed` | m/s | 9 | Speed of a sharp vertical gust |
 | `safety_factor` | | 1.5 | Ultimate load divided by limit load |
-| `landing_factor` | | 4 | Load that a hard landing puts on the tail, divided by the weight of the tail |
+| `landing_factor` | | 4 | Load of a hard landing on the tail and on the mount of the landing gear, divided by the weight that they carry |
 | `stall_margin` | | 1.3 | Lowest cruise airspeed, divided by the stall speed of the mission |
 | `speed_margin` | | 1.25 | Highest airspeed that the structure is built for, divided by the cruise airspeed |
 | `wing_twist` | rad | 0.035 | Largest angle that the air turns the wing tips through in level flight at the highest airspeed |
