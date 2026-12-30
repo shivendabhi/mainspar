@@ -366,13 +366,13 @@ A `BodyParts` also has `equipment`, a list of `BuiltPart` with the battery, the 
 
 The skin has a whole number of layers. A layer is 0.12 mm in a shell and 0.12 mm on each face of a nose box, and balsa comes in steps of 0.8 mm. `build` tries the skins from stock on both sides of the one that sizing chose, and keeps the better aircraft. To choose the skin yourself, set `wing_skin` in `Study.fixed`. The wall of the boom is one stock tube, with layers of 0.12 mm on top where the loads need them.
 
-Glue, joints, coverings, motor pods, and speed controllers have a mass in `Aircraft.masses`, but no parts.
+Glue, joints, coverings, edges, hinges, diagonals of the tail, servos, propellers, motor pods, and speed controllers have a mass in `Aircraft.masses`, but no parts.
 
 `build` raises a `ValueError` in these cases:
 
-- A part does not fit, or two parts would share space. The message names them. In a heavy wood body the longerons can reach into the space of the battery.
+- A part does not fit, or two parts would share space. The message names them.
 - No aircraft with a skin from stock flies the mission.
-- The study is corrected with a better mass for a line that has parts. The parts bring their own masses.
+- The study is corrected with a better mass for a line that has parts, other than the landing gear. The parts bring their own masses.
 
 In Rust, the function is `parts::build`, and the types are `Built`, `SurfaceParts`, `BodyParts`, and `Part`. Their method `step` returns the text of the file.
 
@@ -397,7 +397,9 @@ In Rust, the function is `parts::build`, and the types are `Built`, `SurfacePart
 | `battery in front of the payload` | The battery and the payload do not overlap |
 | `body length` | The body is long enough for the payload, the avionics, and the tail cone |
 | `tail behind the body` | The tail is behind the end of the body |
-| `tail behind the wing` | The front of the tail is behind the rear edge of the wing |
+| `tail behind the wing` | The tail is behind the rear edge of the wing |
+| `tail span` | The tail is no wider than the wing |
+| `boom diameter` | The boom fits into the rear end of the body |
 | `static margin` | The aircraft is stable by at least the static margin in the rules |
 | `tail size` | The tail volume is at least that in the rules |
 | `tail lift at the stall`, `tail download at the stall` | The tail can hold the aircraft in trim at the stall |
