@@ -112,6 +112,65 @@ pub(super) struct BodyLoads<T> {
     pub tail: T,
 }
 
+/// Sizes that follow from the loads, or from stock where the loads need less. The mass list and
+/// the parts both read them here.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct BodySizes<T> {
+    /// `None` for a body without a truss.
+    pub truss: Option<TrussSizes<T>>,
+    /// Thickness of the plate under the wing, and of the one over the landing gear.
+    pub mounts: [T; 2],
+}
+
+/// Section areas of one longeron, and of one post or diagonal.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct TrussSizes<T> {
+    pub longeron_area: T,
+    /// In the walls at the two sides.
+    pub upright_web_area: T,
+    /// In the walls at the top and the bottom.
+    pub level_web_area: T,
+}
+
+pub(super) fn body_sizes<T: Scalar>(
+    body: &Body<T>,
+    construction: &BodyConstruction,
+    loads: &BodyLoads<T>,
+    wing_x: T,
+    tail_arm: T,
+) -> BodySizes<T> {
+    let truss = construction.truss.as_ref().map(|truss| {
+        let (side, diagonal) = wall(body, construction.cross_section, truss);
+        // The upright walls carry the weight, and all four carry the load of the tail or the fin.
+        let upright = loads.tail + loads.wing * ON_BOARD;
+        TrussSizes {
+            longeron_area: longeron_area(body, truss, loads, wing_x, tail_arm),
+            upright_web_area: web_area(truss, upright, side, diagonal),
+            level_web_area: web_area(truss, loads.tail, side, diagonal),
+        }
+    });
+    let mounts = construction
+        .plates
+        .iter()
+        .find_map(|plate| match plate.size {
+            PlateSize::Mounts { strength } => Some(
+                [loads.wing, loads.gear]
+                    .map(|load| larger(mount_thickness(load, strength), T::from(plate.thickness))),
+            ),
+            _ => None,
+        });
+    BodySizes {
+        truss,
+        mounts: mounts.unwrap_or([T::from(0.0); 2]),
+    }
+}
+
+/// Mean side of the section, and the length of a diagonal on it.
+fn wall<T: Scalar>(body: &Body<T>, section: CrossSection, truss: &Truss) -> (T, T) {
+    let side = section.perimeter(body.width, body.height) * body.mean_perimeter() * 0.25;
+    (side, (side * side + truss.bay * truss.bay).sqrt())
+}
+
 /// The lines of the body, before glue. The mounts sit at the wing, at `wing_x`.
 pub(super) fn body_items<T: Scalar>(
     body: &Body<T>,
@@ -135,15 +194,13 @@ pub(super) fn body_items<T: Scalar>(
     if construction.shell_joints > 0.0 {
         items.push(item("joints", shell * construction.shell_joints));
     }
-    if let Some(truss) = &construction.truss {
-        let longerons = body.length * 4.0 * longeron_area(body, truss, loads, wing_x, tail_arm);
+    let sizes = body_sizes(body, construction, loads, wing_x, tail_arm);
+    if let (Some(truss), Some(sizes)) = (&construction.truss, sizes.truss) {
+        let longerons = body.length * 4.0 * sizes.longeron_area;
         let bays = body.length / truss.bay;
-        let side = perimeter * 0.25;
-        let diagonal = (side * side + truss.bay * truss.bay).sqrt();
-        // The upright walls carry the weight, and all four carry the load of the tail or the fin.
-        let upright = web_area(truss, loads.tail + loads.wing * ON_BOARD, side, diagonal);
-        let level = web_area(truss, loads.tail, side, diagonal);
-        let webs = ((bays + 1.0) * side + bays * diagonal) * 2.0 * (upright + level);
+        let (side, diagonal) = wall(body, section, truss);
+        let areas = sizes.upright_web_area + sizes.level_web_area;
+        let webs = ((bays + 1.0) * side + bays * diagonal) * 2.0 * areas;
         items.push(item_at(
             "longerons",
             longerons * truss.density,
@@ -167,11 +224,9 @@ pub(super) fn body_items<T: Scalar>(
                 body.length * body.width * share * plate.thickness,
                 body.nose.length + body.length * share * 0.5,
             ),
-            PlateSize::Mounts { strength } => {
-                let thickness =
-                    |load| larger(mount_thickness(load, strength), T::from(plate.thickness));
-                let both = thickness(loads.wing) + thickness(loads.gear);
-                (body.width * body.width * both, wing_x)
+            PlateSize::Mounts { .. } => {
+                let [wing, gear] = sizes.mounts;
+                (body.width * body.width * (wing + gear), wing_x)
             }
         };
         items.push(item_at(plate.name, volume * plate.density, x));

@@ -9,6 +9,7 @@ mod section;
 mod style;
 mod surface;
 
+pub(crate) use body::BodySizes;
 pub use body::{BodyConstruction, CrossSection, Formers, Plate, PlateSize, Truss};
 pub use boom::{BoomConstruction, boom_slope};
 pub use flex::WingFlex;
@@ -64,10 +65,7 @@ pub fn mass_list<T: Scalar>(
 ) -> MassList<T> {
     let zero = T::from(0.0);
     let allowances = construction.allowances;
-    let limit = requirements.limit_loads(&design.wing.surface, takeoff_mass);
-    let tail_pressure = limit.tail_pressure;
     let wing_position = [design.wing.x, zero, zero];
-    let tail_x = design.wing.x + design.tail.arm;
 
     let wing = surface_items(
         "wing",
@@ -80,39 +78,11 @@ pub fn mass_list<T: Scalar>(
     );
     let mut items = finished("wing", wing, allowances);
 
-    let tail = tail_items(
-        &design.tail,
-        construction,
-        tail_pressure,
-        requirements.safety_factor,
-        tail_x,
-    );
-    let tail_mass: T = tail.iter().map(|item| item.mass).sum();
+    let TailAndBoom { tail, boom, .. } =
+        tail_and_boom(design, construction, requirements, takeoff_mass);
+    let body_loads = body_loads(design, construction, requirements, takeoff_mass);
     items.extend(tail);
 
-    let tip_load = boom::tip_load(&design.tail, tail_mass, tail_pressure, requirements);
-    let boom = design.body.boom.as_ref().map(|boom| {
-        let front = tail_x - boom.length;
-        boom::boom_item(boom, &construction.boom, tip_load, front)
-    });
-    let has_gear = allowances.landing_gear > 0.0;
-    let body_loads = {
-        let lift = limit.wing * requirements.safety_factor;
-        let behind = tail_mass + boom.as_ref().map_or(zero, |boom| boom.mass);
-        let landing = requirements.landing_factor * GRAVITY * requirements.safety_factor;
-        BodyLoads {
-            // As if the wing had no weight of its own.
-            wing: lift,
-            gear: if has_gear {
-                takeoff_mass * landing
-            } else {
-                zero
-            },
-            // The air pushes the tail down while the wing pulls the body up. The boom counts as
-            // if all of it were at the tail.
-            tail: tip_load + lift * behind / takeoff_mass,
-        }
-    };
     let body = body::body_items(
         &design.body,
         &construction.body,
@@ -122,12 +92,78 @@ pub fn mass_list<T: Scalar>(
     );
     items.extend(finished("body", body, allowances));
     items.extend(boom);
-    if has_gear {
+    if allowances.landing_gear > 0.0 {
         let mass = takeoff_mass * allowances.landing_gear;
         items.push(MassItem::calculated("landing gear", mass, wing_position));
     }
     items.extend_from_slice(equipment);
     MassList { items }
+}
+
+/// The lines of the tail and of the boom, and the ultimate load on the rear end of the boom.
+struct TailAndBoom<T> {
+    tail: Vec<MassItem<T>>,
+    tip_load: T,
+    boom: Option<MassItem<T>>,
+}
+
+fn tail_and_boom<T: Scalar>(
+    design: &Design<T>,
+    construction: &Construction,
+    requirements: &LoadRequirements<T>,
+    takeoff_mass: T,
+) -> TailAndBoom<T> {
+    let limit = requirements.limit_loads(&design.wing.surface, takeoff_mass);
+    let tail_x = design.wing.x + design.tail.arm;
+    let tail = tail_items(
+        &design.tail,
+        construction,
+        limit.tail_pressure,
+        requirements.safety_factor,
+        tail_x,
+    );
+    let tail_mass = tail.iter().map(|item| item.mass).sum();
+    let tip_load = boom::tip_load(&design.tail, tail_mass, limit.tail_pressure, requirements);
+    let boom = design.body.boom.as_ref().map(|boom| {
+        let front = tail_x - boom.length;
+        boom::boom_item(boom, &construction.boom, tip_load, front)
+    });
+    TailAndBoom {
+        tail,
+        tip_load,
+        boom,
+    }
+}
+
+fn body_loads<T: Scalar>(
+    design: &Design<T>,
+    construction: &Construction,
+    requirements: &LoadRequirements<T>,
+    takeoff_mass: T,
+) -> BodyLoads<T> {
+    let zero = T::from(0.0);
+    let TailAndBoom {
+        tail,
+        tip_load,
+        boom,
+    } = tail_and_boom(design, construction, requirements, takeoff_mass);
+    let tail_mass: T = tail.iter().map(|item| item.mass).sum();
+    let limit = requirements.limit_loads(&design.wing.surface, takeoff_mass);
+    let lift = limit.wing * requirements.safety_factor;
+    let behind = tail_mass + boom.map_or(zero, |boom| boom.mass);
+    let landing = requirements.landing_factor * GRAVITY * requirements.safety_factor;
+    BodyLoads {
+        // As if the wing had no weight of its own.
+        wing: lift,
+        gear: if construction.allowances.landing_gear > 0.0 {
+            takeoff_mass * landing
+        } else {
+            zero
+        },
+        // The air pushes the tail down while the wing pulls the body up. The boom counts as if
+        // all of it were at the tail.
+        tail: tip_load + lift * behind / takeoff_mass,
+    }
 }
 
 fn wing_loads<T: Scalar>(
@@ -191,6 +227,30 @@ fn tail_loads<T: Scalar>(surface: &Surface<T>, pressure: T, safety_factor: f64) 
         max_tip_deflection: None,
         bending_stiffness: T::from(1.0),
     }
+}
+
+/// The wall that the mass list counts at the front of the boom, before it is built from stock.
+pub(crate) fn needed_boom_wall(
+    design: &Design<f64>,
+    construction: &Construction,
+    requirements: &LoadRequirements,
+    takeoff_mass: f64,
+) -> Option<f64> {
+    let boom = design.body.boom.as_ref()?;
+    let load = tail_and_boom(design, construction, requirements, takeoff_mass).tip_load;
+    Some(boom::boom_wall(boom, &construction.boom, load))
+}
+
+/// The sizes in the body that the mass list counts.
+pub(crate) fn sized_body(
+    design: &Design<f64>,
+    construction: &Construction,
+    requirements: &LoadRequirements,
+    takeoff_mass: f64,
+) -> BodySizes<f64> {
+    let loads = body_loads(design, construction, requirements, takeoff_mass);
+    let (body, wing_x, arm) = (&design.body, design.wing.x, design.tail.arm);
+    body::body_sizes(body, &construction.body, &loads, wing_x, arm)
 }
 
 /// The spar that the mass list counts for a tail surface, from the root to the tip.

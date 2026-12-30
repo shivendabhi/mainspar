@@ -3,6 +3,7 @@
 //! Sizing works with a mass for each kind of part. [`SurfaceParts`] turns a wing or a tail into
 //! whole parts with a shape, from the same numbers. Every solid gives its own mass.
 
+mod body;
 mod layout;
 mod loft;
 mod profile;
@@ -13,6 +14,8 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 use thiserror::Error;
+
+pub use body::BodyParts;
 
 use crate::corrections::{BetterNumber, Quantity, refine};
 use crate::design::Concept;
@@ -26,10 +29,17 @@ use surfaces::LiftingSurface;
 pub enum PartsError {
     #[error(transparent)]
     Sizing(#[from] SizingError),
-    #[error("the {part} of the {component} does not fit {distance:.3} m from its root")]
+    /// The distance is from the root of a surface, or from the nose.
+    #[error("the {part} of the {component} does not fit {distance:.3} m along it")]
     DoesNotFit {
         component: &'static str,
         part: &'static str,
+        distance: f64,
+    },
+    #[error("the {first} and the {second} would share space {distance:.3} m behind the nose")]
+    Overlap {
+        first: String,
+        second: String,
         distance: f64,
     },
     #[error("the parts bring their own masses, but the brief has a better mass for `{0}`")]
@@ -161,6 +171,36 @@ pub struct Part {
     frame: Frame,
 }
 
+impl Part {
+    fn new(name: String, line: String, density: f64, solid: Loft, frame: Frame) -> Self {
+        let (volume, centre) = solid.volume();
+        Self {
+            name,
+            line,
+            mass: volume * density,
+            volume,
+            centre: frame.point(centre),
+            solid,
+            frame,
+        }
+    }
+}
+
+/// Mass of each line of the mass list that the parts have.
+fn masses(parts: &[Part]) -> BTreeMap<&str, f64> {
+    let mut masses = BTreeMap::new();
+    for part in parts {
+        *masses.entry(&*part.line).or_insert(0.0) += part.mass;
+    }
+    masses
+}
+
+/// The text of a STEP file with every part.
+fn step_of<'a>(product: &str, parts: impl Iterator<Item = &'a Part>) -> String {
+    let solids = parts.map(|part| (part.name.as_str(), &part.solid, &part.frame));
+    step::write(product, solids)
+}
+
 /// One spar cap at a distance from the root.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct CapSize {
@@ -188,18 +228,12 @@ impl SurfaceParts {
 
     /// Mass of each line of the mass list that has parts here.
     pub fn masses(&self) -> BTreeMap<&str, f64> {
-        let mut masses = BTreeMap::new();
-        for part in &self.parts {
-            *masses.entry(&*part.line).or_insert(0.0) += part.mass;
-        }
-        masses
+        masses(&self.parts)
     }
 
     /// The text of a STEP file with every solid.
     pub fn step(&self) -> String {
-        let solids = self.parts.iter();
-        let solids = solids.map(|part| (part.name.as_str(), &part.solid, &part.frame));
-        step::write(self.name, solids)
+        step_of(self.name, self.parts.iter())
     }
 }
 

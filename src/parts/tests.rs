@@ -203,7 +203,7 @@ fn entities(step: &str) -> HashMap<usize, &str> {
 }
 
 /// Every edge belongs to two faces, which pass it in opposite directions.
-fn assert_closed(step: &str, solids: usize) {
+pub(super) fn assert_closed(step: &str, solids: usize) {
     assert_eq!(step.matches("MANIFOLD_SOLID_BREP").count(), solids);
     let mut uses: HashMap<usize, [usize; 2]> = HashMap::new();
     for edge in entities(step)
@@ -337,7 +337,7 @@ fn a_spar_that_is_too_thick_for_the_wing_is_an_error() {
     let error = SurfaceParts::wing(&brief, &aircraft).unwrap_err();
     assert_eq!(
         error.to_string(),
-        "the spar of the wing does not fit 0.000 m from its root"
+        "the spar of the wing does not fit 0.000 m along it"
     );
 }
 
@@ -473,7 +473,7 @@ fn the_tail_sits_where_the_design_has_it() {
                 // Each half rises from the root by its dihedral.
                 let above = up - tail.height - right.abs() * tail.dihedral.tan();
                 assert!(above.abs() < 0.1 * chord, "{} {above}", part.name);
-                let left = part.name.starts_with("left");
+                let left = part.name.contains(" left ");
                 assert!(!left || right < 0.0, "{} {right}", part.name);
             }
         }
@@ -509,6 +509,20 @@ fn a_tail_weighs_what_its_loads_ask_for() {
     }
 }
 
+#[test]
+fn no_two_parts_of_the_wing_and_the_tail_have_one_name() {
+    let brief = brief();
+    for shape in SHAPES {
+        let aircraft = varied(&brief, shape, 0);
+        let mut surfaces = SurfaceParts::tail(&brief, &aircraft).unwrap();
+        surfaces.push(SurfaceParts::wing(&brief, &aircraft).unwrap());
+        let mut names = std::collections::BTreeSet::new();
+        for part in surfaces.iter().flat_map(|own| &own.parts) {
+            assert!(names.insert(&part.name), "{}", part.name);
+        }
+    }
+}
+
 /// The right half of a V tail stays on the right, and touches the left half.
 #[test]
 fn the_halves_of_a_vee_tail_only_touch() {
@@ -521,7 +535,7 @@ fn the_halves_of_a_vee_tail_only_touch() {
                 let edges = section.loops.iter().flatten().flat_map(|edge| &edge.0);
                 edges.map(|&[x, z]| part.frame.point([x, section.y, z])[1])
             });
-            (part.name.starts_with("right")).then(|| points.fold(f64::MAX, f64::min))
+            (part.name.contains(" right ")).then(|| points.fold(f64::MAX, f64::min))
         });
         let nearest = nearest.fold(f64::MAX, f64::min);
         assert!(nearest.abs() < 2e-4, "{index} {nearest}");
@@ -538,6 +552,6 @@ fn a_tail_that_is_too_small_for_its_ribs_is_an_error() {
     let error = SurfaceParts::tail(&brief, &aircraft).unwrap_err();
     assert_eq!(
         error.to_string(),
-        "the rib of the horizontal tail does not fit 0.000 m from its root"
+        "the rib of the horizontal tail does not fit 0.000 m along it"
     );
 }

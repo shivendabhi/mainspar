@@ -10,6 +10,14 @@ use crate::sizing::{Performance, Unknowns};
 use crate::structure::{WingFlex, boom_slope};
 use serde::Serialize;
 
+/// Length of the box of the battery, which is as wide and as high as the payload and fills the
+/// space around it. It is at least as long as one cell.
+pub(crate) fn battery_length<T: Scalar>(volume: T, [_, width, height]: [f64; 3]) -> T {
+    /// The common round cells are 65 to 70 mm long.
+    const CELL_LENGTH: f64 = 0.07;
+    larger(volume / (width * height), T::from(CELL_LENGTH))
+}
+
 /// One requirement of a sized aircraft.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Requirement<T> {
@@ -217,13 +225,10 @@ impl Problem<'_> {
 
     /// From front to rear, the body holds the battery, payload, and avionics.
     fn arrangement<T: Scalar>(&self, design: &Design<T>, battery_x: T) -> [Requirement<T>; 4] {
-        /// The common round cells are 65 to 70 mm long.
-        const CELL_LENGTH: f64 = 0.07;
-        let [payload_length, width, height] = self.brief.mission.payload.size;
+        let size @ [payload_length, ..] = self.brief.mission.payload.size;
         let (body, wing_x) = (&design.body, design.wing.x);
-        // The battery fits into the space around the payload.
-        let filled = self.models.power.battery_volume(&design.power.battery) / (width * height);
-        let half_battery = larger(filled, T::from(CELL_LENGTH)) * 0.5;
+        let volume = self.models.power.battery_volume(&design.power.battery);
+        let half_battery = battery_length(volume, size) * 0.5;
         let half_payload = 0.5 * payload_length;
         let metres = |name, value, limit| at_least_in(Measure::Metres, name, value, limit);
         [

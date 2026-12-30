@@ -18,7 +18,7 @@ pub(super) const NOSE_LENGTH: f64 = 0.08;
 const FRONT_END: f64 = 0.44;
 const REAR_END: f64 = 0.47;
 /// Length that the avionics take, behind the payload.
-pub(super) const AVIONICS_LENGTH: f64 = 0.12;
+pub(crate) const AVIONICS_LENGTH: f64 = 0.12;
 
 /// Span of the horizontal tail divided by its chord.
 const TAIL_ASPECT_RATIO: f64 = 4.0;
