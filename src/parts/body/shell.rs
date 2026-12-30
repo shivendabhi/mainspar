@@ -14,7 +14,7 @@ impl Fuselage<'_> {
     /// The plate above the payload, which holds the wing, and the plate below it.
     pub(super) fn shell_mounts(&self) -> Result<Vec<Part>, PartsError> {
         let name = "wing and gear mounts";
-        let [_, density] = self.plate(name);
+        let density = self.plate(name).density;
         let (hull, design) = (&self.hull, &self.aircraft.design);
         let [_, _, payload_height] = self.brief.mission.payload.size;
         let half_length = 0.5 * design.body.width;

@@ -356,6 +356,7 @@ impl Layout {
             component: self.surface.name,
             part,
             distance,
+            origin: "root",
         }
     }
 

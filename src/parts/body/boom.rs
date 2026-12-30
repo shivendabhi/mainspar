@@ -5,7 +5,6 @@ use super::{Fuselage, PartsError, along_x, misfit};
 use crate::design::Design;
 use crate::parts::Part;
 use crate::parts::loft::{Point, ellipse, hole};
-use crate::structure::needed_boom_wall;
 
 /// Thickness of one layer that a thicker wall adds to the stock tube.
 const LAYER: f64 = 0.00012;
@@ -50,11 +49,11 @@ impl Fuselage<'_> {
         self.boom.map_or(self.hull.length(), |axis| axis.front[0])
     }
 
-    /// A tube that tapers from its front to the tail quarter chord, and is straight under the
+    /// A tube of whole layers, with at least the `needed` wall. It tapers from its front to the tail quarter chord, and is straight under the
     /// tail.
-    pub(super) fn boom(&self, axis: Axis) -> Result<Part, PartsError> {
-        let (brief, construction, hull) = (self.brief, &self.construction, &self.hull);
-        let (design, flown) = (&self.aircraft.design, &self.aircraft.flown);
+    pub(super) fn boom(&self, axis: Axis, needed: f64) -> Result<Part, PartsError> {
+        let (construction, hull) = (&self.construction, &self.hull);
+        let design = &self.aircraft.design;
         let boom = design.body.boom.expect("the design has a boom");
         assert_eq!(boom.count, 1, "sizing makes one boom");
         let quarter = design.wing.x + design.tail.arm;
@@ -62,9 +61,6 @@ impl Fuselage<'_> {
         if front <= 0.0 || front >= hull.length() {
             return Err(misfit("body", "boom", front));
         }
-        let loads = brief.rules.loads(&brief.mission, flown.airspeed);
-        let needed = needed_boom_wall(design, construction, &loads, flown.takeoff_mass)
-            .expect("the design has a boom");
         let stock = construction.boom.minimum_wall;
         // A wall that rounding puts a hair above a whole number of layers gets no layer more.
         let layers = ((needed - stock) / LAYER - 1e-6).ceil().max(0.0);

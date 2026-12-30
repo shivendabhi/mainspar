@@ -16,7 +16,7 @@ use serde::Serialize;
 use super::loft::{Edge, Frame, Loft, Section};
 use super::{Part, PartsError, SurfaceParts, masses, step_of};
 use crate::sizing::{Aircraft, Brief, Models, SizingError};
-use crate::structure::{BodySizes, Construction, sized_body};
+use crate::structure::{BodySizes, Construction, Plate, sized_body};
 use boom::Axis;
 use hull::{Hull, Walls};
 
@@ -61,7 +61,7 @@ impl BodyParts {
         let construction = construction.map_err(SizingError::from)?;
         let (design, flown) = (&aircraft.design, &aircraft.flown);
         let loads = brief.rules.loads(&brief.mission, flown.airspeed);
-        let sizes = sized_body(design, &construction, &loads, flown.takeoff_mass);
+        let (sizes, boom_wall) = sized_body(design, &construction, &loads, flown.takeoff_mass);
         let walls = Walls::new(brief, &construction.body, &sizes)?;
         let top = under_wing(wing, 0.5 * design.body.width);
         let boom = Axis::of_boom(design, top - walls.top());
@@ -75,27 +75,19 @@ impl BodyParts {
         };
         // Parts that fill their place, so that no other part may reach into it.
         let mut solids = Vec::new();
-        if let Some(axis) = boom {
-            solids.push(fuselage.boom(axis)?);
+        if let (Some(axis), Some(wall)) = (boom, boom_wall) {
+            solids.push(fuselage.boom(axis, wall)?);
         }
         solids.extend(match walls {
             Walls::Shell(_) => fuselage.shell_mounts()?,
-            Walls::Truss {
-                longeron,
-                upright,
-                level,
-            } => fuselage.plates(longeron, upright, level)?,
+            Walls::Truss(sticks) => fuselage.plates(sticks)?,
         });
         let airframe = solids.len();
         solids.extend(fuselage.equipment(models)?);
         apart(&solids)?;
         let mut parts = match walls {
             Walls::Shell(wall) => fuselage.shell(wall, &solids)?,
-            Walls::Truss {
-                longeron,
-                upright,
-                level,
-            } => fuselage.truss(longeron, [upright, level])?,
+            Walls::Truss(sticks) => fuselage.truss(sticks),
         };
         let equipment = solids.split_off(airframe);
         parts.extend(solids);
@@ -120,12 +112,10 @@ impl Fuselage<'_> {
         Ok(value.map_err(SizingError::from)?)
     }
 
-    /// Stock thickness and density of a plate of the mass list.
-    fn plate(&self, name: &str) -> [f64; 2] {
-        let plates = &self.construction.body.plates;
-        let plate = plates.iter().find(|plate| plate.name == name);
-        let plate = plate.expect("every body has this plate");
-        [plate.thickness, plate.density]
+    fn plate(&self, name: &str) -> &Plate {
+        let mut plates = self.construction.body.plates.iter();
+        let plate = plates.find(|plate| plate.name == name);
+        plate.expect("every body has this plate")
     }
 
     /// A part of the body, at the mass that it has when finished.
@@ -199,5 +189,6 @@ fn misfit(component: &'static str, part: &'static str, distance: f64) -> PartsEr
         component,
         part,
         distance,
+        origin: "nose",
     }
 }

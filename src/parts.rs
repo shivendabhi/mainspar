@@ -30,12 +30,13 @@ use surfaces::LiftingSurface;
 pub enum PartsError {
     #[error(transparent)]
     Sizing(#[from] SizingError),
-    /// The distance is from the root of a surface, or from the nose.
-    #[error("the {part} of the {component} does not fit {distance:.3} m along it")]
+    /// The origin is the root of a surface, or the nose.
+    #[error("the {part} of the {component} does not fit {distance:.3} m from the {origin}")]
     DoesNotFit {
         component: &'static str,
         part: &'static str,
         distance: f64,
+        origin: &'static str,
     },
     #[error("the {first} and the {second} would share space {distance:.3} m behind the nose")]
     Overlap {

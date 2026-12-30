@@ -7,20 +7,34 @@ use super::{PartsError, misfit};
 use crate::design::Body;
 use crate::parts::loft::Point;
 use crate::sizing::{Brief, SizingError};
-use crate::structure::{BodyConstruction, BodySizes, CrossSection};
+use crate::structure::{BodyConstruction, BodySizes};
 
 /// What the walls take from the inside of the body.
 #[derive(Debug, Clone, Copy)]
 pub(super) enum Walls {
     /// Thickness of an oval shell.
     Shell(f64),
-    /// Sides of the square longerons, and of the square posts and diagonals of the upright
-    /// walls and of the walls at the top and the bottom.
-    Truss {
-        longeron: f64,
-        upright: f64,
-        level: f64,
-    },
+    Truss(Sticks),
+}
+
+/// The square sticks of a truss, by the length of a side.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Sticks {
+    pub longeron: f64,
+    /// Of the posts and diagonals in the walls at the two sides.
+    pub upright: f64,
+    /// Of those in the walls at the top and the bottom.
+    pub level: f64,
+    pub density: f64,
+    /// Greatest distance from post to post.
+    pub bay: f64,
+}
+
+impl Sticks {
+    /// From the outside of the body to the free space between its two sides.
+    pub fn beside(&self) -> f64 {
+        self.longeron.max(self.upright)
+    }
 }
 
 impl Walls {
@@ -29,28 +43,25 @@ impl Walls {
         construction: &BodyConstruction,
         sizes: &BodySizes<f64>,
     ) -> Result<Self, PartsError> {
-        Ok(match construction.cross_section {
-            CrossSection::Oval => {
-                let density = brief.properties.get("carbon_laminate.density");
-                let density = density.map_err(SizingError::from)?;
-                Self::Shell(construction.shell.areal_mass / density)
-            }
-            CrossSection::Box => {
-                let truss = sizes.truss.expect("a box body has a truss");
-                Self::Truss {
-                    longeron: truss.longeron_area.sqrt(),
-                    upright: truss.upright_web_area.sqrt(),
-                    level: truss.level_web_area.sqrt(),
-                }
-            }
-        })
+        if let (Some(truss), Some(sizes)) = (&construction.truss, &sizes.truss) {
+            return Ok(Self::Truss(Sticks {
+                longeron: sizes.longeron_area.sqrt(),
+                upright: sizes.upright_web_area.sqrt(),
+                level: sizes.level_web_area.sqrt(),
+                density: truss.density,
+                bay: truss.bay,
+            }));
+        }
+        let density = brief.properties.get("carbon_laminate.density");
+        let density = density.map_err(SizingError::from)?;
+        Ok(Self::Shell(construction.shell.areal_mass / density))
     }
 
     /// From the top of the body to the free space in its middle.
     pub fn top(self) -> f64 {
         match self {
             Self::Shell(wall) => wall,
-            Self::Truss { level, .. } => level,
+            Self::Truss(sticks) => sticks.level,
         }
     }
 }
@@ -65,8 +76,8 @@ pub(super) struct Hull {
     /// Half of the width and of the height of the straight part.
     half: [f64; 2],
     body: Body<f64>,
-    /// Height of the middle of the section at each station.
-    middles: [f64; 4],
+    /// Height of the middle of the section at the rear end. The boom can lift or lower it.
+    rear: f64,
 }
 
 impl Hull {
@@ -86,6 +97,14 @@ impl Hull {
         if stations[1] >= stations[2] {
             return Err(misfit("body", "straight part", stations[2]));
         }
+        if let Walls::Truss(sticks) = walls {
+            let end = 0.5 * body.nose.end.min(body.cone.end);
+            // Posts that are all wider than a longeron would meet where two walls do.
+            let clash = sticks.upright.min(sticks.level) > sticks.longeron;
+            if clash || end * body.width.min(body.height) <= sticks.beside().max(sticks.level) {
+                return Err(misfit("body", "truss", 0.0));
+            }
+        }
         let middle = top - 0.5 * body.height;
         let rear = boom.map_or(middle, |boom| {
             let reach = 0.5 * body.cone.end * body.height;
@@ -98,7 +117,7 @@ impl Hull {
             stations,
             half: [0.5 * body.width, 0.5 * body.height],
             body: *body,
-            middles: [middle, middle, middle, rear],
+            rear,
         })
     }
 
@@ -122,11 +141,9 @@ impl Hull {
     }
 
     pub fn middle(&self, x: f64) -> f64 {
-        // The station at the end of the stretch that `x` lies in.
-        let next = 1 + self.stations[1..3].iter().filter(|&&end| x >= end).count();
-        let [from, to] = [self.stations[next - 1], self.stations[next]];
-        let share = (x - from) / (to - from);
-        self.middles[next - 1] + share * (self.middles[next] - self.middles[next - 1])
+        let [.., cone, end] = self.stations;
+        let middle = self.top - self.half[1];
+        middle + ((x - cone) / (end - cone)).max(0.0) * (self.rear - middle)
     }
 
     /// `from`, `to`, and the stations between them. The outside is straight from each to the next.
@@ -147,11 +164,12 @@ impl Hull {
                     let across = (y / (width - wall)).powi(2);
                     across + (z / (height - wall)).powi(2) < 1.0 + TOUCHING
                 }
-                Walls::Truss {
+                Walls::Truss(Sticks {
                     longeron,
                     upright,
                     level,
-                } => {
+                    ..
+                }) => {
                     let [beside, under] = [width - longeron, height - longeron];
                     let in_corner = y > beside + TOUCHING && z > under + TOUCHING;
                     y < width - upright + TOUCHING && z < height - level + TOUCHING && !in_corner

@@ -3,11 +3,12 @@ use std::f64::consts::PI;
 use super::*;
 use crate::design::{Concept, Lift, Motors, TailShape};
 use crate::fixtures::{brief, models};
+use crate::material::Bound;
 use crate::parts::SurfaceParts;
 use crate::parts::tests::assert_closed;
 use crate::power::BATTERY;
 use crate::sizing::{Unknowns, evaluate};
-use crate::structure::{BodySizes, BodyStyle, needed_boom_wall, sized_body};
+use crate::structure::{BodySizes, BodyStyle, sized_body};
 
 const STYLES: [BodyStyle; 2] = [BodyStyle::WoodFrame, BodyStyle::Shell];
 
@@ -43,7 +44,7 @@ fn top(brief: &Brief, aircraft: &Aircraft) -> f64 {
 }
 
 /// The sizes that the loads of an aircraft ask of its body.
-fn sizes(brief: &Brief, aircraft: &Aircraft) -> BodySizes<f64> {
+fn sizes(brief: &Brief, aircraft: &Aircraft) -> (BodySizes<f64>, Option<f64>) {
     let construction = brief.style.construction(&brief.properties).unwrap();
     let flown = &aircraft.flown;
     let loads = brief.rules.loads(&brief.mission, flown.airspeed);
@@ -156,15 +157,8 @@ fn the_boom_has_its_place_and_its_wall_from_stock() {
         let layers = (wall - stock) / 0.00012;
         assert_near(layers, layers.round(), 1e-6);
         assert!((layers > 0.5) == thick, "{diameter} {layers}");
-        let loads = brief.rules.loads(&brief.mission, aircraft.flown.airspeed);
-        let construction = brief.style.construction(&brief.properties).unwrap();
-        let needed = crate::structure::needed_boom_wall(
-            design,
-            &construction,
-            &loads,
-            aircraft.flown.takeoff_mass,
-        );
-        assert!(wall > needed.unwrap() - 1e-9 && wall < needed.unwrap() + 0.00012);
+        let needed = sizes(&brief, &aircraft).1.unwrap();
+        assert!(wall > needed - 1e-9 && wall < needed + 0.00012);
         // A tube that tapers to the quarter chord and is straight behind it.
         let [front, rear] = [0.5 * diameter, 0.3 * diameter];
         let volume = PI
@@ -290,7 +284,7 @@ const WOOD: Kind = Kind {
 fn a_wood_body_has_longerons_at_its_corners_and_its_plates_in_place() {
     let (brief, aircraft, parts) = built(WOOD, 0);
     let body = aircraft.design.body;
-    let sizes = sizes(&brief, &aircraft);
+    let (sizes, _) = sizes(&brief, &aircraft);
     let truss = sizes.truss.unwrap();
     let longeron = truss.longeron_area.sqrt();
     let longerons = only(&parts, "body longerons");
@@ -399,7 +393,7 @@ fn shell_mounts_lie_around_the_payload_and_formers_keep_clear() {
         let [upper, lower] = [bounds(mounts[0]), bounds(mounts[1])];
         for (mount, thickness) in [upper, lower]
             .into_iter()
-            .zip(sizes(&brief, &aircraft).mounts)
+            .zip(sizes(&brief, &aircraft).0.mounts)
         {
             assert_near(mount[1][0] - mount[0][0], body.width, 1e-9);
             assert_near(0.5 * (mount[1][0] + mount[0][0]), wing_x, 1e-9);
@@ -465,10 +459,12 @@ fn the_wheels_touch_the_ground_and_weigh_what_the_list_has() {
         assert!(right[1] > 0.5 * design.body.width, "{}", right[1]);
         // A strut runs from the body to the wheel, about as long as the drag assumes.
         let strut = named("right gear strut");
-        let length = strut.solid.0[1].y / gear.strut_length(takeoff);
-        assert!(length > 0.8 && length < 1.2, "{length}");
+        let [low, high] = bounds(strut);
+        let length = (high[1] - low[1]).hypot(high[2] - right[2]);
+        let ratio = length / gear.strut_length(takeoff);
+        assert!(ratio > 0.8 && ratio < 1.3, "{ratio}");
         let section = 6.0 * gear.strut_thickness(takeoff).powi(2);
-        assert_near(strut.volume, section * strut.solid.0[1].y, 1e-12);
+        assert_near(strut.volume, section * length, 1e-12);
         // The tail wheel lies under the rear end of the boom.
         let boom = bounds(only(&parts, "boom")[0]);
         assert_near(bounds(named("tail wheel"))[1][0], boom[1][0], 1e-9);
@@ -482,6 +478,28 @@ fn the_wheels_touch_the_ground_and_weigh_what_the_list_has() {
         let all: Vec<_> = parts.parts.iter().chain(&parts.equipment).collect();
         assert_apart(&all);
     }
+}
+
+/// The wheels of a heavy aircraft are higher than the bottom of its body.
+#[test]
+fn a_large_wheel_stays_beside_the_body() {
+    let models = models();
+    let kind = Kind {
+        gear: true,
+        ..PLAIN
+    };
+    let mut beside = 0;
+    for index in 0..20 {
+        let (brief, mut aircraft) = varied(&models, kind, index);
+        aircraft.flown.takeoff_mass *= 2.0;
+        let body = body_of(&brief, &models, &aircraft).unwrap();
+        let mut wheels = body.parts.iter();
+        let wheel = wheels.find(|part| part.name == "right wheel").unwrap();
+        let room = bounds(wheel)[0][1] - 0.5 * aircraft.design.body.width;
+        assert!(room > -1e-9, "{index} {room}");
+        beside += u32::from(room < 1e-9);
+    }
+    assert!(beside > 0);
 }
 
 #[test]
@@ -600,9 +618,13 @@ fn a_strut_starts_under_the_gear_mount_of_a_wood_body() {
     let (brief, mut aircraft) = varied(&models, kind, 2);
     // Fast enough that the wing asks for a thicker plate than the gear.
     aircraft.flown.airspeed = 25.0;
-    let [wing, gear] = sizes(&brief, &aircraft).mounts;
+    let [wing, gear] = sizes(&brief, &aircraft).0.mounts;
     assert!(wing > gear + 1e-4, "{wing} {gear}");
     let parts = body_of(&brief, &models, &aircraft).unwrap();
+    let mounts = only(&parts, "body wing and gear mounts");
+    for (mount, thickness) in mounts.into_iter().zip([wing, gear]) {
+        assert_near(size_of(mount)[1], thickness, 1e-9);
+    }
     let strut = parts
         .parts
         .iter()
@@ -636,27 +658,63 @@ fn what_would_share_space_or_stick_out_is_refused() {
             .to_string()
             .starts_with("the battery of the body does not fit")
     );
-}
 
-/// Volume of a tube along the body with half widths that change evenly from one end to the other.
-fn tube(places: &[f64], outline: impl Fn(f64) -> [f64; 2], wall: f64) -> f64 {
-    let area = |x: f64| {
-        let [a, b] = outline(x);
-        PI * (a * b - (a - wall) * (b - wall))
+    let refused = |kind: Kind, part: &str, change: fn(&mut Aircraft)| {
+        let (brief, mut aircraft) = varied(&models, kind, 0);
+        change(&mut aircraft);
+        let error = body_of(&brief, &models, &aircraft).unwrap_err();
+        let want = format!("the {part} of the body does not fit");
+        assert!(error.to_string().starts_with(&want), "{part}: {error}");
     };
-    let pieces = places.windows(2);
-    // Simpson's rule is exact for the area, which is of the second degree.
-    let pieces = pieces.map(|piece| {
-        let [from, to] = [piece[0], piece[1]];
-        (to - from) / 6.0 * (area(from) + 4.0 * area(0.5 * (from + to)) + area(to))
+    refused(PLAIN, "boom", |aircraft| {
+        let boom = aircraft.design.body.boom.as_mut().unwrap();
+        boom.front_diameter = 0.9 * aircraft.design.body.height;
     });
-    pieces.sum()
+    refused(PLAIN, "motor", |aircraft| {
+        let mut items = aircraft.masses.items.iter_mut();
+        items.find(|item| item.name.0 == "motors").unwrap().mass = 3.0;
+    });
+    // The longerons reach into the corners of the battery, and the posts do not.
+    let kind = Kind {
+        tail: TailShape::Vee,
+        gear: true,
+        ..WOOD
+    };
+    let (brief, aircraft) = varied(&models, kind, 46);
+    let truss = sizes(&brief, &aircraft).0.truss.unwrap();
+    assert!(truss.longeron_area > 1e-4 && truss.upright_web_area < 1e-4);
+    let error = body_of(&brief, &models, &aircraft).unwrap_err();
+    assert!(error.to_string().starts_with("the battery"), "{error}");
 }
 
-/// The volume that each line of the parts has by its own formula, where it has a simple one.
-fn expected(brief: &Brief, models: &Models, aircraft: &Aircraft) -> Vec<(&'static str, f64)> {
-    let (design, flown) = (&aircraft.design, &aircraft.flown);
-    let body = design.body;
+/// Builders finish the body heavier than planned. The boom is a bought tube.
+#[test]
+fn the_body_has_its_mass_as_built() {
+    let models = models();
+    for kind in [PLAIN, WOOD] {
+        let (mut brief, aircraft) = varied(&models, kind, 0);
+        let planned = body_of(&brief, &models, &aircraft).unwrap();
+        let properties = brief
+            .properties
+            .shifted("allowance.as_built", Bound::High, 1.0);
+        brief.properties = properties.unwrap();
+        let built = body_of(&brief, &models, &aircraft).unwrap();
+        let wanted = brief.properties.get("allowance.as_built").unwrap();
+        for (line, mass) in planned.masses() {
+            let share = if line == "boom" { 1.0 } else { wanted };
+            // A heavier tail also loads the body a little more.
+            assert_near(built.masses()[line] / mass, share, 0.1);
+        }
+    }
+}
+
+/// The volume of what the body carries, and of the wheels.
+fn carried_volumes(
+    brief: &Brief,
+    models: &Models,
+    aircraft: &Aircraft,
+) -> Vec<(&'static str, f64)> {
+    let design = &aircraft.design;
     let [length, width, height] = brief.mission.payload.size;
     let volume = models.power.battery_volume(&design.power.battery);
     let battery = width * height * (volume / (width * height)).max(0.07);
@@ -667,41 +725,34 @@ fn expected(brief: &Brief, models: &Models, aircraft: &Aircraft) -> Vec<(&'stati
         ("payload", length * width * height),
         ("motors", motors.map(|item| item.mass).sum::<f64>() / 4000.0),
     ];
-    let construction = brief.style.construction(&brief.properties).unwrap();
-    let boom = design.body.boom.unwrap();
-    let quarter = design.wing.x + design.tail.arm;
-    let front = quarter - boom.length;
-    let end = quarter + 0.75 * design.tail.surface.root_chord;
-    let loads = brief.rules.loads(&brief.mission, flown.airspeed);
-    let needed = needed_boom_wall(design, &construction, &loads, flown.takeoff_mass).unwrap();
-    let stock = construction.boom.minimum_wall;
-    let wall = stock + ((needed - stock) / 0.00012 - 1e-6).ceil().max(0.0) * 0.00012;
-    let radius = |x: f64| {
-        let share = ((x - front) / boom.length).min(1.0);
-        [0.5 * (boom.front_diameter + share * (boom.rear_diameter - boom.front_diameter)); 2]
-    };
-    lines.push(("boom", tube(&[front, quarter, end], radius, wall)));
-    if brief.style.body == BodyStyle::Shell {
-        let outline = |x: f64| [body.width, body.height].map(|side| 0.5 * side * body.size_at(x));
-        let places = [
-            0.0,
-            body.nose.length,
-            body.length - body.cone.length,
-            body.length,
-        ];
-        let wall = 2.0 * 0.338 / 1500.0;
-        lines.push(("body shell", tube(&places, outline, wall)));
-    } else {
-        let truss = sizes(brief, aircraft).truss.unwrap();
-        lines.push(("body longerons", 4.0 * truss.longeron_area * body.length));
-    }
     if let Some(gear) = design.landing_gear {
-        let diameter = gear.wheel_diameter(flown.takeoff_mass);
+        let diameter = gear.wheel_diameter(aircraft.flown.takeoff_mass);
         let cylinder = |d: f64| 0.25 * PI * d * d * 0.3 * d;
         let wheels = 2.0 * cylinder(diameter) + cylinder(0.5 * diameter);
         lines.push(("wheels", wheels));
     }
     lines
+}
+
+/// Lowest and highest mass of the parts of a line, divided by that in the mass list.
+fn share_of_list(body: BodyStyle, line: &str) -> [f64; 2] {
+    match (body, line) {
+        (_, "body shell" | "body longerons" | "landing gear") => [0.98, 1.01],
+        // The wall has whole layers, and the boom goes on under the tail. That is a large share
+        // of a short boom.
+        (_, "boom") => [1.0, 1.6],
+        // The list has formers with a smaller opening than the payload needs.
+        (_, "body formers") => [0.4, 0.7],
+        // The oval is narrower at the height of a mount than in its middle.
+        (BodyStyle::Shell, "body wing and gear mounts") => [0.7, 0.8],
+        // These lie between the longerons.
+        (BodyStyle::WoodFrame, "body wing and gear mounts") => [0.85, 1.0],
+        (_, "body floor") => [0.7, 1.0],
+        // The bulkhead is in the cone, where the body is narrower.
+        (_, "body firewall and bulkhead") => [0.7, 0.9],
+        (_, "body posts and diagonals") => [0.85, 1.1],
+        _ => panic!("{line} is new"),
+    }
 }
 
 /// Builds one varied aircraft and checks it, or gives the reason why it has no parts.
@@ -712,13 +763,20 @@ fn check(models: &Models, kind: Kind, index: u32) -> Result<(), PartsError> {
     assert_closed(&body.step(), all.len());
     assert!(all.iter().all(|part| part.volume > 0.0 && part.mass > 0.0));
     assert_apart(&all);
-    for (line, want) in expected(&brief, models, &aircraft) {
+    for (line, want) in carried_volumes(&brief, models, &aircraft) {
         let own = all.iter().filter(|part| match line {
             "wheels" => part.name.ends_with("wheel"),
             _ => part.line == line,
         });
         let volume: f64 = own.map(|part| part.volume).sum();
         assert_near(volume / want, 1.0, 0.01);
+    }
+    for (line, mass) in body.masses() {
+        let items = aircraft.masses.items.iter();
+        let listed = items.filter(|item| item.name.0 == line);
+        let share = mass / listed.map(|item| item.mass).sum::<f64>();
+        let [low, high] = share_of_list(kind.body, line);
+        assert!(share > low && share < high, "{index} {line} {share}");
     }
     Ok(())
 }
@@ -759,9 +817,12 @@ fn what_is_too_low_for_the_floor_rests_on_it() {
     let height = aircraft.design.body.height - 0.012;
     brief.mission.payload.size[2] = height;
     aircraft.design.power.battery.mass = 0.3;
+    // Room for the avionics on the floor as well.
+    aircraft.design.body.length += 0.15;
+    aircraft.design.body.boom.as_mut().unwrap().length -= 0.15;
     let parts = body_of(&brief, &models, &aircraft).unwrap();
     let floor = bounds(only(&parts, "body floor")[0])[1][2];
-    for part in &parts.equipment[..2] {
+    for part in &parts.equipment[..3] {
         assert_near(bounds(part)[0][2], floor, 1e-9);
     }
 }

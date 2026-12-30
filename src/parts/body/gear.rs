@@ -5,7 +5,7 @@ use std::f64::consts::SQRT_2;
 use super::hull::Walls;
 use super::{Fuselage, Part, PartsError, Shape, misfit};
 use crate::design::{TAIL_WHEEL, WHEEL_WIDTH};
-use crate::parts::loft::{bar, dot, ellipse, minus, rectangle, unit};
+use crate::parts::loft::{bar, ellipse, rectangle, slab};
 use crate::structure::LANDING_GEAR;
 
 /// Width of a strut along the flow, divided by its thickness across it.
@@ -25,27 +25,29 @@ impl Fuselage<'_> {
         // How far to the side the strut reaches, for its length and its height.
         let drop = gear.height - 0.5 * diameter;
         let reach = (gear.strut_length(takeoff_mass).powi(2) - drop * drop).sqrt();
-        let (start, normal) = self.strut_foot()?;
+        let start = self.strut_foot();
 
         let mut pieces = Vec::new();
         for (hand, side) in [("right", 1.0), ("left", -1.0)] {
-            let mirrored = |[x, y, z]: [f64; 3]| [x, side * y, z];
-            let start = mirrored(start);
-            let axle = [start[0], start[1] + side * reach, ground + 0.5 * diameter];
+            // Beside the body, for a wheel that reaches higher than its bottom.
+            let out = (start[1] + reach).max(0.5 * design.body.width);
+            let axle = [start[0], side * out, ground + 0.5 * diameter];
             if drop <= 0.0 || axle[2] >= start[2] {
                 return Err(misfit(LANDING_GEAR, "strut", start[0]));
             }
-            // Both flat ends stop where their corners meet the body and the wheel.
-            let along = unit(minus(axle, start));
-            let short = |face: [f64; 3]| {
-                let cos = dot(along, face);
-                0.5 * thickness * (1.0 - cos * cos).sqrt() / cos
-            };
-            let [top, end] = [short(mirrored(normal)), short([0.0, side, 0.0])];
-            let from = std::array::from_fn(|i| start[i] + top * along[i]);
-            let to = std::array::from_fn(|i| axle[i] - end * along[i]);
-            let loops = rectangle([0.0; 2], [0.5 * STRUT_CHORD * thickness, 0.5 * thickness]);
-            pieces.push((format!("{hand} gear strut"), bar(from, to, vec![loops])));
+            // Both ends are upright, against the edge of the body and the inside of the wheel.
+            let slope = (start[2] - axle[2]) / (out - start[1]);
+            let tall = thickness * slope.hypot(1.0);
+            let half_chord = 0.5 * STRUT_CHORD * thickness;
+            let corners = [
+                [side * start[1], start[2] - tall],
+                [side * out, axle[2] - tall],
+                [side * out, axle[2]],
+                [side * start[1], start[2]],
+            ];
+            let corners = corners.map(|[y, z]| [start[0] - half_chord, y, z]);
+            let strut = slab(&corners, [2.0 * half_chord, 0.0, 0.0]);
+            pieces.push((format!("{hand} gear strut"), strut));
             let out = [axle[0], axle[1] + side * WHEEL_WIDTH * diameter, axle[2]];
             pieces.push((format!("{hand} wheel"), wheel(axle, out, diameter)));
         }
@@ -62,22 +64,16 @@ impl Fuselage<'_> {
         Ok(pieces.collect())
     }
 
-    /// Where the right strut meets the body, at the wing, and which way the body faces there.
-    fn strut_foot(&self) -> Result<([f64; 3], [f64; 3]), PartsError> {
+    /// Where the right strut meets the body, at the wing.
+    fn strut_foot(&self) -> [f64; 3] {
         let (hull, x) = (&self.hull, self.aircraft.design.wing.x);
         let ([width, height], middle) = (hull.half(x), hull.middle(x));
-        Ok(match hull.walls {
+        match hull.walls {
             // Halfway around from the side to the bottom of the oval.
-            Walls::Shell(_) => (
-                [x, width / SQRT_2, middle - height / SQRT_2],
-                unit([0.0, 1.0 / width, -1.0 / height]),
-            ),
+            Walls::Shell(_) => [x, width / SQRT_2, middle - height / SQRT_2],
             // The edge of the plate under the body.
-            Walls::Truss { .. } => {
-                let [_, mount] = self.sizes.mounts;
-                ([x, width, middle - height - mount], [0.0, 0.0, -1.0])
-            }
-        })
+            Walls::Truss(_) => [x, width, middle - height - self.sizes.mounts[1]],
+        }
     }
 
     fn tail_wheel(

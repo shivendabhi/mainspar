@@ -137,18 +137,11 @@ fn gap(from: Point, to: Point) -> Option<Edge> {
     (distance > TOUCHING).then(|| Edge::line(from, to))
 }
 
-/// A loop of straight edges through corners that are given in either turn.
+/// A loop of straight edges through corners. They turn from x to z, as every outside loop does.
 pub(super) fn polygon(corners: &[Point]) -> Vec<Edge> {
     let next = |i: usize| corners[(i + 1) % corners.len()];
-    let turn: f64 = (0..corners.len())
-        .map(|i| corners[i][0] * next(i)[1] - next(i)[0] * corners[i][1])
-        .sum();
     let edges = (0..corners.len()).map(|i| Edge::line(corners[i], next(i)));
-    if turn > 0.0 {
-        edges.collect()
-    } else {
-        hole(edges.collect())
-    }
+    edges.collect()
 }
 
 pub(super) fn rectangle([x, z]: Point, [half_width, half_height]: [f64; 2]) -> Vec<Edge> {
@@ -203,7 +196,11 @@ pub(super) fn slab(corners: &[[f64; 3]], depth: [f64; 3]) -> (Loft, Frame) {
             let from = std::array::from_fn(|i| corner[i] + moved[i] - origin[i]);
             [dot(from, along), dot(from, across)]
         };
-        let corners: Vec<_> = corners.iter().map(own).collect();
+        let mut corners: Vec<_> = corners.iter().map(own).collect();
+        // The own z of the piece points away from the corners when the normal keeps its turn.
+        if out > 0.0 {
+            corners.reverse();
+        }
         Section {
             y: dot(moved, normal),
             loops: vec![polygon(&corners)],
@@ -216,11 +213,11 @@ pub(super) fn slab(corners: &[[f64; 3]], depth: [f64; 3]) -> (Loft, Frame) {
     (Loft(vec![section([0.0; 3]), section(depth)]), frame)
 }
 
-pub(super) fn minus(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+fn minus(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     std::array::from_fn(|i| a[i] - b[i])
 }
 
-pub(super) fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
     (0..3).map(|i| a[i] * b[i]).sum()
 }
 
@@ -232,7 +229,7 @@ fn norm(a: [f64; 3]) -> f64 {
     dot(a, a).sqrt()
 }
 
-pub(super) fn unit(a: [f64; 3]) -> [f64; 3] {
+fn unit(a: [f64; 3]) -> [f64; 3] {
     let length = norm(a);
     a.map(|value| value / length)
 }
@@ -470,7 +467,7 @@ mod tests {
             (oval / (std::f64::consts::PI * 0.001) - 1.0).abs() < 1e-3,
             "{oval}"
         );
-        let corners = [[0.0, 0.0], [0.0, 1.0], [1.0, 1.0], [1.0, 0.0]];
+        let corners = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
         assert!((area(vec![polygon(&corners)]) - 1.0).abs() < 1e-12);
         let framed = area(vec![
             polygon(&corners),

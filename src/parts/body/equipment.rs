@@ -21,7 +21,7 @@ impl Fuselage<'_> {
         let size @ [length, width, height] = self.brief.mission.payload.size;
         // In the middle of the body, or on the floor where that reaches higher.
         let floor = match self.hull.walls {
-            Walls::Truss { level, .. } => self.floor_top(level),
+            Walls::Truss(sticks) => self.floor_top(sticks.level),
             Walls::Shell(_) => self.hull.bottom(),
         };
         let z = (self.hull.top - 0.5 * design.body.height).max(floor + 0.5 * height);
@@ -40,8 +40,8 @@ impl Fuselage<'_> {
         let (mass, x) = self.listed("avionics");
         let front = x - 0.5 * AVIONICS_LENGTH;
         let mut stop = self.boom_start();
-        if let Walls::Truss { .. } = self.hull.walls {
-            stop -= self.plate("firewall and bulkhead")[0];
+        if let Walls::Truss(_) = self.hull.walls {
+            stop -= self.plate("firewall and bulkhead").thickness;
         }
         let rear = stop.min(front + AVIONICS_LENGTH);
         if rear <= front {
@@ -50,24 +50,25 @@ impl Fuselage<'_> {
         // As large as the walls leave room for where the box ends.
         let scale = match self.hull.walls {
             Walls::Shell(_) => self.hull.scale(rear),
-            Walls::Truss {
-                longeron,
-                upright,
-                level,
-            } => {
+            Walls::Truss(sticks) => {
                 let [across, up] = self.hull.half(rear);
-                let room = [across - longeron.max(upright), up - longeron.max(level)];
+                let room = [
+                    across - sticks.beside(),
+                    up - sticks.longeron.max(sticks.level),
+                ];
                 (2.0 * (room[0] / width).min(room[1] / height)).min(1.0)
             }
         };
-        if scale <= 0.0 {
+        // No higher and no lower than the payload, to stay under the wing mount and above the
+        // floor.
+        let middle = self.hull.middle(rear);
+        let high = (middle + 0.5 * scale * height).min(z + 0.5 * height);
+        let low = (middle - 0.5 * scale * height).max(z - 0.5 * height);
+        if scale <= 0.0 || high <= low {
             return Err(misfit("body", "avionics", rear));
         }
-        // Lower than the payload where the cone lifts the middle, to stay under the wing mount.
-        let middle = self.hull.middle(rear);
-        let tall = (scale * height).min(2.0 * (z + 0.5 * height - middle));
-        let section = [scale * width, tall];
-        let avionics = self.boxed("avionics", mass, [front, rear], section, middle)?;
+        let section = [scale * width, high - low];
+        let avionics = self.boxed("avionics", mass, [front, rear], section, 0.5 * (low + high))?;
 
         let mut parts = vec![battery, payload, avionics];
         parts.extend(self.motors()?);
@@ -106,10 +107,11 @@ impl Fuselage<'_> {
         [front, rear]: [f64; 2],
         points: &[[f64; 2]],
     ) -> Result<(), PartsError> {
-        let outside = front < 0.0 || rear > self.hull.length();
-        let mut places = self.hull.cuts(front, rear).into_iter();
-        if outside || !places.all(|x| self.hull.holds(x, points)) {
-            return Err(misfit("body", name, front));
+        let length = self.hull.length();
+        let places = self.hull.cuts(front, rear).into_iter();
+        let mut wrong = places.filter(|&x| x < 0.0 || x > length || !self.hull.holds(x, points));
+        if let Some(x) = wrong.next() {
+            return Err(misfit("body", name, x));
         }
         Ok(())
     }
@@ -126,26 +128,24 @@ impl Fuselage<'_> {
         let radius = 0.5 * MOTOR_DIAMETER * each.cbrt();
         let length = each / MOTOR_DENSITY / (PI * radius * radius);
         let [front, rear] = [x - 0.5 * length, x + 0.5 * length];
-        let motor = |name: &str, [y, z]: [f64; 2]| {
-            // Own x of a solid along the body points to the left.
-            let solid = along_x(&[front, rear], |_| vec![ellipse([-y, z], [radius; 2])]);
-            carried(format!("equipment {name}"), "motors", each, solid)
-        };
         let middle = self.hull.top - 0.5 * design.body.height;
-        match motors {
+        let places = match motors {
             Motors::One => {
                 self.inside("motor", [front, rear], &circle([0.0, middle], radius))?;
-                Ok(vec![motor("motor", [0.0, middle])])
+                vec![("motor", 0.0, middle)]
             }
             Motors::Two => {
                 let out = 0.5 * (design.body.width + design.power.propeller.diameter);
                 let out = out + PROPELLER_SPACE;
-                Ok(vec![
-                    motor("right motor", [out, 0.0]),
-                    motor("left motor", [-out, 0.0]),
-                ])
+                vec![("right motor", out, 0.0), ("left motor", -out, 0.0)]
             }
-        }
+        };
+        let motors = places.into_iter().map(|(name, y, z)| {
+            // Own x of a solid along the body points to the left.
+            let solid = along_x(&[front, rear], |_| vec![ellipse([-y, z], [radius; 2])]);
+            carried(format!("equipment {name}"), "motors", each, solid)
+        });
+        Ok(motors.collect())
     }
 }
 
