@@ -162,11 +162,17 @@ pub struct Taper<T> {
     pub end: T,
 }
 
+impl<T: Scalar> Taper<T> {
+    /// How much shorter a straight body with the same outside surface is.
+    fn lost_length(&self) -> T {
+        (-self.end + 1.0) * self.length * 0.5
+    }
+}
+
 impl<T: Scalar> Body<T> {
     /// Average perimeter divided by the largest one.
     pub(crate) fn mean_perimeter(&self) -> T {
-        let lost = |taper: &Taper<T>| (-taper.end + 1.0) * taper.length * 0.5;
-        -(lost(&self.nose) + lost(&self.cone)) / self.length + 1.0
+        -(self.nose.lost_length() + self.cone.lost_length()) / self.length + 1.0
     }
 
     /// Average section area divided by the largest one.
@@ -181,8 +187,7 @@ impl<T: Scalar> Body<T> {
     /// Distance of the centre of the outside surface from the nose.
     pub(crate) fn surface_centre(&self) -> T {
         // What a taper lacks is a triangle, whose centre is a third of the way from the end.
-        let lost = |taper: &Taper<T>| (-taper.end + 1.0) * taper.length * 0.5;
-        let (nose, cone) = (lost(&self.nose), lost(&self.cone));
+        let (nose, cone) = (self.nose.lost_length(), self.cone.lost_length());
         let moment = self.length * self.length * 0.5
             - nose * self.nose.length / 3.0
             - cone * (self.length - self.cone.length / 3.0);

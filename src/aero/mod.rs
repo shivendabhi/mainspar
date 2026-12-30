@@ -149,6 +149,9 @@ impl Aerodynamics {
     }
 
     /// The forces on the aircraft in one flight condition, and its neutral point.
+    ///
+    /// The wheels grow with the mass that they carry, and the lift stands for the weight. So the
+    /// drag of a landing gear holds in level flight only.
     pub fn forces<T: Scalar>(
         &self,
         design: &Design<T>,

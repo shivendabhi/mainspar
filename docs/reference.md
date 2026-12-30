@@ -260,7 +260,7 @@ In Rust, the function is `study::custom_airfoil`.
 | `parts` | List of `Part`, with more about the same parts |
 | `unknowns` | Dictionary of the [numbers that sizing found](#unknowns) |
 | `flown` | What the aircraft does on the mission, as a [`Flown`](#flown) |
-| `design` | Dimensions of the wing, tail, body, boom, motor, propeller, and battery, such as `design.wing.surface.span` |
+| `design` | Dimensions of the wing, tail, body, boom, landing gear, motor, propeller, and battery, such as `design.wing.surface.span` |
 | `performance` | Lift, each source of drag, static margin, stall, and the power system in cruise and in the climb, such as `performance.drag.induced` |
 | `cruise` | Air, airspeed, and angles in cruise |
 | `wing_flex` | How the wing bends and twists, as a [`WingFlex`](#wingflex) |
