@@ -1,4 +1,4 @@
-//! Solids that run in straight lines from one section of the wing to the next.
+//! Solids that run in straight lines from one section to the next.
 
 pub(super) type Point = [f64; 2];
 
@@ -135,7 +135,7 @@ fn gap(from: Point, to: Point) -> Option<Edge> {
     (distance > TOUCHING).then(|| Edge::line(from, to))
 }
 
-/// A cut through a solid at one distance `y` from the middle of the wing. Points are x aft and
+/// A cut through a solid at one place `y` along it. Points are x aft and
 /// z up.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Section {
@@ -189,11 +189,12 @@ impl Frame {
         axes: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
     };
 
-    /// Turned about x by `angle`, which takes y towards z, and then raised by `height`.
-    pub fn rolled(height: f64, angle: f64) -> Self {
+    /// Moved by `out` along y, turned about x by `angle`, which takes y towards z, and then
+    /// raised by `height`.
+    pub fn rolled(height: f64, angle: f64, out: f64) -> Self {
         let (sin, cos) = angle.sin_cos();
         Self {
-            origin: [0.0, 0.0, height],
+            origin: [0.0, out * cos, out * sin + height],
             axes: [[1.0, 0.0, 0.0], [0.0, cos, sin], [0.0, -sin, cos]],
         }
     }
@@ -239,7 +240,7 @@ impl Loft {
         (volume, [x / volume, y / volume, z / volume])
     }
 
-    /// The same solid on the other side of the wing.
+    /// The same solid on the other side of `y` = 0.
     pub fn mirrored(&self) -> Self {
         let sections = self.0.iter().rev().cloned();
         Self(
@@ -277,6 +278,20 @@ mod tests {
             .mirrored()
             .volume();
         assert!((left - volume).abs() < 1e-12 && (other[1] + centre[1]).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_rolled_frame_turns_and_moves_without_a_mirror_image() {
+        let frame = Frame::rolled(0.3, 0.6, 0.2);
+        let [x, y, z] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]].map(|e| frame.turn(e));
+        let across: [f64; 3] = std::array::from_fn(|i| {
+            x[(i + 1) % 3] * y[(i + 2) % 3] - x[(i + 2) % 3] * y[(i + 1) % 3]
+        });
+        assert!(across.iter().zip(z).all(|(a, b)| (a - b).abs() < 1e-12));
+        // y points right and up.
+        let [_, right, up] = frame.point([0.0; 3]);
+        assert!((right - 0.2 * 0.6_f64.cos()).abs() < 1e-12);
+        assert!((up - 0.3 - 0.2 * 0.6_f64.sin()).abs() < 1e-12);
     }
 
     #[test]

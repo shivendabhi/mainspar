@@ -26,11 +26,9 @@ use surfaces::LiftingSurface;
 pub enum PartsError {
     #[error(transparent)]
     Sizing(#[from] SizingError),
-    #[error("the {part} does not fit into the wing {distance:.3} m from the middle")]
-    DoesNotFit { part: &'static str, distance: f64 },
-    #[error("the {part} of the {surface} does not fit {distance:.3} m from its root")]
-    DoesNotFitTail {
-        surface: &'static str,
+    #[error("the {part} of the {component} does not fit {distance:.3} m from its root")]
+    DoesNotFit {
+        component: &'static str,
         part: &'static str,
         distance: f64,
     },
@@ -163,7 +161,7 @@ pub struct Part {
     frame: Frame,
 }
 
-/// One spar cap at a distance from the middle of the wing.
+/// One spar cap at a distance from the root.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct CapSize {
     pub distance: f64,

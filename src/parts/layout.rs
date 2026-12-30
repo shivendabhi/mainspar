@@ -34,7 +34,7 @@ pub(super) struct Layout {
     thickest: f64,
 }
 
-/// What the parts at one distance from the middle of the wing have in common.
+/// What the parts at one distance from the root have in common.
 struct Cut<'a> {
     profile: Profile<'a>,
     cap: CapSize,
@@ -355,13 +355,10 @@ impl Layout {
     }
 
     fn misfit(&self, part: &'static str, distance: f64) -> PartsError {
-        match self.surface.name {
-            "wing" => PartsError::DoesNotFit { part, distance },
-            surface => PartsError::DoesNotFitTail {
-                surface,
-                part,
-                distance,
-            },
+        PartsError::DoesNotFit {
+            component: self.surface.name,
+            part,
+            distance,
         }
     }
 
@@ -564,7 +561,7 @@ impl Layout {
     }
 }
 
-/// The cap at a distance from the middle of the wing. `caps` has one at each place.
+/// The cap at a distance from the root. `caps` has one at each place.
 fn cap_between(caps: &[CapSize], distance: f64) -> CapSize {
     let pair = caps.windows(2).find(|pair| distance <= pair[1].distance);
     let pair = pair.unwrap_or(&caps[STRETCHES - 1..]);

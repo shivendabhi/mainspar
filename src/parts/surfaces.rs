@@ -100,11 +100,15 @@ impl LiftingSurface {
             as_built: construction.allowances.as_built,
             halves,
         };
-        let raised = [1.0, -1.0].map(|side| Frame::rolled(tail.height, side * tail.dihedral));
+        let half_thickness = 0.5 * tail.surface.thickness_ratio * tail.surface.root_chord;
+        // The upper sides of a V tail meet in the middle, with a gap below them.
+        let out = half_thickness * tail.dihedral.tan();
+        let raised =
+            [1.0, -1.0].map(|side| Frame::rolled(tail.height, side * tail.dihedral, side * out));
         let Some(fin) = tail.fin else {
             return Ok(vec![own("tail", tail.surface, halves(raised))]);
         };
-        // A fin is one half of a surface that has twice its span. It stands on the body.
+        // A fin is one half of a surface that has twice its span. It stands on the horizontal tail.
         let doubled = Surface {
             span: 2.0 * fin.span,
             ..fin
@@ -112,7 +116,7 @@ impl LiftingSurface {
         let upright = Half {
             name: "fin",
             mirrored: false,
-            frame: Frame::rolled(0.0, FRAC_PI_2),
+            frame: Frame::rolled(tail.height + half_thickness, FRAC_PI_2, 0.0),
         };
         Ok(vec![
             own("horizontal tail", tail.surface, halves(raised)),

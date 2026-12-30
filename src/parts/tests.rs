@@ -335,8 +335,10 @@ fn a_spar_that_is_too_thick_for_the_wing_is_an_error() {
     (design.wing_span, design.wing_chord, design.wing_thickness) = (4.5, 0.2, 0.09);
     let aircraft = evaluate(&brief, Concept::default(), &models(), &design).unwrap();
     let error = SurfaceParts::wing(&brief, &aircraft).unwrap_err();
-    let (part, distance) = ("spar", 0.0);
-    assert_eq!(error, PartsError::DoesNotFit { part, distance });
+    assert_eq!(
+        error.to_string(),
+        "the spar of the wing does not fit 0.000 m from its root"
+    );
 }
 
 const TAILS: [TailStyle; 2] = [TailStyle::Film, TailStyle::Shell];
@@ -423,7 +425,7 @@ fn varied_tails_give_closed_solids_or_a_reason() {
                     Ok(surfaces) => surfaces,
                     Err(error) => {
                         println!("{style:?} {shape:?} {index}: {error}");
-                        assert!(matches!(error, PartsError::DoesNotFitTail { .. }));
+                        assert!(matches!(error, PartsError::DoesNotFit { .. }));
                         return false;
                     }
                 };
@@ -446,7 +448,7 @@ fn varied_tails_give_closed_solids_or_a_reason() {
 }
 
 #[test]
-fn the_tail_sits_where_the_mass_list_has_it() {
+fn the_tail_sits_where_the_design_has_it() {
     for shape in SHAPES {
         let brief = brief();
         let aircraft = varied(&brief, shape, 0);
@@ -461,7 +463,12 @@ fn the_tail_sits_where_the_mass_list_has_it() {
                 let height = tail.fin.unwrap().span;
                 let thickness = 0.1 * tail.fin.unwrap().root_chord;
                 assert!(right.abs() < thickness, "{} {right}", part.name);
-                assert!(up > 0.0 && up < height, "{} {up}", part.name);
+                let above = up - tail.height;
+                assert!(
+                    above > 0.0 && above < height + 0.1 * chord,
+                    "{} {up}",
+                    part.name
+                );
             } else {
                 // Each half rises from the root by its dihedral.
                 let above = up - tail.height - right.abs() * tail.dihedral.tan();
@@ -471,4 +478,66 @@ fn the_tail_sits_where_the_mass_list_has_it() {
             }
         }
     }
+}
+
+/// The spar carries its load, and each skin has the size of its surface. The web of a spar is a
+/// little deeper than the mass list counts.
+#[test]
+fn a_tail_weighs_what_its_loads_ask_for() {
+    for style in TAILS {
+        for shape in SHAPES {
+            let mut brief = brief();
+            brief.style.tail = style;
+            let skin = match style {
+                TailStyle::Film => "sheeting",
+                TailStyle::Shell => "skin",
+            };
+            for index in 0..8 {
+                let aircraft = varied(&brief, shape, index);
+                for own in SurfaceParts::tail(&brief, &aircraft).unwrap() {
+                    let masses = own.masses();
+                    for (part, most) in [("spar", 1.17), (skin, 1.03)] {
+                        let line = format!("{} {part}", own.name);
+                        let mut items = aircraft.masses.items.iter();
+                        let listed = items.find(|item| item.name.0 == line).unwrap().mass;
+                        let ratio = masses[&*line] / listed;
+                        assert!(ratio > 0.97 && ratio < most, "{index} {line} {ratio}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The right half of a V tail stays on the right, and touches the left half.
+#[test]
+fn the_halves_of_a_vee_tail_only_touch() {
+    let brief = brief();
+    for index in 0..8 {
+        let aircraft = varied(&brief, TailShape::Vee, index);
+        let surfaces = SurfaceParts::tail(&brief, &aircraft).unwrap();
+        let nearest = surfaces[0].parts.iter().filter_map(|part| {
+            let points = part.solid.0.iter().flat_map(|section| {
+                let edges = section.loops.iter().flatten().flat_map(|edge| &edge.0);
+                edges.map(|&[x, z]| part.frame.point([x, section.y, z])[1])
+            });
+            (part.name.starts_with("right")).then(|| points.fold(f64::MAX, f64::min))
+        });
+        let nearest = nearest.fold(f64::MAX, f64::min);
+        assert!(nearest.abs() < 2e-4, "{index} {nearest}");
+    }
+}
+
+#[test]
+fn a_tail_that_is_too_small_for_its_ribs_is_an_error() {
+    let mut brief = brief();
+    brief.style.tail = TailStyle::Film;
+    let mut design = varied(&brief, TailShape::Conventional, 0).unknowns;
+    design.tail_span = 0.15;
+    let aircraft = evaluate(&brief, Concept::default(), &models(), &design).unwrap();
+    let error = SurfaceParts::tail(&brief, &aircraft).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "the rib of the horizontal tail does not fit 0.000 m from its root"
+    );
 }
