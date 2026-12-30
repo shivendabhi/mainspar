@@ -12,7 +12,7 @@ use mainspar::goal::{Flown, Goal, Range, Score};
 use mainspar::mass::SourceId;
 use mainspar::material::{Estimate, Properties};
 use mainspar::mission::{Mission, Rules};
-use mainspar::parts::{self, PartsError};
+use mainspar::parts::{self, PartsError, SurfaceParts};
 use mainspar::power::PowerModel;
 use mainspar::sizing::{self, Avionics, Brief, Models, NAMES, SizingError, Unknowns};
 use mainspar::steps::{self, Guesses};
@@ -44,9 +44,10 @@ impl From<PartsError> for Stop {
     fn from(error: PartsError) -> Self {
         match error {
             PartsError::Sizing(error) => error.into(),
-            PartsError::DoesNotFit { .. } | PartsError::MassGiven(_) | PartsError::NoAircraft => {
-                Self(PyValueError::new_err(error.to_string()))
-            }
+            PartsError::DoesNotFit { .. }
+            | PartsError::Overlap { .. }
+            | PartsError::MassGiven(_)
+            | PartsError::NoAircraft => Self(PyValueError::new_err(error.to_string())),
         }
     }
 }
@@ -490,7 +491,14 @@ fn build(py: Python<'_>, case: Case, concept: &str, design: &str) -> Result<Stri
     raised.run(py, |models| {
         let ideal = sizing::evaluate(&brief, concept, models, &design)?;
         let built = parts::build(&brief, concept, models, &ideal)?;
-        Ok(json!({ "built": built, "step": built.wing.step() }))
+        let tail: Vec<_> = built.tail.iter().map(SurfaceParts::step).collect();
+        let steps = json!({
+            "aircraft": built.step(),
+            "wing": built.wing.step(),
+            "tail": tail,
+            "body": built.body.step(),
+        });
+        Ok(json!({ "built": built, "steps": steps }))
     })
 }
 

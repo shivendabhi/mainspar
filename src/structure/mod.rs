@@ -39,6 +39,9 @@ pub struct Construction {
     pub allowances: Allowances,
 }
 
+/// Name of a line of the mass list.
+pub(crate) const LANDING_GEAR: &str = "landing gear";
+
 /// Masses that are a share of something else.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Allowances {
@@ -94,7 +97,7 @@ pub fn mass_list<T: Scalar>(
     items.extend(boom);
     if allowances.landing_gear > 0.0 {
         let mass = takeoff_mass * allowances.landing_gear;
-        items.push(MassItem::calculated("landing gear", mass, wing_position));
+        items.push(MassItem::calculated(LANDING_GEAR, mass, wing_position));
     }
     items.extend_from_slice(equipment);
     MassList { items }

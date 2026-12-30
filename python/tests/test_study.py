@@ -59,7 +59,7 @@ class StudyTest(unittest.TestCase):
         self.assertEqual(result.winner, "plain")
         self.assertEqual(result.failed, [])
         aircraft = plain.aircraft
-        self.assertAlmostEqual(plain.merit.value, 7.18, delta=0.01)
+        self.assertAlmostEqual(plain.merit.value, 7.39, delta=0.01)
         self.assertAlmostEqual(aircraft.takeoff_mass, plain.merit.value, places=9)
         self.assertAlmostEqual(sum(aircraft.masses.values()), plain.merit.value, places=5)
         self.assertLess(plain.merit.low, plain.merit.value)
@@ -136,20 +136,29 @@ class StudyTest(unittest.TestCase):
         self.assertLess(steps.last.takeoff_mass, steps.first.takeoff_mass)
         self.assertEqual(steps.decisions[0].name, "wing_span")
 
-    def test_a_built_wing_has_parts_and_a_step_file(self):
+    def test_a_built_aircraft_has_parts_and_step_files(self):
         ideal = STUDY.size(PLAIN)
         built = STUDY.build(PLAIN, ideal)
-        self.assertAlmostEqual(built.aircraft.takeoff_mass, ideal.takeoff_mass, delta=0.05)
+        # The parts of a shell body weigh less than the mass list estimates.
+        self.assertAlmostEqual(
+            built.aircraft.takeoff_mass / ideal.takeoff_mass, 1.0, delta=0.05
+        )
         self.assertTrue(all(own.excess < 1e-6 for own in built.aircraft.requirements))
-        self.assertIn("wing skin", built.wing.masses)
-        for line, mass in built.wing.masses.items():
+        for line, mass in built.masses.items():
             self.assertAlmostEqual(mass, built.aircraft.masses[line], delta=0.005)
+        groups = [built.wing, *built.tail, built.body]
+        self.assertEqual(len(built.parts), sum(len(own.parts) for own in groups))
+        self.assertEqual(len(built.tail), 2)
+        self.assertIn("wing skin", built.wing.masses)
+        self.assertIn("boom", built.body.masses)
         self.assertEqual((built.wing.ribs, built.wing.rib_spacing), (0, None))
         with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder, "wing.step")
-            built.wing.write(path)
-            solids = path.read_text().count("MANIFOLD_SOLID_BREP")
-        self.assertEqual(solids, len(built.wing.parts))
+            for own in [built, *groups]:
+                path = Path(folder, "parts.step")
+                own.write(path)
+                solids = path.read_text().count("MANIFOLD_SOLID_BREP")
+                equipment = len(built.body.equipment) if own in (built, built.body) else 0
+                self.assertEqual(solids, len(own.parts) + equipment)
 
     def test_a_score_opens_the_distance(self):
         score = Score(lambda flown: flown.distance / 1e3, distance=(20e3, 500e3))

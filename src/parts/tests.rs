@@ -1,14 +1,14 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::f64::consts::PI;
 
 use super::loft::Section;
 use super::*;
 use crate::aero::Airfoil;
-use crate::design::{Lift, Surface, TailShape};
+use crate::design::{Lift, Motors, Surface, TailShape};
 use crate::fixtures::{brief, models};
 use crate::parallel::in_parallel;
 use crate::sizing::size;
-use crate::structure::{TailStyle, WingStyle};
+use crate::structure::{BodyStyle, Style, TailStyle, WingStyle};
 
 const STYLES: [WingStyle; 3] = [
     WingStyle::WoodRibs,
@@ -253,24 +253,53 @@ fn a_step_file_has_closed_solids() {
 #[test]
 #[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
 fn an_aircraft_with_real_parts_still_flies_the_mission() {
-    let (concept, models) = (Concept::default(), models());
-    in_parallel(&STYLES, |style| {
-        let brief = in_style(*style);
-        let Outcome::Solved(ideal) = size(&brief, concept, &models, 1).unwrap() else {
+    let models = models();
+    let plain = Concept::default();
+    let other = Concept {
+        motors: Motors::Two,
+        tail: TailShape::Vee,
+        ..plain
+    };
+    let wood = (TailStyle::Film, BodyStyle::WoodFrame);
+    let shell = (TailStyle::Shell, BodyStyle::Shell);
+    let cases = [
+        (WingStyle::WoodRibs, wood, true, plain),
+        (WingStyle::CarbonSparRibs, wood, false, other),
+        (WingStyle::Shell, shell, false, plain),
+        (WingStyle::Shell, shell, true, other),
+    ];
+    in_parallel(&cases, |&(wing, (tail, body), landing_gear, concept)| {
+        let mut brief = brief();
+        brief.style = Style {
+            wing,
+            tail,
+            body,
+            landing_gear,
+        };
+        let Outcome::Solved(ideal) = size(&brief, concept, &models, 2).unwrap() else {
             panic!("no aircraft")
         };
         let built = build(&brief, concept, &models, &ideal).unwrap();
         let mass = built.aircraft.masses.total();
-        println!("{style:?} {:.4} {mass:.4}", ideal.masses.total());
-        assert!((mass / ideal.masses.total() - 1.0).abs() < 0.005);
+        println!("{:?} {:.4} {mass:.4}", brief.style, ideal.masses.total());
+        assert!((mass / ideal.masses.total() - 1.0).abs() < 0.05);
         for requirement in &built.aircraft.requirements {
             assert!(requirement.excess < 1e-6, "{requirement:?}");
         }
-        let parts = built.wing.masses();
-        let items = built.aircraft.masses.items.iter();
-        let listed = items.filter(|item| parts.contains_key(&*item.name.0));
-        let listed: f64 = listed.map(|item| item.mass).sum();
-        assert!((parts.values().sum::<f64>() - listed).abs() < 1e-3 * mass);
+        let items = &built.aircraft.masses.items;
+        for (line, parts) in built.masses() {
+            let listed = items.iter().filter(|item| item.name.0 == line);
+            let listed: f64 = listed.map(|item| item.mass).sum();
+            assert!(
+                (parts - listed).abs() < 1e-3 * mass,
+                "{line} {parts} {listed}"
+            );
+        }
+        assert_eq!(built.masses().contains_key(LANDING_GEAR), landing_gear);
+        let all: Vec<_> = built.parts().chain(&built.body.equipment).collect();
+        assert_closed(&built.step(), all.len());
+        let names: HashSet<_> = all.iter().map(|part| &part.name).collect();
+        assert_eq!(names.len(), all.len());
     });
 }
 
@@ -308,10 +337,13 @@ fn the_skin_is_the_better_one_from_stock() {
 }
 
 #[test]
-fn a_better_mass_for_the_wing_is_an_error() {
-    for name in ["wing", "wing spar"] {
+#[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
+fn a_better_mass_for_parts_is_an_error() {
+    let Outcome::Solved(ideal) = size(&brief(), Concept::default(), &models(), 1).unwrap() else {
+        panic!("no aircraft")
+    };
+    for name in ["wing", "wing spar", "boom"] {
         let mut brief = brief();
-        let ideal = tapered(&brief, 2.0);
         let number = BetterNumber {
             quantity: Quantity::Mass(name.to_owned()),
             value: 0.5,
@@ -500,20 +532,6 @@ fn a_tail_weighs_what_its_loads_ask_for() {
                     }
                 }
             }
-        }
-    }
-}
-
-#[test]
-fn no_two_parts_of_the_wing_and_the_tail_have_one_name() {
-    let brief = brief();
-    for shape in SHAPES {
-        let aircraft = varied(&brief, shape, 0);
-        let mut surfaces = SurfaceParts::tail(&brief, &aircraft).unwrap();
-        surfaces.push(SurfaceParts::wing(&brief, &aircraft).unwrap());
-        let mut names = std::collections::BTreeSet::new();
-        for part in surfaces.iter().flat_map(|own| &own.parts) {
-            assert!(names.insert(&part.name), "{}", part.name);
         }
     }
 }

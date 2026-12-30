@@ -34,7 +34,10 @@ __all__ = [
     "Airfoil",
     "AirfoilResult",
     "Avionics",
+    "BodyParts",
     "Built",
+    "BuiltPart",
+    "BuiltParts",
     "CapSize",
     "Concept",
     "Contender",
@@ -58,9 +61,8 @@ __all__ = [
     "Steps",
     "Study",
     "Style",
+    "SurfaceParts",
     "Trial",
-    "WingPart",
-    "WingParts",
     "WingPoint",
     "sweep",
 ]
@@ -496,7 +498,7 @@ class CustomAirfoil:
 
 @dataclass(frozen=True)
 class CapSize:
-    """One spar cap at a distance from the middle of the wing, in metres."""
+    """One spar cap at a distance from the root, in metres."""
 
     distance: float
     width: float
@@ -504,8 +506,8 @@ class CapSize:
 
 
 @dataclass(frozen=True)
-class WingPart:
-    """One solid of the wing."""
+class BuiltPart:
+    """One solid."""
 
     name: str
     line: str
@@ -518,18 +520,10 @@ class WingPart:
 
 
 @dataclass(frozen=True)
-class WingParts:
-    """The wing as parts that you can build."""
+class BuiltParts:
+    """Solids that you can build."""
 
-    parts: list[WingPart]
-    caps: list[CapSize]
-    """At the root, at the tip, and at three places between them. The edges of a cap are
-    straight from one place to the next."""
-    web_thicknesses: list[float]
-    """Of the web between each two places, laminate and core together."""
-    ribs: int
-    rib_spacing: float | None
-    """``None`` for a wing without ribs."""
+    parts: list[BuiltPart]
     _step: str = field(repr=False)
 
     @property
@@ -546,12 +540,38 @@ class WingParts:
 
 
 @dataclass(frozen=True)
-class Built:
-    """An aircraft with real wing parts."""
+class SurfaceParts(BuiltParts):
+    """A wing, a horizontal tail, a fin, or a V tail."""
+
+    caps: list[CapSize]
+    """At the root, at the tip, and at three places between them. The edges of a cap are
+    straight from one place to the next."""
+    web_thicknesses: list[float]
+    """Of the web between each two places, laminate and core together."""
+    ribs: int
+    rib_spacing: float | None
+    """``None`` for a surface without ribs."""
+
+
+@dataclass(frozen=True)
+class BodyParts(BuiltParts):
+    """The body, the boom, and the landing gear."""
+
+    equipment: list[BuiltPart]
+    """The battery, the payload, the avionics, and the motors as plain boxes and cylinders.
+    ``write`` includes them, and ``masses`` leaves them out."""
+
+
+@dataclass(frozen=True)
+class Built(BuiltParts):
+    """An aircraft with real parts. ``write`` also includes its equipment."""
 
     aircraft: Aircraft
     """It meets every requirement. Its takeoff mass counts the parts, to within 0.1%."""
-    wing: WingParts
+    wing: SurfaceParts
+    tail: list[SurfaceParts]
+    """The horizontal tail and then the fin, or the V tail."""
+    body: BodyParts
 
 
 @dataclass(frozen=True)
@@ -776,27 +796,29 @@ class Study:
         return None if found is None else [Sensitivity(**own) for own in found]
 
     def build(self, concept: Concept, aircraft: Aircraft) -> Built:
-        """Turns the wing of an aircraft into parts, and sizes the aircraft again with their
-        masses and with a skin and a web from stock.
+        """Turns an aircraft into parts, and sizes it again with their masses and with a skin
+        and a web from stock.
 
         It repeats this until the takeoff mass or the score stays the same.
         """
         answer = json.loads(
             _native.build(self._case(), _concept(concept), _design(aircraft))
         )
-        wing = answer["built"]["wing"]
+        built, steps = answer["built"], answer["steps"]
+        wing = _surface_parts(built["wing"], steps["wing"])
+        tail = [_surface_parts(*own) for own in zip(built["tail"], steps["tail"])]
+        body = BodyParts(
+            _built_parts(built["body"]["parts"]),
+            steps["body"],
+            equipment=_built_parts(built["body"]["equipment"]),
+        )
         return Built(
-            aircraft=_aircraft(answer["built"]["aircraft"]),
-            wing=WingParts(
-                parts=[
-                    WingPart(**own | {"centre": tuple(own["centre"])}) for own in wing["parts"]
-                ],
-                caps=[CapSize(**own) for own in wing["caps"]],
-                web_thicknesses=wing["web_thicknesses"],
-                ribs=wing["ribs"],
-                rib_spacing=wing["rib_spacing"],
-                _step=answer["step"],
-            ),
+            [part for own in (wing, *tail, body) for part in own.parts],
+            steps["aircraft"],
+            aircraft=_aircraft(built["aircraft"]),
+            wing=wing,
+            tail=tail,
+            body=body,
         )
 
     def steps(self, concept: Concept, guesses: Mapping[str, float] | None = None) -> Steps:
@@ -988,6 +1010,21 @@ def _aircraft(aircraft: dict) -> Aircraft:
         performance=_namespace(aircraft["performance"]),
         cruise=_namespace(aircraft["cruise"]),
         wing_flex=_namespace(aircraft["wing_flex"]),
+    )
+
+
+def _built_parts(parts: list[dict]) -> list[BuiltPart]:
+    return [BuiltPart(**own | {"centre": tuple(own["centre"])}) for own in parts]
+
+
+def _surface_parts(surface: dict, step: str) -> SurfaceParts:
+    return SurfaceParts(
+        _built_parts(surface["parts"]),
+        step,
+        caps=[CapSize(**own) for own in surface["caps"]],
+        web_thicknesses=surface["web_thicknesses"],
+        ribs=surface["ribs"],
+        rib_spacing=surface["rib_spacing"],
     )
 
 

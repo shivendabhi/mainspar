@@ -6,6 +6,7 @@ use super::hull::Walls;
 use super::{Fuselage, Part, PartsError, Shape, misfit};
 use crate::design::{TAIL_WHEEL, WHEEL_WIDTH};
 use crate::parts::loft::{bar, dot, ellipse, minus, rectangle, unit};
+use crate::structure::LANDING_GEAR;
 
 /// Width of a strut along the flow, divided by its thickness across it.
 const STRUT_CHORD: f64 = 6.0;
@@ -32,7 +33,7 @@ impl Fuselage<'_> {
             let start = mirrored(start);
             let axle = [start[0], start[1] + side * reach, ground + 0.5 * diameter];
             if drop <= 0.0 || axle[2] >= start[2] {
-                return Err(misfit("landing gear", "strut", start[0]));
+                return Err(misfit(LANDING_GEAR, "strut", start[0]));
             }
             // Both flat ends stop where their corners meet the body and the wheel.
             let along = unit(minus(axle, start));
@@ -51,11 +52,11 @@ impl Fuselage<'_> {
         pieces.extend(self.tail_wheel(ground, TAIL_WHEEL * diameter, thickness)?);
 
         let items = &self.aircraft.masses.items;
-        let listed = items.iter().filter(|item| item.name.0 == "landing gear");
+        let listed = items.iter().filter(|item| item.name.0 == LANDING_GEAR);
         let mass: f64 = listed.map(|item| item.mass).sum();
         let total: f64 = pieces.iter().map(|(_, (solid, _))| solid.volume().0).sum();
         let pieces = pieces.into_iter().map(|(name, (solid, frame))| {
-            let line = "landing gear".to_owned();
+            let line = LANDING_GEAR.to_owned();
             Part::new(name, line, mass / total, solid, frame)
         });
         Ok(pieces.collect())
@@ -91,7 +92,7 @@ impl Fuselage<'_> {
         let x = axis.rear[0] - 0.5 * diameter;
         let top = axis.height(x) - 0.5 * boom.rear_diameter;
         if ground + diameter >= top {
-            return Err(misfit("landing gear", "tail strut", x));
+            return Err(misfit(LANDING_GEAR, "tail strut", x));
         }
         let loops = vec![rectangle([0.0; 2], [0.5 * thickness; 2])];
         let strut = bar([x, 0.0, top], [x, 0.0, ground + diameter], loops);

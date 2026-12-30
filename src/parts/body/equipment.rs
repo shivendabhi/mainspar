@@ -45,7 +45,7 @@ impl Fuselage<'_> {
         }
         let rear = stop.min(front + AVIONICS_LENGTH);
         if rear <= front {
-            return Err(misfit("equipment", "avionics", front));
+            return Err(misfit("body", "avionics", front));
         }
         // As large as the walls leave room for where the box ends.
         let scale = match self.hull.walls {
@@ -61,7 +61,7 @@ impl Fuselage<'_> {
             }
         };
         if scale <= 0.0 {
-            return Err(misfit("equipment", "avionics", rear));
+            return Err(misfit("body", "avionics", rear));
         }
         // Lower than the payload where the cone lifts the middle, to stay under the wing mount.
         let middle = self.hull.middle(rear);
@@ -109,7 +109,7 @@ impl Fuselage<'_> {
         let outside = front < 0.0 || rear > self.hull.length();
         let mut places = self.hull.cuts(front, rear).into_iter();
         if outside || !places.all(|x| self.hull.holds(x, points)) {
-            return Err(misfit("equipment", name, front));
+            return Err(misfit("body", name, front));
         }
         Ok(())
     }

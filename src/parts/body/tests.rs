@@ -634,7 +634,7 @@ fn what_would_share_space_or_stick_out_is_refused() {
     assert!(
         error
             .to_string()
-            .starts_with("the battery of the equipment does not fit")
+            .starts_with("the battery of the body does not fit")
     );
 }
 

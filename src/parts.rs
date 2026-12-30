@@ -1,7 +1,7 @@
-//! The lifting surfaces of a finished aircraft as parts that you can build.
+//! A finished aircraft as parts that you can build.
 //!
-//! Sizing works with a mass for each kind of part. [`SurfaceParts`] turns a wing or a tail into
-//! whole parts with a shape, from the same numbers. Every solid gives its own mass.
+//! Sizing works with a mass for each kind of part. [`SurfaceParts`] and [`BodyParts`] turn the
+//! same numbers into whole parts with a shape. Every solid gives its own mass.
 
 mod body;
 mod layout;
@@ -21,6 +21,7 @@ use crate::corrections::{BetterNumber, Quantity, refine};
 use crate::design::Concept;
 use crate::mass::SourceId;
 use crate::sizing::{Aircraft, Brief, Models, Outcome, SizingError, Unknowns, evaluate};
+use crate::structure::LANDING_GEAR;
 use layout::Layout;
 use loft::{Frame, Loft};
 use surfaces::LiftingSurface;
@@ -48,15 +49,53 @@ pub enum PartsError {
     NoAircraft,
 }
 
-/// An aircraft with the masses of real wing parts and a skin from stock.
+/// An aircraft with the masses of real parts and a skin from stock.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Built {
     /// Meets every requirement. Its takeoff mass counts the parts, to within 0.1%.
     pub aircraft: Aircraft,
     pub wing: SurfaceParts,
+    /// The horizontal tail and then the fin, or the V tail.
+    pub tail: Vec<SurfaceParts>,
+    pub body: BodyParts,
 }
 
-/// Sizes an aircraft again with a wing that you can build.
+impl Built {
+    fn new(brief: &Brief, models: &Models, aircraft: Aircraft) -> Result<Self, PartsError> {
+        let wing = SurfaceParts::wing(brief, &aircraft)?;
+        Ok(Self {
+            tail: SurfaceParts::tail(brief, &aircraft)?,
+            body: BodyParts::new(brief, models, &aircraft, &wing)?,
+            wing,
+            aircraft,
+        })
+    }
+
+    /// Every solid of the airframe.
+    pub fn parts(&self) -> impl Iterator<Item = &Part> {
+        let surfaces = [&self.wing].into_iter().chain(&self.tail);
+        surfaces.flat_map(|own| &own.parts).chain(&self.body.parts)
+    }
+
+    /// Mass of each line of the mass list that has parts.
+    pub fn masses(&self) -> BTreeMap<&str, f64> {
+        masses(self.parts())
+    }
+
+    /// The text of a STEP file with every solid, and with the equipment.
+    pub fn step(&self) -> String {
+        step_of("aircraft", self.parts().chain(&self.body.equipment))
+    }
+
+    /// The masses that sizing does not know as well as the parts do. The landing gear has its
+    /// mass from sizing.
+    fn better_masses(&self) -> impl Iterator<Item = (&str, f64)> {
+        let masses = self.masses().into_iter();
+        masses.filter(|&(line, _)| line != LANDING_GEAR)
+    }
+}
+
+/// Sizes an aircraft again with parts that you can build.
 ///
 /// The skin takes the thickness from stock on either side of that of `ideal`, and sizing finds
 /// the best aircraft with each. A `wing_skin` that the brief fixes stays. The masses of the parts
@@ -67,7 +106,7 @@ pub fn build(
     models: &Models,
     ideal: &Aircraft,
 ) -> Result<Built, PartsError> {
-    for (line, _) in SurfaceParts::wing(brief, ideal)?.masses() {
+    for (line, _) in Built::new(brief, models, ideal.clone())?.better_masses() {
         if let Some(name) = brief.corrections.better_mass_for(line) {
             return Err(PartsError::MassGiven(name.to_owned()));
         }
@@ -110,25 +149,28 @@ fn build_with_skin(
     const ROUNDS: usize = 6;
     let mut brief = brief.clone();
     brief.fixed.wing_skin = Some(skin);
+    // The place of the battery follows from every mass, so each design is laid out with the
+    // corrections that it was sized with.
+    let mut corrected = brief.clone();
     let masses = |design: &Unknowns<f64>| {
-        let aircraft = evaluate(&brief, concept, models, design)?;
-        let wing = SurfaceParts::wing(&brief, &aircraft)?;
-        let better = wing.masses().into_iter().map(|(line, value)| BetterNumber {
-            quantity: Quantity::Mass(line.to_owned()),
-            value,
-            source: SourceId("wing parts".to_owned()),
-        });
-        Ok::<_, PartsError>(better.collect())
+        let aircraft = evaluate(&corrected, concept, models, design)?;
+        let built = Built::new(&corrected, models, aircraft)?;
+        let better: Vec<_> = built
+            .better_masses()
+            .map(|(line, value)| BetterNumber {
+                quantity: Quantity::Mass(line.to_owned()),
+                value,
+                source: SourceId("parts".to_owned()),
+            })
+            .collect();
+        corrected.correct(concept, design, better.clone());
+        Ok::<_, PartsError>(better)
     };
     let mut found = refine(&brief, concept, models, 1, ROUNDS, &[], masses)?;
     let Some(Outcome::Solved(aircraft)) = found.rounds.pop() else {
         return Err(PartsError::NoAircraft);
     };
-    let wing = SurfaceParts::wing(&found.brief, &aircraft)?;
-    Ok(Built {
-        aircraft: *aircraft,
-        wing,
-    })
+    Built::new(&found.brief, models, *aircraft)
 }
 
 /// Share of a layer that counts as none.
@@ -187,7 +229,7 @@ impl Part {
 }
 
 /// Mass of each line of the mass list that the parts have.
-fn masses(parts: &[Part]) -> BTreeMap<&str, f64> {
+fn masses<'a>(parts: impl IntoIterator<Item = &'a Part>) -> BTreeMap<&'a str, f64> {
     let mut masses = BTreeMap::new();
     for part in parts {
         *masses.entry(&*part.line).or_insert(0.0) += part.mass;
