@@ -35,7 +35,7 @@ A study is a mission, and how to size an aircraft for it.
 | `airfoils(concept, candidates)` | An [`AirfoilResult`](#airfoilresult) that compares a list of [`Airfoil`](#airfoil), and the NACA four-digit airfoil |
 | `custom_airfoil(concept, rivals=())` | A [`CustomAirfoil`](#customairfoil), which changes the airfoil of the study a little |
 | `evaluate(concept, design)` | The [`Aircraft`](#aircraft) with the dimensions `design` on this mission, whether or not it meets the requirements |
-| `build(concept, aircraft)` | A [`Built`](#built), the aircraft again with a wing of real parts |
+| `build(concept, aircraft)` | A [`Built`](#built), the aircraft again with real parts |
 | `steps(concept, guesses=None)` | The [`Steps`](#steps) to an aircraft |
 | `sensitivities(concept, aircraft)` | A list of [`Sensitivity`](#sensitivity), with the largest change for 1% first. `None` when the result does not change smoothly |
 | `corrected(concept, design, numbers, source="")` | A new study, with the models corrected by `numbers` for `design` |
@@ -334,26 +334,47 @@ You get a `NoAircraft` when no aircraft of the concept flies the mission. Its fi
 
 ## Built
 
-`Study.build` returns a `Built`. Its `aircraft` is an [`Aircraft`](#aircraft) whose takeoff mass counts the parts, to within 0.1%, and its `wing` is a `WingParts`:
+`Study.build` returns a `Built`, the aircraft with real parts.
 
 | Field | Meaning |
 |---|---|
-| `parts` | A list of `WingPart`, one for each solid |
+| `aircraft` | The [`Aircraft`](#aircraft), whose takeoff mass counts the parts, to within 0.1% |
+| `wing` | A `SurfaceParts` |
+| `tail` | A list of `SurfaceParts`, with the horizontal tail and then the fin, or with the V tail |
+| `body` | A `BodyParts` with the body, the boom, and the landing gear |
+
+`Built`, `SurfaceParts`, and `BodyParts` all have these three:
+
+| Name | Meaning |
+|---|---|
+| `parts` | A list of `BuiltPart`, one for each solid |
 | `masses` | Dictionary with the mass in kg of each line of `Aircraft.masses` that has parts |
-| `caps` | The width and the height of a spar cap at five values of `distance` from the middle of the wing, all in metres. The edges are straight from one to the next |
+| `write(path)` | Writes the solids to a STEP file in millimetres |
+
+A `BuiltPart` has a `name`, the `line` of the mass list that it belongs to, a `mass`, a `volume` in cubic metres, and its `centre` of gravity in metres from the nose (aft, right, and up). No two parts of an aircraft have the same name.
+
+A `SurfaceParts` also has these fields:
+
+| Field | Meaning |
+|---|---|
+| `caps` | The width and the height of a spar cap at five values of `distance` from the root, all in metres. The edges are straight from one to the next |
 | `web_thicknesses` | Thickness of the web between each two of these places in metres, laminate and core together |
-| `ribs` | Number of ribs, with one in the middle of the wing |
-| `rib_spacing` | From the middle of one rib to the middle of the next, in metres. `None` for a wing without ribs |
+| `ribs` | Number of ribs. A wing has one in the middle |
+| `rib_spacing` | From the middle of one rib to the middle of the next, in metres. `None` for a surface without ribs |
 
-`write(path)` writes the solids to a STEP file in millimetres.
+A `BodyParts` also has `equipment`, a list of `BuiltPart` with the battery, the payload, the avionics, and the motors as plain boxes and cylinders. `write` includes them, and `parts` and `masses` leave them out.
 
-A `WingPart` has a `name`, the `line` of the mass list that it belongs to, a `mass`, a `volume` in cubic metres, and its `centre` of gravity in metres from the nose (aft, right, and up).
+The skin has a whole number of layers. A layer is 0.12 mm in a shell and 0.12 mm on each face of a nose box, and balsa comes in steps of 0.8 mm. `build` tries the skins from stock on both sides of the one that sizing chose, and keeps the better aircraft. To choose the skin yourself, set `wing_skin` in `Study.fixed`. The wall of the boom is one stock tube, with layers of 0.12 mm on top where the loads need them.
 
-The skin has a whole number of layers. A layer is 0.12 mm in a shell and 0.12 mm on each face of a nose box, and balsa comes in steps of 0.8 mm. `build` tries the skins from stock on both sides of the one that sizing chose, and keeps the better aircraft. To choose the skin yourself, set `wing_skin` in `Study.fixed`.
+Glue, joints, coverings, motor pods, and speed controllers have a mass in `Aircraft.masses`, but no parts.
 
-`build` raises a `ValueError` when a part does not fit into the wing, when no aircraft with a skin from stock flies the mission, or when the study is corrected with a better mass for the wing or for one of these lines. The parts bring their own masses.
+`build` raises a `ValueError` in these cases:
 
-In Rust, the function is `parts::build`, the types are `SurfaceParts` and `Part`, and `SurfaceParts::step` returns the text of the file. `SurfaceParts::tail` gives the parts of the tail, which Python does not have yet.
+- A part does not fit, or two parts would share space. The message names them. In a heavy wood body the longerons can reach into the space of the battery.
+- No aircraft with a skin from stock flies the mission.
+- The study is corrected with a better mass for a line that has parts. The parts bring their own masses.
+
+In Rust, the function is `parts::build`, and the types are `Built`, `SurfaceParts`, `BodyParts`, and `Part`. Their method `step` returns the text of the file.
 
 ## Requirement
 
@@ -376,6 +397,7 @@ In Rust, the function is `parts::build`, the types are `SurfaceParts` and `Part`
 | `battery in front of the payload` | The battery and the payload do not overlap |
 | `body length` | The body is long enough for the payload, the avionics, and the tail cone |
 | `tail behind the body` | The tail is behind the end of the body |
+| `tail behind the wing` | The front of the tail is behind the rear edge of the wing |
 | `static margin` | The aircraft is stable by at least the static margin in the rules |
 | `tail size` | The tail volume is at least that in the rules |
 | `tail lift at the stall`, `tail download at the stall` | The tail can hold the aircraft in trim at the stall |

@@ -125,7 +125,7 @@ There are three possible answers:
 
 A sensitivity is the change of the takeoff mass or the score when one input changes a little and the design adapts. It comes from the slopes that the optimizer already has, so mainspar can give one for every input without sizing the aircraft again. A requirement with room to spare has no effect, and leaves its input out of the list.
 
-## What release 0.3 covers
+## What release 0.4 covers
 
 This release covers these aircraft:
 
@@ -133,12 +133,13 @@ This release covers these aircraft:
 - one motor in the nose, or two on the wing
 - a wing with or without plain flaps, and with an airfoil that you choose
 - a horizontal tail with a fin, or a V tail
-- wood or composite construction, with the wing as parts in a STEP file
+- with or without a fixed landing gear
+- wood or composite construction, with the whole aircraft as parts in a STEP file
 - takeoff masses from about 1 to 17 kg
 
 It leaves these subjects out:
 
-- the tail and the body as parts, and any joint between parts
+- joints between parts, doors, and hatches
 - takeoff and landing distance, turns, and descent
 - loss of a motor in flight
 - flutter, fatigue, and the way that a bending wing softens a gust
