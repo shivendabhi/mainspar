@@ -131,4 +131,6 @@ pub fn evaluate(
 }
 
 #[cfg(test)]
+mod body_strength;
+#[cfg(test)]
 mod tests;

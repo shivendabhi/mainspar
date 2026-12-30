@@ -18,6 +18,7 @@ strength = { value = 38.7e6, low = 30e6, high = 45e6, unit = "Pa", source = "USD
 
 [plywood]
 density = { value = 680, low = 620, high = 730, unit = "kg/m3", source = "Assumption, typical birch plywood" }
+strength = { value = 50.9e6, low = 42.9e6, high = 65.9e6, unit = "Pa", source = "Handbook of Finnish Plywood, table 3-2, birch in bending along the grain of its faces, 5th percentile. The value is for 5 plies of 6.5 mm, the low for 9 plies of 12 mm, and the high for 3 plies of 4 mm. https://koskisen.fi/wp-content/uploads/materials/Handbook-of-Finnish-Plywood.pdf" }
 
 [foam]
 density = { value = 28, low = 25, high = 35, unit = "kg/m3", source = "Assumption, light extruded polystyrene for wing cores" }
