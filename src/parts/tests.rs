@@ -1,12 +1,14 @@
 use std::collections::HashMap;
+use std::f64::consts::PI;
 
 use super::loft::Section;
 use super::*;
-use crate::design::Lift;
+use crate::aero::Airfoil;
+use crate::design::{Lift, Surface, TailShape};
 use crate::fixtures::{brief, models};
 use crate::parallel::in_parallel;
 use crate::sizing::size;
-use crate::structure::WingStyle;
+use crate::structure::{TailStyle, WingStyle};
 
 const STYLES: [WingStyle; 3] = [
     WingStyle::WoodRibs,
@@ -192,32 +194,37 @@ fn references(entity: &str) -> Vec<usize> {
     digits.map(|own| own.parse().unwrap()).collect()
 }
 
-/// Every edge belongs to two faces, which pass it in opposite directions. Flat ends look away
-/// from the solid. Lengths are in millimetres.
+/// The entities of a STEP file, by their numbers.
+fn entities(step: &str) -> HashMap<usize, &str> {
+    step.lines()
+        .filter_map(|line| line.strip_prefix('#')?.split_once('='))
+        .map(|(number, entity)| (number.parse().unwrap(), entity))
+        .collect()
+}
+
+/// Every edge belongs to two faces, which pass it in opposite directions.
+fn assert_closed(step: &str, solids: usize) {
+    assert_eq!(step.matches("MANIFOLD_SOLID_BREP").count(), solids);
+    let mut uses: HashMap<usize, [usize; 2]> = HashMap::new();
+    for edge in entities(step)
+        .values()
+        .filter(|own| own.starts_with("ORIENTED_EDGE"))
+    {
+        uses.entry(references(edge)[0]).or_default()[usize::from(edge.contains(".T."))] += 1;
+    }
+    assert_eq!(uses.len(), step.matches("EDGE_CURVE(").count());
+    assert!(uses.values().all(|uses| *uses == [1, 1]));
+}
+
+/// Flat ends look away from the solid. Lengths are in millimetres.
 #[test]
 fn a_step_file_has_closed_solids() {
     for style in STYLES {
         let brief = in_style(style);
         let wing = SurfaceParts::wing(&brief, &tapered(&brief, 2.0)).unwrap();
         let step = wing.step();
-        assert_eq!(
-            step.matches("MANIFOLD_SOLID_BREP").count(),
-            wing.parts.len()
-        );
-        let entities: HashMap<usize, &str> = step
-            .lines()
-            .filter_map(|line| line.strip_prefix('#')?.split_once('='))
-            .map(|(number, entity)| (number.parse().unwrap(), entity))
-            .collect();
-        let mut uses: HashMap<usize, [usize; 2]> = HashMap::new();
-        for edge in entities
-            .values()
-            .filter(|own| own.starts_with("ORIENTED_EDGE"))
-        {
-            uses.entry(references(edge)[0]).or_default()[usize::from(edge.contains(".T."))] += 1;
-        }
-        assert_eq!(uses.len(), step.matches("EDGE_CURVE(").count());
-        assert!(uses.values().all(|uses| *uses == [1, 1]));
+        assert_closed(&step, wing.parts.len());
+        let entities = entities(&step);
 
         let y_of = |number: usize| -> f64 {
             let [_, y, _] = entities[&number]
@@ -330,4 +337,138 @@ fn a_spar_that_is_too_thick_for_the_wing_is_an_error() {
     let error = SurfaceParts::wing(&brief, &aircraft).unwrap_err();
     let (part, distance) = ("spar", 0.0);
     assert_eq!(error, PartsError::DoesNotFit { part, distance });
+}
+
+const TAILS: [TailStyle; 2] = [TailStyle::Film, TailStyle::Shell];
+const SHAPES: [TailShape; 2] = [TailShape::Conventional, TailShape::Vee];
+
+/// An aircraft with its own wing, tail arm, tail span, and airspeed for each `index`.
+fn varied(brief: &Brief, tail: TailShape, index: u32) -> Aircraft {
+    let mut design = Unknowns::of(brief, Lift::Plain)
+        .map(|variable| 0.5 * (variable.usual.0 + variable.usual.1));
+    let ranges = [
+        ("airspeed", 15.0, 45.0, 2.0),
+        ("wing_span", 1.0, 4.0, 3.0),
+        ("wing_chord", 0.15, 0.4, 5.0),
+        ("wing_x", 0.4, 0.8, 7.0),
+        ("tail_arm", 0.6, 1.5, 11.0),
+        ("tail_span", 0.3, 1.5, 13.0),
+    ];
+    for (name, low, high, prime) in ranges {
+        let share = (f64::from(index + 1) * f64::sqrt(prime)).fract();
+        design[name] = low + share * (high - low);
+    }
+    let concept = Concept {
+        tail,
+        ..Concept::default()
+    };
+    evaluate(brief, concept, &models(), &design).unwrap()
+}
+
+/// Volume that the shape of a tail surface gives, and that of the solids which have it. The
+/// solids of a shell fill the airfoil. Under film, only the sheeting has a shape that is as
+/// simple, its area times its thickness, around the nose by half a turn.
+fn volumes(brief: &Brief, own: &SurfaceParts, size: Surface<f64>) -> [f64; 2] {
+    let property = |name| brief.properties.get(name).unwrap();
+    let chord = size.root_chord;
+    let airfoil = Airfoil::generic();
+    let rear = match brief.style.tail {
+        TailStyle::Film => property("practice.wood_sheeting_coverage"),
+        TailStyle::Shell => 1.0,
+    };
+    let at = |i: u32| {
+        let x = 0.5 * rear * (1.0 - (PI * f64::from(i) / 200.0).cos());
+        (x, airfoil.sides(x, 0.0, size.thickness_ratio))
+    };
+    let pieces = || (0..200).map(|i| (at(i), at(i + 1)));
+    let section = match brief.style.tail {
+        TailStyle::Film => {
+            let thickness = property("practice.wood_sheeting");
+            let around: f64 = pieces()
+                .flat_map(|((x, from), (next, to))| {
+                    [0, 1].map(|side| (next - x).hypot(to[side] - from[side]))
+                })
+                .sum();
+            thickness * (around * chord - 0.5 * PI * thickness)
+        }
+        TailStyle::Shell => {
+            let inside: f64 = pieces()
+                .map(|((x, [a, b]), (next, [c, d]))| 0.5 * (next - x) * (a - b + c - d))
+                .sum();
+            // A trailing edge thinner than 0.5 mm grows to that, evenly from the nose.
+            let [upper, lower] = airfoil.sides(1.0, 0.0, size.thickness_ratio);
+            let lacking = (0.0005 - (upper - lower) * chord).max(0.0);
+            inside * chord * chord + 0.5 * lacking * chord
+        }
+    };
+    let shaped = own
+        .parts
+        .iter()
+        .filter(|part| brief.style.tail == TailStyle::Shell || part.line.ends_with(" sheeting"));
+    [shaped.map(|part| part.volume).sum(), size.span * section]
+}
+
+#[test]
+#[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
+fn varied_tails_give_closed_solids_or_a_reason() {
+    for style in TAILS {
+        for shape in SHAPES {
+            let mut brief = brief();
+            brief.style.tail = style;
+            let indices: Vec<u32> = (0..100).collect();
+            let built = in_parallel(&indices, |&index| {
+                let aircraft = varied(&brief, shape, index);
+                let tail = &aircraft.design.tail;
+                let surfaces = match SurfaceParts::tail(&brief, &aircraft) {
+                    Ok(surfaces) => surfaces,
+                    Err(error) => {
+                        println!("{style:?} {shape:?} {index}: {error}");
+                        assert!(matches!(error, PartsError::DoesNotFitTail { .. }));
+                        return false;
+                    }
+                };
+                let sizes = [Some(tail.surface), tail.fin];
+                assert_eq!(surfaces.len(), sizes.iter().flatten().count());
+                for (own, size) in surfaces.iter().zip(sizes.into_iter().flatten()) {
+                    assert_closed(&own.step(), own.parts.len());
+                    assert!(own.parts.iter().all(|part| part.volume > 0.0));
+                    let [found, expected] = volumes(&brief, own, size);
+                    let ratio = found / expected;
+                    assert!((ratio - 1.0).abs() < 0.01, "{index} {ratio}");
+                }
+                true
+            });
+            let count = built.iter().filter(|built| **built).count();
+            println!("{style:?} {shape:?}: {count} of 100");
+            assert!(count >= 95, "{style:?} {shape:?} {count}");
+        }
+    }
+}
+
+#[test]
+fn the_tail_sits_where_the_mass_list_has_it() {
+    for shape in SHAPES {
+        let brief = brief();
+        let aircraft = varied(&brief, shape, 0);
+        let (wing, tail) = (&aircraft.design.wing, &aircraft.design.tail);
+        let surfaces = SurfaceParts::tail(&brief, &aircraft).unwrap();
+        let x = wing.x + tail.arm;
+        for part in surfaces.iter().flat_map(|own| &own.parts) {
+            let [aft, right, up] = part.centre;
+            let chord = tail.surface.root_chord;
+            assert!(aft > x - 0.25 * chord && aft < x + 0.75 * chord, "{aft}");
+            if part.line.starts_with("vertical tail") {
+                let height = tail.fin.unwrap().span;
+                let thickness = 0.1 * tail.fin.unwrap().root_chord;
+                assert!(right.abs() < thickness, "{} {right}", part.name);
+                assert!(up > 0.0 && up < height, "{} {up}", part.name);
+            } else {
+                // Each half rises from the root by its dihedral.
+                let above = up - tail.height - right.abs() * tail.dihedral.tan();
+                assert!(above.abs() < 0.1 * chord, "{} {above}", part.name);
+                let left = part.name.starts_with("left");
+                assert!(!left || right < 0.0, "{} {right}", part.name);
+            }
+        }
+    }
 }
