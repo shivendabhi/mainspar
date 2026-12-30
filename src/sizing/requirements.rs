@@ -4,7 +4,7 @@ use crate::Scalar;
 use crate::design::{Design, Motors};
 use crate::loads::{GRAVITY, LoadRequirements, larger};
 use crate::power::OperatingPoint;
-use crate::sizing::geometry::{AVIONICS_LENGTH, NOSE_LENGTH};
+use crate::sizing::geometry::NOSE_LENGTH;
 use crate::sizing::problem::Problem;
 use crate::sizing::{Performance, Unknowns};
 use crate::structure::{WingFlex, boom_slope};
@@ -225,10 +225,6 @@ impl Problem<'_> {
         let filled = self.models.power.battery_volume(&design.power.battery) / (width * height);
         let half_battery = larger(filled, T::from(CELL_LENGTH)) * 0.5;
         let half_payload = 0.5 * payload_length;
-        let cone = larger(
-            larger(body.width, body.height) * self.brief.rules.tail_cone,
-            T::from(AVIONICS_LENGTH),
-        );
         let metres = |name, value, limit| at_least_in(Measure::Metres, name, value, limit);
         [
             metres(
@@ -241,7 +237,11 @@ impl Problem<'_> {
                 wing_x - half_payload,
                 battery_x + half_battery,
             ),
-            metres("body length", body.length, wing_x + half_payload + cone),
+            metres(
+                "body length",
+                body.length,
+                wing_x + half_payload + body.cone.length,
+            ),
             metres(
                 "tail behind the body",
                 wing_x + design.tail.arm,

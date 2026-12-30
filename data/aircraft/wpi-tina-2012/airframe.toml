@@ -21,6 +21,8 @@ vertical = { span = 0.13335, chord = 0.14605 }
 length = 0.394818
 width = 0.0762
 height = 0.0889
+nose = { length = 0.1397, end = 0.438 }
+cone = { length = 0.0635, end = 0.492 }
 boom = { count = 1, length = 0.36068, diameter = 0.01 }
 
 [loads]

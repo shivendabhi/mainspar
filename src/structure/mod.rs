@@ -187,7 +187,7 @@ fn finished<T: Scalar>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::design::{Battery, Body, Boom, Motor, Power, Propeller, Wing};
+    use crate::design::{Battery, Body, Boom, Motor, Power, Propeller, Taper, Wing};
     use crate::loads::GRAVITY;
     use crate::loads::WingStiffness;
     use crate::material::{Layup, Solid};
@@ -233,6 +233,14 @@ mod tests {
                 length: 1.0,
                 width: 0.1,
                 height: 0.1,
+                nose: Taper {
+                    length: 0.2,
+                    end: 0.5,
+                },
+                cone: Taper {
+                    length: 0.6,
+                    end: 0.5,
+                },
                 boom: Some(Boom {
                     count: 1,
                     length: 1.0,

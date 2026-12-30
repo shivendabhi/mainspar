@@ -3,7 +3,7 @@
 use crate::Scalar;
 use crate::design::{
     Battery, Body, Boom, Design, LandingGear, Motor, Motors, Power, Propeller, Surface, Tail,
-    TailShape, Wing,
+    TailShape, Taper, Wing,
 };
 use crate::loads::larger;
 use crate::sizing::problem::Problem;
@@ -13,6 +13,10 @@ use crate::sizing::unknowns::Unknowns;
 pub(super) const CLEARANCE: f64 = 0.01;
 /// Length of the body in front of the battery, for its nose and a motor.
 pub(super) const NOSE_LENGTH: f64 = 0.08;
+/// Width of the front end of the body divided by its full width. Like that of the rear end, it is
+/// the middle of the weighed bodies in `data/aircraft/`.
+const FRONT_END: f64 = 0.46;
+const REAR_END: f64 = 0.47;
 /// Length that the avionics take, behind the payload.
 pub(super) const AVIONICS_LENGTH: f64 = 0.12;
 
@@ -61,6 +65,14 @@ impl Problem<'_> {
                 length: unknowns.body_length,
                 width,
                 height,
+                nose: Taper {
+                    length: T::from(NOSE_LENGTH),
+                    end: T::from(FRONT_END),
+                },
+                cone: Taper {
+                    length: T::from(self.cone_length()),
+                    end: T::from(REAR_END),
+                },
                 boom: Some(Boom {
                     count: 1,
                     length: wing_x + tail_arm - unknowns.body_length + BOOM_OVERLAP,
@@ -85,6 +97,12 @@ impl Problem<'_> {
                 },
             },
         }
+    }
+
+    /// The cone starts behind the payload and holds the avionics.
+    fn cone_length(&self) -> f64 {
+        let [width, height] = self.section;
+        (width.max(height) * self.brief.rules.tail_cone).max(AVIONICS_LENGTH)
     }
 
     fn landing_gear<T: Scalar>(&self, propeller_diameter: T) -> LandingGear<T> {

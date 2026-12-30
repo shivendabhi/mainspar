@@ -4,7 +4,7 @@ use mainspar::Scalar;
 use mainspar::aero::{Aerodynamics, Air, Airfoil, Flap, Flight, Forces, Grid};
 use mainspar::design::{
     Battery, Body, Boom, Concept, Design, LandingGear, Lift, Motor, Power, Propeller, Surface,
-    Tail, Wing,
+    Tail, Taper, Wing,
 };
 use nalgebra::SVector;
 use num_dual::gradient;
@@ -29,6 +29,10 @@ fn aircraft<T: Scalar>(x: &[T]) -> (Design<T>, Flight<T>) {
         root_chord: x[9],
         tip_chord: x[9] * 0.8,
         thickness_ratio: T::from(0.10),
+    };
+    let taper = |length| Taper {
+        length,
+        end: T::from(0.5),
     };
     let design = Design {
         wing: Wing {
@@ -58,6 +62,8 @@ fn aircraft<T: Scalar>(x: &[T]) -> (Design<T>, Flight<T>) {
             length: x[10],
             width: x[11],
             height: x[11],
+            nose: taper(x[10] * 0.1),
+            cone: taper(x[10] * 0.3),
             boom: Some(Boom {
                 count: 1,
                 length: x[7],
@@ -424,12 +430,8 @@ fn drag_of_an_aircraft_in_a_wind_tunnel() {
         tip_chord: 0.12,
         thickness_ratio: 0.09,
     });
-    design.body = Body {
-        length: 1.07,
-        width: 0.16,
-        height: 0.18,
-        boom: None,
-    };
+    (design.body.length, design.body.width, design.body.height) = (1.07, 0.16, 0.18);
+    design.body.boom = None;
     design.landing_gear = None;
     flight.airspeed = 20.0;
     flight.angle = 0.0;

@@ -4,11 +4,11 @@ use std::f64::consts::{LN_10, PI};
 
 use crate::Scalar;
 use crate::aero::Flight;
-use crate::design::{BODY_FULLNESS, Body};
+use crate::design::Body;
 
 /// Drag divided by dynamic pressure.
 pub(super) fn drag_area<T: Scalar>(body: &Body<T>, flight: &Flight<T>) -> T {
-    let perimeter = (body.width + body.height) * 2.0 * BODY_FULLNESS;
+    let perimeter = (body.width + body.height) * 2.0 * body.mean_perimeter();
     let mut total = part_drag_area(
         body.length,
         (body.width + body.height) * 0.5,
@@ -38,7 +38,7 @@ fn part_drag_area<T: Scalar>(length: T, diameter: T, wetted_area: T, flight: &Fl
 /// Munk's result for a slender body alone, without the upwash of the wing. It is
 /// twice the volume of the body.
 pub(super) fn upsetting_moment<T: Scalar>(body: &Body<T>) -> T {
-    let section = body.width * body.height * (BODY_FULLNESS * BODY_FULLNESS);
+    let section = body.width * body.height * body.mean_section();
     section * body.length * 2.0
 }
 
@@ -46,13 +46,17 @@ pub(super) fn upsetting_moment<T: Scalar>(body: &Body<T>) -> T {
 mod tests {
     use super::*;
     use crate::aero::Air;
+    use crate::design::Taper;
 
     #[test]
     fn body_drag_matches_hand_calculation() {
+        let end = |length| Taper { length, end: 0.5 };
         let body: Body<f64> = Body {
             length: 1.0,
             width: 0.1,
             height: 0.1,
+            nose: end(0.2),
+            cone: end(0.6),
             boom: None,
         };
         let flight = Flight {
@@ -66,17 +70,26 @@ mod tests {
         };
         // Re = 1e6, so Cf = 0.455 / 6^2.58 = 0.004471.
         // The form factor is 1 + 1.5 * 0.031623 + 7 * 0.001 = 1.054434.
-        // The wetted area is 0.4 * 0.8 * 1 = 0.32 m2.
+        // The tapers lose a quarter of 0.8 m, so the wetted area is 0.4 * 0.8 = 0.32 m2.
         let area = drag_area(&body, &flight);
         assert!((area - 0.0015086).abs() < 1e-6, "{area}");
-        assert!((upsetting_moment(&body) - 0.0128).abs() < 1e-12);
+        // Their mean section is (1 + 0.5 + 0.25) / 3 of the largest, so the volume is
+        // 0.01 * (0.2 + 0.8 * 0.58333) = 0.0066667 m3.
+        assert!((upsetting_moment(&body) - 0.0133333).abs() < 1e-7);
     }
 
-    fn plain_body(length: f64, width: f64, height: f64) -> Body<f64> {
+    /// A streamlined body, with a round nose and a long pointed tail.
+    fn streamlined(length: f64, width: f64, height: f64) -> Body<f64> {
+        let taper = |share: f64, end| Taper {
+            length: share * length,
+            end,
+        };
         Body {
             length,
             width,
             height,
+            nose: taper(0.15, 0.3),
+            cone: taper(0.4, 0.2),
             boom: None,
         }
     }
@@ -102,7 +115,7 @@ mod tests {
         const LENGTH: f64 = 20.156;
         let flight = flight_at(3.1e6 * LENGTH / 5.0, LENGTH);
         for (width, height, coefficient) in [(3.44, 3.44, 0.0041), (2.702, 3.44, 0.0049)] {
-            let area = drag_area(&plain_body(LENGTH, width, height), &flight);
+            let area = drag_area(&streamlined(LENGTH, width, height), &flight);
             let error = area / (coefficient * 150.0) - 1.0;
             assert!(error.abs() < 0.20, "{width} by {height}: {error}");
         }
@@ -114,7 +127,7 @@ mod tests {
     /// turbulent boundary layer, so it gives more drag than each of them.
     #[test]
     fn drag_is_not_below_polished_round_bodies() {
-        let body = plain_body(40.0, 8.0, 8.0);
+        let body = streamlined(40.0, 8.0, 8.0);
         for (reynolds, least, greatest) in [
             (1.4e6, 0.057, 0.077),
             (2.8e6, 0.058, 0.073),

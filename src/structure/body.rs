@@ -3,7 +3,7 @@
 use std::f64::consts::{PI, SQRT_2};
 
 use crate::Scalar;
-use crate::design::{BODY_FULLNESS, Body};
+use crate::design::Body;
 use crate::mass::MassItem;
 use crate::material::Layup;
 use crate::structure::surface::count_at_spacing;
@@ -97,10 +97,10 @@ pub(super) fn body_items<T: Scalar>(
     body: &Body<T>,
     construction: &BodyConstruction,
 ) -> Vec<MassItem<T>> {
-    let position = [body.length * 0.5, T::from(0.0), T::from(0.0)];
+    let position = [body.surface_centre(), T::from(0.0), T::from(0.0)];
     let item = |part: &str, mass: T| MassItem::calculated(format!("body {part}"), mass, position);
     let section = construction.cross_section;
-    let perimeter = section.perimeter(body.width, body.height) * BODY_FULLNESS;
+    let perimeter = section.perimeter(body.width, body.height) * body.mean_perimeter();
     let shell = perimeter * body.length * construction.shell.areal_mass;
     let mut items = vec![item("shell", shell)];
     if construction.shell_joints > 0.0 {
@@ -116,7 +116,7 @@ pub(super) fn body_items<T: Scalar>(
         items.push(item("posts and diagonals", webs * truss.density));
     }
     if let Some(formers) = &construction.formers {
-        let area = section.area(body.width, body.height) * BODY_FULLNESS.powi(2);
+        let area = section.area(body.width, body.height) * body.mean_section();
         let count: T = count_at_spacing(body.length, formers.spacing);
         let mass = area * count * formers.layup.areal_mass * formers.solid_fraction;
         items.push(item("formers", mass));
@@ -135,15 +135,29 @@ pub(super) fn body_items<T: Scalar>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::design::Taper;
+
+    /// Loses a fifth of its perimeter in its nose and cone.
+    fn body(width: f64, height: f64) -> Body<f64> {
+        Body {
+            length: 1.0,
+            width,
+            height,
+            nose: Taper {
+                length: 0.2,
+                end: 0.5,
+            },
+            cone: Taper {
+                length: 0.6,
+                end: 0.5,
+            },
+            boom: None,
+        }
+    }
 
     #[test]
     fn round_body_shell_matches_hand_calculation() {
-        let body = Body {
-            length: 1.0_f64,
-            width: 0.1,
-            height: 0.1,
-            boom: None,
-        };
+        let body = body(0.1, 0.1);
         let construction = BodyConstruction {
             cross_section: CrossSection::Oval,
             shell: Layup { areal_mass: 0.5 },
@@ -156,16 +170,13 @@ mod tests {
         let items = body_items(&body, &construction);
         assert!((items[0].mass - 0.125664).abs() < 1e-5);
         assert!((items[1].mass - 0.0125664).abs() < 1e-6);
+        // Trapezoids of 0.15, 0.2, and 0.45 m, around 0.1111, 0.3, and 0.6667 m.
+        assert!((items[0].position[0] - 0.470833).abs() < 1e-6);
     }
 
     #[test]
     fn framed_body_matches_hand_calculation() {
-        let body = Body {
-            length: 1.0_f64,
-            width: 0.2,
-            height: 0.1,
-            boom: None,
-        };
+        let body = body(0.2, 0.1);
         let plate = |name, size| Plate {
             name,
             layup: Layup { areal_mass: 2.0 },
@@ -197,7 +208,7 @@ mod tests {
             4.0 * 4e-5 * 200.0,
             // Sides are 0.12 m, so diagonals are 0.2 m, over 6.25 bays.
             4.0 * (7.25 * 0.12 + 6.25 * 0.2) * 1e-5 * 200.0,
-            0.02 * 0.64 * 5.0 * 0.5,
+            0.02 * 2.0 / 3.0 * 5.0 * 0.5,
             0.02 * 3.0 * 2.0,
             0.1 * 2.0,
             0.08 * 2.0,

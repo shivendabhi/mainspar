@@ -145,14 +145,50 @@ impl<T: Scalar> Tail<T> {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Body<T> {
     pub length: T,
+    /// Of the straight part, like the height.
     pub width: T,
     pub height: T,
+    pub nose: Taper<T>,
+    pub cone: Taper<T>,
     /// A separate tube that carries the tail.
     pub boom: Option<Boom<T>>,
 }
 
-/// Average perimeter of a body divided by its largest one.
-pub(crate) const BODY_FULLNESS: f64 = 0.8;
+/// An end of the body, where its width and height shrink in straight lines.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Taper<T> {
+    pub length: T,
+    /// Width and height at the end of the body, divided by those of the straight part.
+    pub end: T,
+}
+
+impl<T: Scalar> Body<T> {
+    /// Average perimeter divided by the largest one.
+    pub(crate) fn mean_perimeter(&self) -> T {
+        let lost = |taper: &Taper<T>| (-taper.end + 1.0) * taper.length * 0.5;
+        -(lost(&self.nose) + lost(&self.cone)) / self.length + 1.0
+    }
+
+    /// Average section area divided by the largest one.
+    pub(crate) fn mean_section(&self) -> T {
+        let lost = |taper: &Taper<T>| {
+            let mean = (taper.end * taper.end + taper.end + 1.0) / 3.0;
+            (-mean + 1.0) * taper.length
+        };
+        -(lost(&self.nose) + lost(&self.cone)) / self.length + 1.0
+    }
+
+    /// Distance of the centre of the outside surface from the nose.
+    pub(crate) fn surface_centre(&self) -> T {
+        // What a taper lacks is a triangle, whose centre is a third of the way from the end.
+        let lost = |taper: &Taper<T>| (-taper.end + 1.0) * taper.length * 0.5;
+        let (nose, cone) = (lost(&self.nose), lost(&self.cone));
+        let moment = self.length * self.length * 0.5
+            - nose * self.nose.length / 3.0
+            - cone * (self.length - self.cone.length / 3.0);
+        moment / (self.length - nose - cone)
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Boom<T> {
