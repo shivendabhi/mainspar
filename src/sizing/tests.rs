@@ -250,6 +250,20 @@ fn no_aircraft_flies_on_a_false_thrust() {
     }
 }
 
+/// The rear end is 0.47 of the body, or as wide as the boom and its walls need.
+#[test]
+fn the_rear_end_of_the_body_holds_the_boom() {
+    let (models, brief) = (models(), brief());
+    let problem = Problem::new(&brief, Concept::default(), &models).unwrap();
+    let mut unknowns = problem.unknowns(&problem.starting_points(1).unwrap()[0]);
+    for (share, end) in [(0.2, 0.47), (0.35, 0.5), (0.7, 1.0)] {
+        let body = problem.design(&unknowns).body;
+        unknowns.boom_diameter = share * body.width.min(body.height);
+        let body = problem.design(&unknowns).body;
+        assert!((body.cone.end - end).abs() < 1e-9, "{}", body.cone.end);
+    }
+}
+
 #[test]
 #[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
 fn the_answer_does_not_depend_on_the_start() {
