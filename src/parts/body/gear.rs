@@ -20,7 +20,7 @@ impl Fuselage<'_> {
         let takeoff_mass = self.aircraft.flown.takeoff_mass;
         let diameter = gear.wheel_diameter(takeoff_mass);
         let thickness = gear.strut_thickness(takeoff_mass);
-        let ground = -design.body.height - gear.height;
+        let ground = self.hull.bottom() - gear.height;
         // How far to the side the strut reaches, for its length and its height.
         let drop = gear.height - 0.5 * diameter;
         let reach = (gear.strut_length(takeoff_mass).powi(2) - drop * drop).sqrt();
@@ -85,11 +85,11 @@ impl Fuselage<'_> {
         diameter: f64,
         thickness: f64,
     ) -> Result<Vec<(String, Shape)>, PartsError> {
-        let (Some(boom), Some(height)) = (self.aircraft.design.body.boom, self.boom_height) else {
+        let (Some(boom), Some(axis)) = (self.aircraft.design.body.boom, self.boom) else {
             return Ok(Vec::new());
         };
-        let x = self.boom_end() - 0.5 * diameter;
-        let top = height - 0.5 * boom.rear_diameter;
+        let x = axis.rear[0] - 0.5 * diameter;
+        let top = axis.height(x) - 0.5 * boom.rear_diameter;
         if ground + diameter >= top {
             return Err(misfit("landing gear", "tail strut", x));
         }

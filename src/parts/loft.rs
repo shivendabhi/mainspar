@@ -337,6 +337,13 @@ impl Frame {
 pub(super) struct Loft(pub Vec<Section>);
 
 impl Loft {
+    /// The section at `y`, where the solid reaches it.
+    pub fn at(&self, y: f64) -> Option<Section> {
+        let mut pairs = self.0.windows(2);
+        let pair = pairs.find(|pair| pair[0].y <= y && y <= pair[1].y)?;
+        Some(pair[0].between(&pair[1], (y - pair[0].y) / (pair[1].y - pair[0].y)))
+    }
+
     /// Volume, and the centre of gravity as x, y, z.
     pub fn volume(&self) -> (f64, [f64; 3]) {
         let mut sums = [0.0; 4];

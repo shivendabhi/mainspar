@@ -33,14 +33,9 @@ fn tapered(brief: &Brief, span: f64) -> Aircraft {
 
 /// The section of each solid that lies `y` to the right.
 fn cut(wing: &SurfaceParts, y: f64) -> Vec<(&str, Section)> {
-    let at = |part: &Part| {
-        let pair = part.solid.0.windows(2);
-        let pair = pair.into_iter().find(|p| p[0].y <= y && y <= p[1].y)?;
-        Some(pair[0].between(&pair[1], (y - pair[0].y) / (pair[1].y - pair[0].y)))
-    };
     let parts = wing.parts.iter();
     parts
-        .filter_map(|part| Some((&*part.name, at(part)?)))
+        .filter_map(|part| Some((&*part.name, part.solid.at(y)?)))
         .collect()
 }
 

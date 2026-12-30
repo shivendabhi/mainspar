@@ -48,7 +48,7 @@ impl Fuselage<'_> {
     /// Height of the top of the floor under the straight part of a wood body.
     pub(super) fn floor_top(&self, level: f64) -> f64 {
         let [floor, _] = self.plate("floor");
-        floor + level - self.aircraft.design.body.height
+        floor + level + self.hull.bottom()
     }
 
     /// The firewall, the bulkhead, the mounts of the wing and of the gear, and the floor.

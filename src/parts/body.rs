@@ -14,14 +14,15 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use super::loft::{Edge, Frame, Loft, Section};
-use super::{Part, PartsError, masses, step_of};
+use super::{Part, PartsError, SurfaceParts, masses, step_of};
 use crate::sizing::{Aircraft, Brief, Models, SizingError};
 use crate::structure::{BodySizes, Construction, sized_body};
+use boom::Axis;
 use hull::{Hull, Walls};
 
 /// The body of an aircraft as parts, with its boom and landing gear. Coordinates are in metres from the nose,
 /// x aft, y to the right, and z up, with the chord at the wing root level. The wing sits on the
-/// body.
+/// body, and the tail on the boom.
 ///
 /// The covering, the glue, the joints, the motor pods, the propellers, and the speed controllers
 /// have no shape here.
@@ -45,33 +46,37 @@ struct Fuselage<'a> {
     hull: Hull,
     /// What the loads ask of the body.
     sizes: BodySizes<f64>,
-    /// Of the axis of the boom.
-    boom_height: Option<f64>,
+    boom: Option<Axis>,
 }
 
 impl BodyParts {
-    /// The parts of an aircraft that was sized for `brief`.
-    pub fn new(brief: &Brief, models: &Models, aircraft: &Aircraft) -> Result<Self, PartsError> {
+    /// The parts of an aircraft that was sized for `brief`, under its `wing`.
+    pub fn new(
+        brief: &Brief,
+        models: &Models,
+        aircraft: &Aircraft,
+        wing: &SurfaceParts,
+    ) -> Result<Self, PartsError> {
         let construction = brief.style.construction(&brief.properties);
         let construction = construction.map_err(SizingError::from)?;
         let (design, flown) = (&aircraft.design, &aircraft.flown);
         let loads = brief.rules.loads(&brief.mission, flown.airspeed);
         let sizes = sized_body(design, &construction, &loads, flown.takeoff_mass);
         let walls = Walls::new(brief, &construction.body, &sizes)?;
-        let has_boom = design.body.boom.is_some();
-        let boom = has_boom.then(|| boom::axis(design, &walls));
+        let top = under_wing(wing, 0.5 * design.body.width);
+        let boom = Axis::of_boom(design, top - walls.top());
         let fuselage = Fuselage {
             brief,
             aircraft,
-            hull: Hull::new(&design.body, walls, boom)?,
+            hull: Hull::new(&design.body, walls, top, boom)?,
             sizes,
             construction,
-            boom_height: boom,
+            boom,
         };
         // Parts that fill their place, so that no other part may reach into it.
         let mut solids = Vec::new();
-        if let Some(height) = boom {
-            solids.push(fuselage.boom(height)?);
+        if let Some(axis) = boom {
+            solids.push(fuselage.boom(axis)?);
         }
         solids.extend(match walls {
             Walls::Shell(_) => fuselage.shell_mounts()?,
@@ -128,6 +133,18 @@ impl Fuselage<'_> {
         let density = density * self.construction.allowances.as_built;
         Part::new(name, format!("body {line}"), density, solid, frame)
     }
+}
+
+/// Height of the lowest point of the wing over a body that reaches `out` to either side.
+fn under_wing(wing: &SurfaceParts, out: f64) -> f64 {
+    let sections = wing.parts.iter().flat_map(|part| {
+        let own = part.solid.0.iter().map(|section| section.y);
+        let own = own.filter(move |y| (0.0..out).contains(y));
+        own.chain([out]).filter_map(|y| part.solid.at(y))
+    });
+    let edges = sections.flat_map(|section| section.loops).flatten();
+    let heights = edges.flat_map(|edge| edge.0).map(|point| point[1]);
+    heights.fold(0.0, f64::min)
 }
 
 /// A solid through sections at places along the body. Their points are to the left and up.

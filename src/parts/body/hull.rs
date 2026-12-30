@@ -2,6 +2,7 @@
 
 use std::f64::consts::TAU;
 
+use super::boom::Axis;
 use super::{PartsError, misfit};
 use crate::design::Body;
 use crate::parts::loft::Point;
@@ -55,9 +56,10 @@ impl Walls {
 }
 
 /// The outside of the body. The nose and the cone shrink about a line that is straight in side
-/// view. The straight part lies from `z` = minus the height to `z` = 0.
+/// view. The straight part lies between `bottom` and `top`.
 pub(super) struct Hull {
     pub walls: Walls,
+    pub top: f64,
     /// The front end, the end of the nose, the start of the cone, and the rear end.
     pub stations: [f64; 4],
     /// Half of the width and of the height of the straight part.
@@ -68,8 +70,13 @@ pub(super) struct Hull {
 }
 
 impl Hull {
-    /// `boom` is the height of the boom, which the middle of the rear end follows where it can.
-    pub fn new(body: &Body<f64>, walls: Walls, boom: Option<f64>) -> Result<Self, PartsError> {
+    /// The middle of the rear end follows the boom where it can.
+    pub fn new(
+        body: &Body<f64>,
+        walls: Walls,
+        top: f64,
+        boom: Option<Axis>,
+    ) -> Result<Self, PartsError> {
         let stations = [
             0.0,
             body.nose.length,
@@ -79,13 +86,15 @@ impl Hull {
         if stations[1] >= stations[2] {
             return Err(misfit("body", "straight part", stations[2]));
         }
-        let middle = -0.5 * body.height;
+        let middle = top - 0.5 * body.height;
         let rear = boom.map_or(middle, |boom| {
             let reach = 0.5 * body.cone.end * body.height;
-            boom.clamp(reach - body.height, -reach)
+            let height = boom.height(body.length);
+            height.clamp(top - body.height + reach, top - reach)
         });
         Ok(Self {
             walls,
+            top,
             stations,
             half: [0.5 * body.width, 0.5 * body.height],
             body: *body,
@@ -95,6 +104,11 @@ impl Hull {
 
     pub fn length(&self) -> f64 {
         self.stations[3]
+    }
+
+    /// Height of the bottom of the straight part.
+    pub fn bottom(&self) -> f64 {
+        self.top - self.body.height
     }
 
     /// Scale of the section at `x`, against that of the straight part.

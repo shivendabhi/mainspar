@@ -3,6 +3,7 @@ use std::f64::consts::PI;
 use super::*;
 use crate::design::{Concept, Lift, Motors, TailShape};
 use crate::fixtures::{brief, models};
+use crate::parts::SurfaceParts;
 use crate::parts::tests::assert_closed;
 use crate::power::BATTERY;
 use crate::sizing::{Unknowns, evaluate};
@@ -22,8 +23,23 @@ struct Kind {
 fn built(kind: Kind, index: u32) -> (Brief, Aircraft, BodyParts) {
     let models = models();
     let (brief, aircraft) = varied(&models, kind, index);
-    let body = BodyParts::new(&brief, &models, &aircraft).unwrap();
+    let body = body_of(&brief, &models, &aircraft).unwrap();
     (brief, aircraft, body)
+}
+
+fn body_of(brief: &Brief, models: &Models, aircraft: &Aircraft) -> Result<BodyParts, PartsError> {
+    BodyParts::new(
+        brief,
+        models,
+        aircraft,
+        &SurfaceParts::wing(brief, aircraft)?,
+    )
+}
+
+/// Height of the top of the body, which touches the wing.
+fn top(brief: &Brief, aircraft: &Aircraft) -> f64 {
+    let wing = SurfaceParts::wing(brief, aircraft).unwrap();
+    under_wing(&wing, 0.5 * aircraft.design.body.width)
 }
 
 /// The sizes that the loads of an aircraft ask of its body.
@@ -121,7 +137,7 @@ fn the_boom_has_its_place_and_its_wall_from_stock() {
         let boom = aircraft.design.body.boom.as_mut().unwrap();
         (boom.front_diameter, boom.rear_diameter) = (diameter, 0.6 * diameter);
         let boom = *boom;
-        let body = BodyParts::new(&brief, &models, &aircraft).unwrap();
+        let body = body_of(&brief, &models, &aircraft).unwrap();
         let part = only(&body, "boom")[0];
         let design = &aircraft.design;
         let tail = &design.tail.surface;
@@ -159,28 +175,50 @@ fn the_boom_has_its_place_and_its_wall_from_stock() {
     }
 }
 
+/// The boom of a V tail climbs from inside the body to the tail.
 #[test]
-fn a_vee_tail_keeps_the_front_of_the_boom_inside_the_body() {
+fn the_wing_touches_the_body_and_the_tail_touches_the_boom() {
     for style in STYLES {
-        let kind = Kind {
-            body: style,
-            tail: TailShape::Vee,
-            ..PLAIN
-        };
-        let models = models();
-        let (brief, mut aircraft) = varied(&models, kind, 1);
-        aircraft.design.tail.surface.root_chord = 0.05;
-        let body = BodyParts::new(&brief, &models, &aircraft).unwrap();
-        let [_, high] = bounds(only(&body, "boom")[0]);
-        let wall = match style {
-            BodyStyle::WoodFrame => sizes(&brief, &aircraft)
-                .truss
-                .unwrap()
-                .level_web_area
-                .sqrt(),
-            BodyStyle::Shell => 2.0 * 0.338 / 1500.0,
-        };
-        assert_near(high[2], -wall, 1e-9);
+        for tail in [TailShape::Conventional, TailShape::Vee] {
+            let kind = Kind {
+                body: style,
+                tail,
+                ..PLAIN
+            };
+            let (brief, aircraft, body) = built(kind, 1);
+            let wing = SurfaceParts::wing(&brief, &aircraft).unwrap();
+            let tail = SurfaceParts::tail(&brief, &aircraft).unwrap();
+            let design = &aircraft.design;
+            let highest = body
+                .parts
+                .iter()
+                .filter(|part| part.line.starts_with("body"))
+                .map(|part| bounds(part)[1][2]);
+            let highest = highest.fold(f64::MIN, f64::max);
+            // The wing is straight between the places where it is cut.
+            let out = 0.5 * design.body.width;
+            let lowest = [0.0, 0.5 * out, out].map(|y| {
+                let cuts = wing.parts.iter().filter_map(|part| part.solid.at(y));
+                let edges = cuts.flat_map(|section| section.loops).flatten();
+                let heights = edges.flat_map(|edge| edge.0).map(|point| point[1]);
+                heights.fold(f64::MAX, f64::min)
+            });
+            assert_near(lowest[0].min(lowest[2]), highest, 1e-9);
+            assert!(lowest[1] > highest - 1e-9);
+
+            let boom = only(&body, "boom")[0];
+            let section = boom.solid.0.last().unwrap();
+            let edges = section.loops.iter().flatten().flat_map(|edge| &edge.0);
+            let highest = edges.map(|point| point[1]).fold(f64::MIN, f64::max);
+            let under_tail = design.tail.height - 0.05 * design.tail.surface.root_chord;
+            assert_near(highest, under_tail, 1e-9);
+
+            for part in tail.iter().chain([&wing]).flat_map(|own| &own.parts) {
+                for other in &body.parts {
+                    assert_apart(&[part, other]);
+                }
+            }
+        }
     }
 }
 
@@ -193,15 +231,9 @@ fn inside(part: &Part, point: [f64; 3]) -> bool {
             .map(|i| axis[i] * (point[i] - origin[i]))
             .sum::<f64>()
     });
-    let pair = part
-        .solid
-        .0
-        .windows(2)
-        .find(|pair| pair[0].y <= y && y <= pair[1].y);
-    let Some(pair) = pair else {
+    let Some(section) = part.solid.at(y) else {
         return false;
     };
-    let section = pair[0].between(&pair[1], (y - pair[0].y) / (pair[1].y - pair[0].y));
     let mut crossings = 0;
     for edge in section.loops.iter().flatten() {
         let steps = if edge.is_line() { 1 } else { 16 };
@@ -229,7 +261,8 @@ fn assert_apart(parts: &[&Part]) {
         for j in 0..i {
             let low: [f64; 3] = std::array::from_fn(|k| boxes[i][0][k].max(boxes[j][0][k]));
             let high: [f64; 3] = std::array::from_fn(|k| boxes[i][1][k].min(boxes[j][1][k]));
-            if (0..3).any(|k| high[k] - low[k] < 1e-6) {
+            // A curve through the points of an airfoil can pass its highest point by 0.04 mm.
+            if (0..3).any(|k| high[k] - low[k] < 1e-4) {
                 continue;
             }
             for n in 0..STEPS.pow(3) {
@@ -271,8 +304,9 @@ fn a_wood_body_has_longerons_at_its_corners_and_its_plates_in_place() {
         assert_near(high[1].max(-low[1]), 0.5 * body.width, 1e-9);
     }
     // The upper ones are flush with the top, and the lower ones with the bottom.
-    assert_near(bounds(longerons[0])[1][2], 0.0, 1e-9);
-    assert_near(bounds(longerons[2])[0][2], -body.height, 1e-9);
+    assert_near(bounds(longerons[0])[1][2], top(&brief, &aircraft), 1e-9);
+    let bottom = top(&brief, &aircraft) - body.height;
+    assert_near(bounds(longerons[2])[0][2], bottom, 1e-9);
     let walls = only(&parts, "body firewall and bulkhead");
     let thickness = 0.0032;
     assert_near(bounds(walls[0])[1][0], body.nose.length, 1e-9);
@@ -290,8 +324,12 @@ fn a_wood_body_has_longerons_at_its_corners_and_its_plates_in_place() {
     );
     let web = truss.level_web_area.sqrt();
     let mounts = only(&parts, "body wing and gear mounts");
-    assert_near(bounds(mounts[0])[1][2], 0.0, 1e-9);
-    assert_near(bounds(mounts[0])[0][2], -sizes.mounts[0], 1e-9);
+    assert_near(bounds(mounts[0])[1][2], top(&brief, &aircraft), 1e-9);
+    assert_near(
+        bounds(mounts[0])[0][2],
+        top(&brief, &aircraft) - sizes.mounts[0],
+        1e-9,
+    );
     // The posts of the upright walls are as thick as their loads ask.
     let post = only(&parts, "body posts and diagonals").into_iter();
     let post = post
@@ -301,7 +339,7 @@ fn a_wood_body_has_longerons_at_its_corners_and_its_plates_in_place() {
     let [low, high] = bounds(post);
     assert_near(high[1] - low[1], truss.upright_web_area.sqrt(), 1e-9);
     assert_near(high[1], 0.5 * body.width, 1e-9);
-    assert_near(bounds(mounts[1])[1][2], -body.height, 1e-9);
+    assert_near(bounds(mounts[1])[1][2], bottom, 1e-9);
     for mount in mounts {
         let [low, high] = bounds(mount);
         assert_near(0.5 * (low[0] + high[0]), aircraft.design.wing.x, 1e-9);
@@ -312,7 +350,7 @@ fn a_wood_body_has_longerons_at_its_corners_and_its_plates_in_place() {
     let cone = body.length - body.cone.length;
     let end = (body.nose.length + 0.5 * body.length).min(boom - thickness);
     assert_near(floor[1][0], end.min(cone), 1e-9);
-    assert_near(floor[0][2], -body.height + web, 1e-9);
+    assert_near(floor[0][2], bottom + web, 1e-9);
 }
 
 #[test]
@@ -333,7 +371,7 @@ fn the_parts_of_a_wood_body_only_touch() {
 /// Skin of two layers on an ellipse that shrinks in the nose and the cone.
 #[test]
 fn a_shell_has_its_wall_and_its_outline() {
-    let (_, aircraft, parts) = built(PLAIN, 0);
+    let (brief, aircraft, parts) = built(PLAIN, 0);
     let body = aircraft.design.body;
     let shell = only(&parts, "body shell")[0];
     let wall = 2.0 * 0.338 / 1500.0;
@@ -345,8 +383,8 @@ fn a_shell_has_its_wall_and_its_outline() {
     assert_near(low[0], 0.0, 1e-9);
     assert_near(high[0], body.length, 1e-9);
     // The straight part hangs under the wing.
-    assert_near(high[2], 0.0, 1e-9);
-    assert_near(low[2], -body.height, 1e-9);
+    assert_near(high[2], top(&brief, &aircraft), 1e-9);
+    assert_near(low[2], top(&brief, &aircraft) - body.height, 1e-9);
     assert_near(high[1], a, 1e-9);
     assert_near(low[1], -a, 1e-9);
 }
@@ -367,7 +405,7 @@ fn shell_mounts_lie_around_the_payload_and_formers_keep_clear() {
             assert_near(0.5 * (mount[1][0] + mount[0][0]), wing_x, 1e-9);
             assert_near(mount[1][2] - mount[0][2], thickness, 1e-9);
         }
-        let middle = -0.5 * body.height;
+        let middle = top(&brief, &aircraft) - 0.5 * body.height;
         assert_near(upper[0][2], middle + 0.5 * payload_height + 0.001, 1e-9);
         assert_near(lower[1][2], middle - 0.5 * payload_height - 0.001, 1e-9);
         // The outer corners touch the inside of the shell.
@@ -404,12 +442,12 @@ fn the_wheels_touch_the_ground_and_weigh_what_the_list_has() {
             gear: true,
             ..PLAIN
         };
-        let (_, aircraft, parts) = built(kind, 2);
+        let (brief, aircraft, parts) = built(kind, 2);
         let design = &aircraft.design;
         let gear = design.landing_gear.unwrap();
         let takeoff = aircraft.flown.takeoff_mass;
         let diameter = gear.wheel_diameter(takeoff);
-        let ground = -design.body.height - gear.height;
+        let ground = top(&brief, &aircraft) - design.body.height - gear.height;
         let named = |name: &str| parts.parts.iter().find(|part| part.name == name).unwrap();
         for (name, size) in [
             ("right wheel", 1.0),
@@ -481,7 +519,7 @@ fn the_equipment_has_its_size_its_place_and_its_mass() {
                 assert_near(value, want, 1e-9);
             }
         };
-        let middle = -0.5 * design.body.height;
+        let middle = top(&brief, &aircraft) - 0.5 * design.body.height;
         let volume = models().power.battery_volume(&design.power.battery);
         let half = 0.5 * (volume / (width * height)).max(0.07);
         let x = listed(BATTERY).position[0];
@@ -532,7 +570,7 @@ fn a_long_avionics_box_ends_at_the_bulkhead_and_the_boom() {
         let boom = aircraft.design.body.boom.unwrap();
         let start = aircraft.design.wing.x + aircraft.design.tail.arm - boom.length;
         aircraft.masses.place("avionics", start - 0.02);
-        let parts = BodyParts::new(&brief, &models, &aircraft).unwrap();
+        let parts = body_of(&brief, &models, &aircraft).unwrap();
         let named = parts
             .equipment
             .iter()
@@ -564,12 +602,12 @@ fn a_strut_starts_under_the_gear_mount_of_a_wood_body() {
     aircraft.flown.airspeed = 25.0;
     let [wing, gear] = sizes(&brief, &aircraft).mounts;
     assert!(wing > gear + 1e-4, "{wing} {gear}");
-    let parts = BodyParts::new(&brief, &models, &aircraft).unwrap();
+    let parts = body_of(&brief, &models, &aircraft).unwrap();
     let strut = parts
         .parts
         .iter()
         .find(|part| part.name == "right gear strut");
-    let under = -aircraft.design.body.height - gear;
+    let under = top(&brief, &aircraft) - aircraft.design.body.height - gear;
     assert_near(bounds(strut.unwrap())[1][2], under, 1e-9);
 }
 
@@ -585,14 +623,14 @@ fn what_would_share_space_or_stick_out_is_refused() {
     let (brief, mut aircraft) = varied(&models, PLAIN, 0);
     let x = aircraft.design.wing.x;
     aircraft.masses.place(BATTERY, x - 0.1);
-    let error = BodyParts::new(&brief, &models, &aircraft).unwrap_err();
+    let error = body_of(&brief, &models, &aircraft).unwrap_err();
     assert!(
         matches!(&error, PartsError::Overlap { first, second, .. }
             if first == "equipment battery" && second == "equipment payload"),
         "{error}"
     );
     aircraft.masses.place(BATTERY, 0.02);
-    let error = BodyParts::new(&brief, &models, &aircraft).unwrap_err();
+    let error = body_of(&brief, &models, &aircraft).unwrap_err();
     assert!(
         error
             .to_string()
@@ -669,7 +707,7 @@ fn expected(brief: &Brief, models: &Models, aircraft: &Aircraft) -> Vec<(&'stati
 /// Builds one varied aircraft and checks it, or gives the reason why it has no parts.
 fn check(models: &Models, kind: Kind, index: u32) -> Result<(), PartsError> {
     let (brief, aircraft) = varied(models, kind, index);
-    let body = BodyParts::new(&brief, models, &aircraft)?;
+    let body = body_of(&brief, models, &aircraft)?;
     let all: Vec<_> = body.parts.iter().chain(&body.equipment).collect();
     assert_closed(&body.step(), all.len());
     assert!(all.iter().all(|part| part.volume > 0.0 && part.mass > 0.0));
@@ -721,7 +759,7 @@ fn what_is_too_low_for_the_floor_rests_on_it() {
     let height = aircraft.design.body.height - 0.012;
     brief.mission.payload.size[2] = height;
     aircraft.design.power.battery.mass = 0.3;
-    let parts = BodyParts::new(&brief, &models, &aircraft).unwrap();
+    let parts = body_of(&brief, &models, &aircraft).unwrap();
     let floor = bounds(only(&parts, "body floor")[0])[1][2];
     for part in &parts.equipment[..2] {
         assert_near(bounds(part)[0][2], floor, 1e-9);

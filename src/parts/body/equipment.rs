@@ -22,9 +22,9 @@ impl Fuselage<'_> {
         // In the middle of the body, or on the floor where that reaches higher.
         let floor = match self.hull.walls {
             Walls::Truss { level, .. } => self.floor_top(level),
-            Walls::Shell(_) => -design.body.height,
+            Walls::Shell(_) => self.hull.bottom(),
         };
-        let z = (-0.5 * design.body.height).max(floor + 0.5 * height);
+        let z = (self.hull.top - 0.5 * design.body.height).max(floor + 0.5 * height);
 
         let (mass, x) = self.listed(BATTERY);
         let volume = models.power.battery_volume(&design.power.battery);
@@ -131,7 +131,7 @@ impl Fuselage<'_> {
             let solid = along_x(&[front, rear], |_| vec![ellipse([-y, z], [radius; 2])]);
             carried(format!("equipment {name}"), "motors", each, solid)
         };
-        let middle = -0.5 * design.body.height;
+        let middle = self.hull.top - 0.5 * design.body.height;
         match motors {
             Motors::One => {
                 self.inside("motor", [front, rear], &circle([0.0, middle], radius))?;
