@@ -62,11 +62,16 @@ pub struct Built {
 }
 
 impl Built {
-    fn new(brief: &Brief, models: &Models, aircraft: Aircraft) -> Result<Self, PartsError> {
+    fn new(
+        brief: &Brief,
+        concept: Concept,
+        models: &Models,
+        aircraft: Aircraft,
+    ) -> Result<Self, PartsError> {
         let wing = SurfaceParts::wing(brief, &aircraft)?;
         Ok(Self {
             tail: SurfaceParts::tail(brief, &aircraft)?,
-            body: BodyParts::new(brief, models, &aircraft, &wing)?,
+            body: BodyParts::new(brief, models, &aircraft, concept.motors, &wing)?,
             wing,
             aircraft,
         })
@@ -107,7 +112,7 @@ pub fn build(
     models: &Models,
     ideal: &Aircraft,
 ) -> Result<Built, PartsError> {
-    for (line, _) in Built::new(brief, models, ideal.clone())?.better_masses() {
+    for (line, _) in Built::new(brief, concept, models, ideal.clone())?.better_masses() {
         if let Some(name) = brief.corrections.better_mass_for(line) {
             return Err(PartsError::MassGiven(name.to_owned()));
         }
@@ -155,7 +160,7 @@ fn build_with_skin(
     let mut corrected = brief.clone();
     let masses = |design: &Unknowns<f64>| {
         let aircraft = evaluate(&corrected, concept, models, design)?;
-        let built = Built::new(&corrected, models, aircraft)?;
+        let built = Built::new(&corrected, concept, models, aircraft)?;
         let better: Vec<_> = built
             .better_masses()
             .map(|(line, value)| BetterNumber {
@@ -171,7 +176,7 @@ fn build_with_skin(
     let Some(Outcome::Solved(aircraft)) = found.rounds.pop() else {
         return Err(PartsError::NoAircraft);
     };
-    Built::new(&found.brief, models, *aircraft)
+    Built::new(&found.brief, concept, models, *aircraft)
 }
 
 /// Share of a layer that counts as none.

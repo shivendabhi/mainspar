@@ -2,7 +2,7 @@
 
 use crate::Scalar;
 use crate::design::{Design, Motors};
-use crate::loads::{GRAVITY, LoadRequirements, larger};
+use crate::loads::{GRAVITY, LoadRequirements, larger, smaller};
 use crate::power::OperatingPoint;
 use crate::sizing::geometry::NOSE_LENGTH;
 use crate::sizing::problem::Problem;
@@ -102,6 +102,10 @@ fn at_least_in<T: Scalar>(
         measure,
     }
 }
+
+/// Greatest diameter of the boom, divided by the size of the rear end of the body around it. The
+/// walls of the body take the rest.
+const BOOM_SHARE: f64 = 0.7;
 
 const CRUISE_LIMITS: [&str; 4] = [
     "motor voltage in cruise",
@@ -224,12 +228,18 @@ impl Problem<'_> {
     }
 
     /// From front to rear, the body holds the battery, payload, and avionics.
-    fn arrangement<T: Scalar>(&self, design: &Design<T>, battery_x: T) -> [Requirement<T>; 5] {
+    fn arrangement<T: Scalar>(&self, design: &Design<T>, battery_x: T) -> [Requirement<T>; 7] {
         let size @ [payload_length, ..] = self.brief.mission.payload.size;
         let (body, wing_x, tail) = (&design.body, design.wing.x, &design.tail);
         let volume = self.models.power.battery_volume(&design.power.battery);
         let half_battery = battery_length(volume, size) * 0.5;
         let half_payload = 0.5 * payload_length;
+        let chord = tail.surface.root_chord;
+        let chord = tail.fin.map_or(chord, |fin| larger(chord, fin.root_chord));
+        // From the quarter chord of the wing.
+        let tail_front = tail.arm - chord * 0.25;
+        let boom = body.boom.map_or(T::from(0.0), |boom| boom.front_diameter);
+        let rear_end = smaller(body.width, body.height) * body.cone.end;
         let metres = |name, value, limit| at_least_in(Measure::Metres, name, value, limit);
         [
             metres(
@@ -247,13 +257,16 @@ impl Problem<'_> {
                 body.length,
                 wing_x + half_payload + body.cone.length,
             ),
-            metres("tail behind the body", wing_x + tail.arm, body.length),
-            // The lattice gives surfaces above each other a false thrust.
+            metres("tail behind the body", wing_x + tail_front, body.length),
+            // The lattice gives a false thrust to surfaces above each other, and to a tail that is
+            // wider than the wing.
             metres(
                 "tail behind the wing",
-                tail.arm - tail.surface.root_chord * 0.25,
+                tail_front,
                 design.wing.surface.root_chord * 0.75,
             ),
+            at_most("tail span", tail.surface.span, design.wing.surface.span),
+            at_most("boom diameter", boom, rear_end * BOOM_SHARE),
         ]
     }
 

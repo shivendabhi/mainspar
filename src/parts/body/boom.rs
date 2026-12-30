@@ -49,8 +49,8 @@ impl Fuselage<'_> {
         self.boom.map_or(self.hull.length(), |axis| axis.front[0])
     }
 
-    /// A tube of whole layers, with at least the `needed` wall. It tapers from its front to the tail quarter chord, and is straight under the
-    /// tail.
+    /// A tube of whole layers, with at least the `needed` wall. It tapers from its front to the
+    /// quarter chord of the tail, and is straight under the tail.
     pub(super) fn boom(&self, axis: Axis, needed: f64) -> Result<Part, PartsError> {
         let (construction, hull) = (&self.construction, &self.hull);
         let design = &self.aircraft.design;

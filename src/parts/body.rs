@@ -15,14 +15,15 @@ use serde::Serialize;
 
 use super::loft::{Edge, Frame, Loft, Section};
 use super::{Part, PartsError, SurfaceParts, masses, step_of};
+use crate::design::Motors;
 use crate::sizing::{Aircraft, Brief, Models, SizingError};
 use crate::structure::{BodySizes, Construction, Plate, sized_body};
 use boom::Axis;
 use hull::{Hull, Walls};
 
-/// The body of an aircraft as parts, with its boom and landing gear. Coordinates are in metres from the nose,
-/// x aft, y to the right, and z up, with the chord at the wing root level. The wing sits on the
-/// body, and the tail on the boom.
+/// The body of an aircraft as parts, with its boom and landing gear. Coordinates are in metres
+/// from the nose, x aft, y to the right, and z up, with the chord at the wing root level. The wing
+/// sits on the body, and the tail on the boom.
 ///
 /// The covering, the glue, the joints, the motor pods, the propellers, and the speed controllers
 /// have no shape here.
@@ -42,6 +43,7 @@ type Shape = (Loft, Frame);
 struct Fuselage<'a> {
     brief: &'a Brief,
     aircraft: &'a Aircraft,
+    motors: Motors,
     construction: Construction,
     hull: Hull,
     /// What the loads ask of the body.
@@ -55,6 +57,7 @@ impl BodyParts {
         brief: &Brief,
         models: &Models,
         aircraft: &Aircraft,
+        motors: Motors,
         wing: &SurfaceParts,
     ) -> Result<Self, PartsError> {
         let construction = brief.style.construction(&brief.properties);
@@ -68,6 +71,7 @@ impl BodyParts {
         let fuselage = Fuselage {
             brief,
             aircraft,
+            motors,
             hull: Hull::new(&design.body, walls, top, boom)?,
             sizes,
             construction,
@@ -148,7 +152,7 @@ fn along_x(places: &[f64], loops: impl Fn(f64) -> Vec<Vec<Edge>>) -> Shape {
 }
 
 /// Lowest and highest x, y, and z that a part reaches.
-fn bounds(part: &Part) -> [[f64; 3]; 2] {
+pub(super) fn bounds(part: &Part) -> [[f64; 3]; 2] {
     let mut bounds = [[f64::MAX; 3], [f64::MIN; 3]];
     for section in &part.solid.0 {
         for &[x, z] in section.loops.iter().flatten().flat_map(|edge| &edge.0) {

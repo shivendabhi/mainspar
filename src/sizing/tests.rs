@@ -162,16 +162,26 @@ fn demands_and_balance_match_a_hand_calculation() {
             let mut parts = aircraft.masses.items.iter();
             parts.find(|item| item.name.0 == name).expect(name).position[0]
         };
-        // Both surfaces have a quarter of their root chord in front of their place.
-        let front = design.tail.arm - 0.25 * design.tail.surface.root_chord;
-        let rear = 0.75 * design.wing.surface.root_chord;
-        near("tail behind the wing", rear - front);
+        // Each surface has a quarter of its root chord in front of its place.
+        let (wing, tail, body) = (&design.wing, &design.tail, &design.body);
+        let chord = tail.surface.root_chord.max(tail.fin.unwrap().root_chord);
+        let front = tail.arm - 0.25 * chord;
+        near(
+            "tail behind the wing",
+            0.75 * wing.surface.root_chord - front,
+        );
+        near("tail behind the body", body.length - wing.x - front);
+        near("tail span", tail.surface.span / wing.surface.span - 1.0);
+        let rear_end = 0.47 * body.width.min(body.height);
+        let boom = body.boom.unwrap().front_diameter;
+        near("boom diameter", boom / (0.7 * rear_end) - 1.0);
         // Half of the 0.3 m payload, and half of the 0.12 m avionics.
         assert!((place("avionics") - place("payload") - 0.21).abs() < 1e-9);
     }
 }
 
-/// A wide tail under the wing has a false thrust, with which an aircraft flew this mission.
+/// A wide tail has a false thrust under the wing, and behind a smaller wing. Aircraft flew both
+/// missions with it.
 #[test]
 #[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
 fn no_aircraft_flies_on_a_false_thrust() {
@@ -210,11 +220,25 @@ fn no_aircraft_flies_on_a_false_thrust() {
         lift: Lift::Flapped,
         ..Concept::default()
     };
-    let outcome = size(&far, concept, &models(), 16).unwrap();
-    assert!(
-        matches!(outcome, Outcome::DoesNotClose { .. }),
-        "{outcome:?}"
-    );
+    let mut farther = far.clone();
+    farther.mission.payload = Payload {
+        mass: 0.143,
+        size: [0.347, 0.0779, 0.0689],
+    };
+    farther.mission.distance = 400e3;
+    farther.mission.time_limit = 400e3 / 11.168;
+    farther.mission.headwind = 3.69;
+    farther.mission.stall_speed = 16.15;
+    farther.mission.climb_rate = 2.958;
+    farther.rules.tail_volume = 0.306;
+    farther.style.tail = TailStyle::Shell;
+    farther.style.body = BodyStyle::Shell;
+    for (brief, concept) in [(far, concept), (farther, Concept::default())] {
+        if let Outcome::Solved(aircraft) = size(&brief, concept, &models(), 16).unwrap() {
+            let induced = aircraft.performance.drag.induced;
+            panic!("{induced} N of induced drag");
+        }
+    }
 }
 
 #[test]

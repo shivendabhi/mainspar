@@ -120,16 +120,12 @@ impl Fuselage<'_> {
     fn motors(&self) -> Result<Vec<Part>, PartsError> {
         let design = &self.aircraft.design;
         let (mass, x) = self.listed("motors");
-        // Only motors on the wing have pods.
-        let mut items = self.aircraft.masses.items.iter();
-        let pods = items.any(|item| item.name.0 == "motor pods");
-        let motors = if pods { Motors::Two } else { Motors::One };
-        let each = mass / motors.count();
+        let each = mass / self.motors.count();
         let radius = 0.5 * MOTOR_DIAMETER * each.cbrt();
         let length = each / MOTOR_DENSITY / (PI * radius * radius);
         let [front, rear] = [x - 0.5 * length, x + 0.5 * length];
         let middle = self.hull.top - 0.5 * design.body.height;
-        let places = match motors {
+        let places = match self.motors {
             Motors::One => {
                 self.inside("motor", [front, rear], &circle([0.0, middle], radius))?;
                 vec![("motor", 0.0, middle)]

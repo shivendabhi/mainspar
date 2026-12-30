@@ -300,7 +300,27 @@ fn an_aircraft_with_real_parts_still_flies_the_mission() {
         assert_closed(&built.step(), all.len());
         let names: HashSet<_> = all.iter().map(|part| &part.name).collect();
         assert_eq!(names.len(), all.len());
+        for part in built.tail.iter().flat_map(|own| &own.parts) {
+            assert!(names.contains(&part.name), "{}", part.name);
+        }
     });
+}
+
+#[test]
+#[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
+fn the_tail_of_a_short_aircraft_stays_behind_its_body() {
+    let models = models();
+    let mut brief = brief();
+    brief.fixed.tail_arm = Some(0.615);
+    let Outcome::Solved(ideal) = size(&brief, Concept::default(), &models, 4).unwrap() else {
+        panic!("no aircraft")
+    };
+    let built = build(&brief, Concept::default(), &models, &ideal).unwrap();
+    let end = built.aircraft.design.body.length;
+    for part in built.tail.iter().flat_map(|own| &own.parts) {
+        let [[front, ..], _] = super::body::bounds(part);
+        assert!(front > end - 1e-4, "{} {front} {end}", part.name);
+    }
 }
 
 /// A heavy and fast aircraft needs more than the thinnest sheeting.
@@ -353,6 +373,20 @@ fn a_better_mass_for_parts_is_an_error() {
         let error = build(&brief, Concept::default(), &models(), &ideal).unwrap_err();
         assert_eq!(error, PartsError::MassGiven(name.to_owned()));
     }
+    // The parts have no better mass for the landing gear than a scale does.
+    let mut brief = brief();
+    brief.style.landing_gear = true;
+    let number = BetterNumber {
+        quantity: Quantity::Mass(LANDING_GEAR.to_owned()),
+        value: 0.3,
+        source: SourceId(String::new()),
+    };
+    let ideal = match size(&brief, Concept::default(), &models(), 1).unwrap() {
+        Outcome::Solved(ideal) => ideal,
+        other => panic!("{other:?}"),
+    };
+    brief.correct(Concept::default(), &ideal.unknowns, vec![number]);
+    build(&brief, Concept::default(), &models(), &ideal).unwrap();
 }
 
 #[test]

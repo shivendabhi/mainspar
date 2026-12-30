@@ -24,15 +24,21 @@ struct Kind {
 fn built(kind: Kind, index: u32) -> (Brief, Aircraft, BodyParts) {
     let models = models();
     let (brief, aircraft) = varied(&models, kind, index);
-    let body = body_of(&brief, &models, &aircraft).unwrap();
+    let body = body_of(&brief, &models, &aircraft, kind.motors).unwrap();
     (brief, aircraft, body)
 }
 
-fn body_of(brief: &Brief, models: &Models, aircraft: &Aircraft) -> Result<BodyParts, PartsError> {
+fn body_of(
+    brief: &Brief,
+    models: &Models,
+    aircraft: &Aircraft,
+    motors: Motors,
+) -> Result<BodyParts, PartsError> {
     BodyParts::new(
         brief,
         models,
         aircraft,
+        motors,
         &SurfaceParts::wing(brief, aircraft)?,
     )
 }
@@ -138,7 +144,7 @@ fn the_boom_has_its_place_and_its_wall_from_stock() {
         let boom = aircraft.design.body.boom.as_mut().unwrap();
         (boom.front_diameter, boom.rear_diameter) = (diameter, 0.6 * diameter);
         let boom = *boom;
-        let body = body_of(&brief, &models, &aircraft).unwrap();
+        let body = body_of(&brief, &models, &aircraft, Motors::One).unwrap();
         let part = only(&body, "boom")[0];
         let design = &aircraft.design;
         let tail = &design.tail.surface;
@@ -492,7 +498,7 @@ fn a_large_wheel_stays_beside_the_body() {
     for index in 0..20 {
         let (brief, mut aircraft) = varied(&models, kind, index);
         aircraft.flown.takeoff_mass *= 2.0;
-        let body = body_of(&brief, &models, &aircraft).unwrap();
+        let body = body_of(&brief, &models, &aircraft, kind.motors).unwrap();
         let mut wheels = body.parts.iter();
         let wheel = wheels.find(|part| part.name == "right wheel").unwrap();
         let room = bounds(wheel)[0][1] - 0.5 * aircraft.design.body.width;
@@ -588,7 +594,7 @@ fn a_long_avionics_box_ends_at_the_bulkhead_and_the_boom() {
         let boom = aircraft.design.body.boom.unwrap();
         let start = aircraft.design.wing.x + aircraft.design.tail.arm - boom.length;
         aircraft.masses.place("avionics", start - 0.02);
-        let parts = body_of(&brief, &models, &aircraft).unwrap();
+        let parts = body_of(&brief, &models, &aircraft, kind.motors).unwrap();
         let named = parts
             .equipment
             .iter()
@@ -620,7 +626,7 @@ fn a_strut_starts_under_the_gear_mount_of_a_wood_body() {
     aircraft.flown.airspeed = 25.0;
     let [wing, gear] = sizes(&brief, &aircraft).0.mounts;
     assert!(wing > gear + 1e-4, "{wing} {gear}");
-    let parts = body_of(&brief, &models, &aircraft).unwrap();
+    let parts = body_of(&brief, &models, &aircraft, kind.motors).unwrap();
     let mounts = only(&parts, "body wing and gear mounts");
     for (mount, thickness) in mounts.into_iter().zip([wing, gear]) {
         assert_near(size_of(mount)[1], thickness, 1e-9);
@@ -645,14 +651,14 @@ fn what_would_share_space_or_stick_out_is_refused() {
     let (brief, mut aircraft) = varied(&models, PLAIN, 0);
     let x = aircraft.design.wing.x;
     aircraft.masses.place(BATTERY, x - 0.1);
-    let error = body_of(&brief, &models, &aircraft).unwrap_err();
+    let error = body_of(&brief, &models, &aircraft, Motors::One).unwrap_err();
     assert!(
         matches!(&error, PartsError::Overlap { first, second, .. }
             if first == "equipment battery" && second == "equipment payload"),
         "{error}"
     );
     aircraft.masses.place(BATTERY, 0.02);
-    let error = body_of(&brief, &models, &aircraft).unwrap_err();
+    let error = body_of(&brief, &models, &aircraft, Motors::One).unwrap_err();
     assert!(
         error
             .to_string()
@@ -662,7 +668,7 @@ fn what_would_share_space_or_stick_out_is_refused() {
     let refused = |kind: Kind, part: &str, change: fn(&mut Aircraft)| {
         let (brief, mut aircraft) = varied(&models, kind, 0);
         change(&mut aircraft);
-        let error = body_of(&brief, &models, &aircraft).unwrap_err();
+        let error = body_of(&brief, &models, &aircraft, kind.motors).unwrap_err();
         let want = format!("the {part} of the body does not fit");
         assert!(error.to_string().starts_with(&want), "{part}: {error}");
     };
@@ -683,7 +689,7 @@ fn what_would_share_space_or_stick_out_is_refused() {
     let (brief, aircraft) = varied(&models, kind, 46);
     let truss = sizes(&brief, &aircraft).0.truss.unwrap();
     assert!(truss.longeron_area > 1e-4 && truss.upright_web_area < 1e-4);
-    let error = body_of(&brief, &models, &aircraft).unwrap_err();
+    let error = body_of(&brief, &models, &aircraft, kind.motors).unwrap_err();
     assert!(error.to_string().starts_with("the battery"), "{error}");
 }
 
@@ -693,12 +699,12 @@ fn the_body_has_its_mass_as_built() {
     let models = models();
     for kind in [PLAIN, WOOD] {
         let (mut brief, aircraft) = varied(&models, kind, 0);
-        let planned = body_of(&brief, &models, &aircraft).unwrap();
+        let planned = body_of(&brief, &models, &aircraft, kind.motors).unwrap();
         let properties = brief
             .properties
             .shifted("allowance.as_built", Bound::High, 1.0);
         brief.properties = properties.unwrap();
-        let built = body_of(&brief, &models, &aircraft).unwrap();
+        let built = body_of(&brief, &models, &aircraft, kind.motors).unwrap();
         let wanted = brief.properties.get("allowance.as_built").unwrap();
         for (line, mass) in planned.masses() {
             let share = if line == "boom" { 1.0 } else { wanted };
@@ -758,7 +764,7 @@ fn share_of_list(body: BodyStyle, line: &str) -> [f64; 2] {
 /// Builds one varied aircraft and checks it, or gives the reason why it has no parts.
 fn check(models: &Models, kind: Kind, index: u32) -> Result<(), PartsError> {
     let (brief, aircraft) = varied(models, kind, index);
-    let body = body_of(&brief, models, &aircraft)?;
+    let body = body_of(&brief, models, &aircraft, kind.motors)?;
     let all: Vec<_> = body.parts.iter().chain(&body.equipment).collect();
     assert_closed(&body.step(), all.len());
     assert!(all.iter().all(|part| part.volume > 0.0 && part.mass > 0.0));
@@ -820,7 +826,7 @@ fn what_is_too_low_for_the_floor_rests_on_it() {
     // Room for the avionics on the floor as well.
     aircraft.design.body.length += 0.15;
     aircraft.design.body.boom.as_mut().unwrap().length -= 0.15;
-    let parts = body_of(&brief, &models, &aircraft).unwrap();
+    let parts = body_of(&brief, &models, &aircraft, Motors::One).unwrap();
     let floor = bounds(only(&parts, "body floor")[0])[1][2];
     for part in &parts.equipment[..3] {
         assert_near(bounds(part)[0][2], floor, 1e-9);
