@@ -55,7 +55,7 @@ A search works out thousands of aircraft, so each model has to be fast. The meth
 | Stall | The wing stalls when the first section along its span reaches its greatest lift |
 | Body drag | Handbook formulas for a streamlined body, plus a share of drag for fittings |
 | Landing gear drag | The front areas of the wheels and struts, with drag coefficients from wind tunnel tests. The struts are long enough to hold the propeller clear of the ground |
-| Mass | A sum of parts. The flight loads size [the wing](#the-wing), and the tail loads size the boom. The longerons of a wood body and the plates under the wing and the landing gear grow with their loads too. Most other parts use stock sizes. Glue and landing gear are shares of the mass |
+| Mass | A sum of parts. The flight loads size [the wing](#the-wing), and the tail loads size the boom. The frame of a wood body and the plates under the wing and the landing gear grow with their loads too. Most other parts use stock sizes. Glue and landing gear are shares of the mass |
 | Bend and twist of the wing | A beam for bending, and a closed tube for twist |
 | Propeller | Blade strips, with the chord of the APC Thin Electric propellers |
 | Motor, speed controller, and battery | An electric circuit. Its constants follow from the mass of each part, with fits to parts that you can buy |

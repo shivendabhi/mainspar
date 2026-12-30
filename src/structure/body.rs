@@ -65,8 +65,8 @@ pub struct Truss {
     pub rear_wood: Solid,
     /// Section area of one longeron where the loads need less.
     pub minimum_longeron_area: f64,
-    /// Section area of one post or diagonal.
-    pub web_area: f64,
+    /// Section area of one post or diagonal where the loads need less.
+    pub minimum_web_area: f64,
     pub bay: f64,
 }
 
@@ -140,7 +140,10 @@ pub(super) fn body_items<T: Scalar>(
         let bays = body.length / truss.bay;
         let side = perimeter * 0.25;
         let diagonal = (side * side + truss.bay * truss.bay).sqrt();
-        let webs = ((bays + 1.0) * side + bays * diagonal) * 4.0 * truss.web_area;
+        // The upright walls carry the weight, and all four carry the load of the tail or the fin.
+        let upright = web_area(truss, loads.tail + loads.wing * ON_BOARD, side, diagonal);
+        let level = web_area(truss, loads.tail, side, diagonal);
+        let webs = ((bays + 1.0) * side + bays * diagonal) * 2.0 * (upright + level);
         items.push(item_at(
             "longerons",
             longerons * truss.density,
@@ -176,6 +179,9 @@ pub(super) fn body_items<T: Scalar>(
     items
 }
 
+/// Share of the lift that the body passes from what lies on one side of the wing.
+const ON_BOARD: f64 = 0.5;
+
 /// Section area of one longeron. The loads bend the body most at the wing, and in the thinner
 /// cone where the boom starts. Two longerons are pushed and two are pulled. The posts hold them
 /// straight, and each bay buckles as a strut with hinged ends.
@@ -192,19 +198,34 @@ fn longeron_area<T: Scalar>(
         let between = depth * body.size_at(x) - truss.minimum_longeron_area.sqrt();
         moment / (between * 2.0)
     };
-    // As if half of everything on board lay evenly between the wing and the cone.
+    // As if this share of everything on board lay evenly between the wing and the cone.
     let reach = larger(body.length - body.cone.length - wing_x, T::from(0.0));
-    let on_board = loads.wing * 0.5 * reach * 0.5;
+    let on_board = loads.wing * ON_BOARD * reach * 0.5;
     let mut force = push(loads.tail * tail_arm + on_board, wing_x);
     if let Some(boom) = &body.boom {
         let front = wing_x + tail_arm - boom.length;
         force = larger(force, push(loads.tail * boom.length, front));
     }
-    let crushed = force / wood.strength;
-    // Euler's formula, with area^2 / 12 as the second moment of a square.
-    let buckled = (force * 12.0 / wood.modulus).sqrt() * (truss.bay / PI);
-    let needed = larger(crushed, buckled);
+    let needed = strut_area(&wood, force, T::from(truss.bay));
     larger(needed, T::from(truss.minimum_longeron_area))
+}
+
+/// Section area of the posts and diagonals of two opposite walls that carry `shear` together.
+/// The posts are pushed and the diagonals are pulled. Balsa is at least as strong pulled as
+/// pushed.
+fn web_area<T: Scalar>(truss: &Truss, shear: T, side: T, diagonal: T) -> T {
+    let push = shear * 0.5;
+    let pulled = push * diagonal / (side * truss.rear_wood.strength);
+    let needed = larger(pulled, strut_area(&truss.rear_wood, push, side));
+    larger(needed, T::from(truss.minimum_web_area))
+}
+
+/// Section area of a square strut with hinged ends that `push` neither crushes nor buckles.
+fn strut_area<T: Scalar>(wood: &Solid, push: T, length: T) -> T {
+    let crushed = push / wood.strength;
+    // Euler's formula, with area^2 / 12 as the second moment of a square.
+    let buckled = (push * 12.0 / wood.modulus).sqrt() * length / PI;
+    larger(crushed, buckled)
 }
 
 /// Thickness of a square plate that rests on both sides of the body and takes `load` along its
@@ -283,7 +304,7 @@ mod tests {
                 density: 200.0,
                 rear_wood: WOOD,
                 minimum_longeron_area: 4e-5,
-                web_area: 1e-5,
+                minimum_web_area: 1e-5,
                 bay: 0.16,
             }),
             formers: Some(Formers {
@@ -349,7 +370,7 @@ mod tests {
             density: 200.0,
             rear_wood: WOOD,
             minimum_longeron_area: 4e-5,
-            web_area: 1e-5,
+            minimum_web_area: 1e-5,
             bay: 0.01,
         };
         let loads = |wing, tail| BodyLoads {
@@ -365,5 +386,22 @@ mod tests {
         // over 2 * (0.0583333 - 0.0063246) m push with 865.2 N.
         let area = longeron_area(&body, &truss, &loads(0.0, 100.0), 0.8, 1.0);
         assert!((area - 86.52e-6).abs() < 0.01e-6_f64, "{area}");
+    }
+
+    #[test]
+    fn posts_and_diagonals_carry_the_shear() {
+        let truss = Truss {
+            density: 200.0,
+            rear_wood: WOOD,
+            minimum_longeron_area: 4e-5,
+            minimum_web_area: 1e-5,
+            bay: 0.16,
+        };
+        let area = |shear: f64| web_area(&truss, shear, 0.12, 0.2);
+        // Each diagonal pulls with 600 N * 0.2 / 0.12, on 10 MPa.
+        assert!((area(1200.0) - 100e-6).abs() < 1e-12_f64);
+        // Posts that carry 100 N buckle below 0.12 / pi * sqrt(12 * 100 / 3e9).
+        assert!((area(200.0) - 24.16e-6).abs() < 0.01e-6_f64);
+        assert_eq!(area(0.0), 1e-5);
     }
 }
