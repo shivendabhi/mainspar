@@ -73,6 +73,10 @@ tail_boom_length = { value = 1005, unit = "mm", page = 47, note = "Thesis S. Tub
 tail_boom_outer_diameter = { value = 25, unit = "mm", page = 47, note = "Thesis S." }
 tail_boom_inner_diameter = { value = 23, unit = "mm", page = 47, note = "Thesis S." }
 tail_support_length = { value = 246, unit = "mm", page = 47, note = "Thesis S. Carbon part that joins the tail to the boom." }
+nose_length = { value = 420, unit = "mm", page = 40, note = "Measured in the drawing (side view, scaled with the 2499 mm length), thesis S. About 20 % uncertain, because the body is streamlined and has no clear corner." }
+front_height = { value = 57, unit = "mm", page = 40, note = "Measured in the drawing (side view, scaled with the 2499 mm length), thesis S. About 20 % uncertain, because the body is streamlined and has no clear corner." }
+tail_cone_length = { value = 540, unit = "mm", page = 40, note = "Measured in the drawing (side view, scaled with the 2499 mm length), thesis S. About 20 % uncertain, because the body is streamlined and has no clear corner." }
+rear_height = { value = 40, unit = "mm", page = 40, note = "Measured in the drawing (side view, scaled with the 2499 mm length), thesis S. About 20 % uncertain, because the body is streamlined and has no clear corner." }
 
 [body.structure]
 layup = { value = "one glass layer, one 90 and one 190 carbon fabric layer, three carbon layers on the last 10 cm", page = 77, note = "Thesis S. Fabric weights are printed in g/cm2. The values fit g/m2." }
@@ -83,6 +87,8 @@ frames = { value = "six birch plywood frames, two stringers and one screw reinfo
 boom_socket = { value = "carbon tube, 27 mm outside and 25 mm inside diameter", page = 46, note = "Thesis S." }
 belly_layer = { value = "extra glass layer under the fuselage against wear", page = 60, note = "Thesis A." }
 hatches = { value = "two, front and between the wing mounts", page = 45, note = "Thesis S." }
+wing_mount = { value = "two carbon rods at the leading edge and two screws at the trailing edge", page = 39, note = "Thesis S." }
+not_stated = ["lightening holes", "hatch size", "front and rear widths"]
 
 [landing_gear]
 type = { value = "none. A separate trolley stays on the ground at take-off", page = 38, note = "Thesis S." }

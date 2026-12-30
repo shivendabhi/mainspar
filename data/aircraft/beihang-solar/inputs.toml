@@ -41,6 +41,10 @@ length = { value = 1.2, unit = "m", page = 6 }
 diameter = { value = 0.065, unit = "m", page = 6 }
 wall = { value = 0.001, unit = "m", page = 6 }
 material = { value = "carbon sheet", page = 5 }
+not_stated = ["nose length", "tail cone length", "front and rear size"]
+
+[body.structure]
+not_stated = ["bulkheads", "motor mount", "wing mount", "hatch"]
 
 [boom]
 length = { value = 0.73, unit = "m", page = 6 }
