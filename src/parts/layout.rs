@@ -338,6 +338,11 @@ impl Layout {
 
     fn part(&self, name: String, line: &str, density: f64, solid: Loft, frame: Frame) -> Part {
         let density = density * self.surface.as_built;
+        // No two parts of an aircraft have one name. Those of the wing have the short ones.
+        let name = match self.surface.name {
+            "wing" => name,
+            surface => format!("{surface} {name}"),
+        };
         Part::new(name, line.to_owned(), density, solid, frame)
     }
 
