@@ -205,9 +205,9 @@ pub struct Boom<T> {
 }
 
 /// Width of a wheel divided by its diameter.
-const WHEEL_WIDTH: f64 = 0.3;
+pub(crate) const WHEEL_WIDTH: f64 = 0.3;
 /// Diameter of the tail wheel divided by that of a main wheel.
-const TAIL_WHEEL: f64 = 0.5;
+pub(crate) const TAIL_WHEEL: f64 = 0.5;
 
 /// Two wheels on flat struts under the wing, and a small wheel under the tail. The wheels and
 /// the struts grow with the mass that they carry.

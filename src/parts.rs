@@ -5,7 +5,6 @@
 
 mod body;
 mod layout;
-#[cfg_attr(not(test), expect(dead_code))]
 mod loft;
 mod profile;
 mod step;

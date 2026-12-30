@@ -356,3 +356,53 @@ fn shell_mounts_lie_around_the_payload_and_formers_keep_clear() {
         assert_near(across, want, 1e-9);
     }
 }
+
+#[test]
+fn the_wheels_touch_the_ground_and_weigh_what_the_list_has() {
+    for style in STYLES {
+        let kind = Kind {
+            body: style,
+            gear: true,
+            ..PLAIN
+        };
+        let (_, aircraft, parts) = built(kind, 2);
+        let design = &aircraft.design;
+        let gear = design.landing_gear.unwrap();
+        let takeoff = aircraft.flown.takeoff_mass;
+        let diameter = gear.wheel_diameter(takeoff);
+        let ground = -design.body.height - gear.height;
+        let named = |name: &str| parts.parts.iter().find(|part| part.name == name).unwrap();
+        for (name, size) in [
+            ("right wheel", 1.0),
+            ("left wheel", 1.0),
+            ("tail wheel", 0.5),
+        ] {
+            let [low, high] = bounds(named(name));
+            assert_near(low[2], ground, 1e-9);
+            assert_near(high[2], ground + size * diameter, 1e-9);
+            assert_near(high[1] - low[1], 0.3 * size * diameter, 1e-9);
+        }
+        let [right, left] = ["right wheel", "left wheel"].map(|name| named(name).centre);
+        assert_near(right[0], design.wing.x, 1e-9);
+        assert_near(right[1], -left[1], 1e-9);
+        assert!(right[1] > 0.5 * design.body.width, "{}", right[1]);
+        // A strut runs from the body to the wheel, about as long as the drag assumes.
+        let strut = named("right gear strut");
+        let length = strut.solid.0[1].y / gear.strut_length(takeoff);
+        assert!(length > 0.8 && length < 1.2, "{length}");
+        let section = 6.0 * gear.strut_thickness(takeoff).powi(2);
+        assert_near(strut.volume, section * strut.solid.0[1].y, 1e-12);
+        // The tail wheel lies under the rear end of the boom.
+        let boom = bounds(only(&parts, "boom")[0]);
+        assert_near(bounds(named("tail wheel"))[1][0], boom[1][0], 1e-9);
+        let under =
+            only(&parts, "boom")[0].centre[2] - 0.5 * design.body.boom.unwrap().rear_diameter;
+        assert_near(bounds(named("tail gear strut"))[1][2], under, 1e-9);
+        let listed = aircraft.masses.items.iter();
+        let listed = listed.filter(|item| item.name.0 == "landing gear");
+        let listed: f64 = listed.map(|item| item.mass).sum();
+        assert_near(parts.masses()["landing gear"], listed, 1e-12);
+        let all: Vec<_> = parts.parts.iter().collect();
+        assert_apart(&all);
+    }
+}

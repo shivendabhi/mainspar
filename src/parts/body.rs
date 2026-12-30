@@ -1,6 +1,7 @@
 //! The body, the boom, the landing gear, and the equipment of a finished aircraft as parts.
 
 mod boom;
+mod gear;
 mod hull;
 mod shell;
 #[cfg(test)]
@@ -17,7 +18,7 @@ use crate::sizing::{Aircraft, Brief, SizingError};
 use crate::structure::Construction;
 use hull::{Hull, Walls};
 
-/// The body of an aircraft as parts, with its boom. Coordinates are in metres from the nose,
+/// The body of an aircraft as parts, with its boom and landing gear. Coordinates are in metres from the nose,
 /// x aft, y to the right, and z up, with the chord at the wing root level. The wing sits on the
 /// body.
 ///
@@ -28,12 +29,17 @@ pub struct BodyParts {
     pub parts: Vec<Part>,
 }
 
+/// A solid, and where it lies.
+type Shape = (Loft, Frame);
+
 /// What the parts of a body are made from.
 struct Fuselage<'a> {
     brief: &'a Brief,
     aircraft: &'a Aircraft,
     construction: Construction,
     hull: Hull,
+    /// Of the axis of the boom.
+    boom_height: Option<f64>,
 }
 
 impl BodyParts {
@@ -50,6 +56,7 @@ impl BodyParts {
             aircraft,
             hull: Hull::new(&design.body, walls, boom)?,
             construction,
+            boom_height: boom,
         };
         // Parts that fill their place, so that no other part may reach into it.
         let mut solids = Vec::new();
@@ -66,6 +73,7 @@ impl BodyParts {
             Walls::Truss { longeron, web } => fuselage.truss(longeron, web)?,
         };
         parts.extend(solids);
+        parts.extend(fuselage.gear()?);
         Ok(Self { parts })
     }
 
@@ -96,14 +104,14 @@ impl Fuselage<'_> {
     }
 
     /// A part of the body, at the mass that it has when finished.
-    fn part(&self, name: String, line: &str, density: f64, (solid, frame): (Loft, Frame)) -> Part {
+    fn part(&self, name: String, line: &str, density: f64, (solid, frame): Shape) -> Part {
         let density = density * self.construction.allowances.as_built;
         Part::new(name, format!("body {line}"), density, solid, frame)
     }
 }
 
 /// A solid through sections at places along the body. Their points are to the left and up.
-fn along_x(places: &[f64], loops: impl Fn(f64) -> Vec<Vec<Edge>>) -> (Loft, Frame) {
+fn along_x(places: &[f64], loops: impl Fn(f64) -> Vec<Vec<Edge>>) -> Shape {
     let sections = places.iter().map(|&x| Section {
         y: x,
         loops: loops(x),

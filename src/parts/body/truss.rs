@@ -1,7 +1,7 @@
 //! A box of four longerons with posts and diagonals, and its plates.
 
-use super::{Fuselage, Part, PartsError, along_x, misfit};
-use crate::parts::loft::{Frame, Loft, Point, polygon, rectangle, slab};
+use super::{Fuselage, Part, PartsError, Shape, along_x, misfit};
+use crate::parts::loft::{Point, polygon, rectangle, slab};
 use crate::structure::PlateSize;
 
 /// A length of the body that a post or a plate takes. Bays lie between them.
@@ -264,7 +264,7 @@ impl Fuselage<'_> {
     }
 
     /// A flat piece of a side, flush with the outside.
-    fn on_side(&self, side: Side, corners: &[Point], thickness: f64) -> (Loft, Frame) {
+    fn on_side(&self, side: Side, corners: &[Point], thickness: f64) -> Shape {
         let place = |&[x, v]: &Point| {
             let ([width, height], middle) = (self.hull.half(x), self.hull.middle(x));
             if side.upright {

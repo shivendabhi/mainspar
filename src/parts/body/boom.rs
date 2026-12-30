@@ -23,6 +23,12 @@ pub(super) fn axis(design: &Design<f64>, walls: &Walls) -> f64 {
 }
 
 impl Fuselage<'_> {
+    /// Where the rear end of the boom is.
+    pub(super) fn boom_end(&self) -> f64 {
+        let design = &self.aircraft.design;
+        design.wing.x + design.tail.arm + UNDER_TAIL * design.tail.surface.root_chord
+    }
+
     /// A tube that tapers from its front to the tail quarter chord, and is straight under the
     /// tail.
     pub(super) fn boom(&self, height: f64) -> Result<Part, PartsError> {
@@ -32,7 +38,7 @@ impl Fuselage<'_> {
         assert_eq!(boom.count, 1, "sizing makes one boom");
         let quarter = design.wing.x + design.tail.arm;
         let front = quarter - boom.length;
-        let end = quarter + UNDER_TAIL * design.tail.surface.root_chord;
+        let end = self.boom_end();
         if front <= 0.0 || front >= hull.length() {
             return Err(misfit("body", "boom", front));
         }
