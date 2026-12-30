@@ -147,8 +147,7 @@ fn along_x(places: &[f64], loops: impl Fn(f64) -> Vec<Vec<Edge>>) -> Shape {
         y: x,
         loops: loops(x),
     });
-    let frame = Frame::along([0.0; 3], [1.0, 0.0, 0.0]);
-    (Loft(sections.collect()), frame)
+    (Loft(sections.collect()), Frame::AFT)
 }
 
 /// Lowest and highest x, y, and z that a part reaches.
