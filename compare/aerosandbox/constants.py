@@ -67,4 +67,17 @@ VISCOSITY = 1.458e-6 * _TEMPERATURE**1.5 / (_TEMPERATURE + 110.4)
 
 # The body is an ellipse around the payload, with 1 cm to spare on every side.
 BODY_WIDTH, BODY_HEIGHT = (math.sqrt(2) * (size + 0.02) for size in PAYLOAD_SIZE[1:])
-BODY_FULLNESS = 0.8
+# Lengths of its nose and tail cone, and the width at their ends for a full width of one.
+NOSE_LENGTH, NOSE_END = 0.08, 0.46
+AVIONICS_LENGTH = 0.12
+CONE_LENGTH, CONE_END = max(max(BODY_WIDTH, BODY_HEIGHT) * TAIL_CONE, AVIONICS_LENGTH), 0.47
+
+
+def body_shape(length):
+    """Average perimeter and section for a largest one of one, and the centre of the skin."""
+    ends = ((NOSE_LENGTH, NOSE_END), (CONE_LENGTH, CONE_END))
+    nose, cone = (taper * (1 - end) / 2 for taper, end in ends)
+    section = 1 - sum(taper * (1 - (1 + end + end**2) / 3) for taper, end in ends) / length
+    moment = length**2 / 2 - nose * NOSE_LENGTH / 3 - cone * (length - CONE_LENGTH / 3)
+    skin = length - nose - cone
+    return skin / length, section, moment / skin

@@ -74,7 +74,8 @@ def _part_drag_area(length, diameter, wetted_area, airspeed):
 
 
 def _body_drag_area(plane, airspeed):
-    perimeter = 2 * (c.BODY_WIDTH + c.BODY_HEIGHT) * c.BODY_FULLNESS
+    mean_perimeter, _, _ = c.body_shape(plane.body_length)
+    perimeter = 2 * (c.BODY_WIDTH + c.BODY_HEIGHT) * mean_perimeter
     boom = (plane.boom_front + plane.boom_rear) / 2
     return _part_drag_area(
         plane.body_length,
@@ -86,7 +87,8 @@ def _body_drag_area(plane, airspeed):
 
 def _upsetting_moment(plane):
     """Munk's moment of the body, for each radian and pascal."""
-    return 2 * c.BODY_WIDTH * c.BODY_HEIGHT * c.BODY_FULLNESS**2 * plane.body_length
+    _, mean_section, _ = c.body_shape(plane.body_length)
+    return 2 * c.BODY_WIDTH * c.BODY_HEIGHT * mean_section * plane.body_length
 
 
 def _section_drag(opti, camber, thickness_ratio, reynolds, lift):
