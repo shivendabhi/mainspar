@@ -29,7 +29,7 @@ const TAIL_THICKNESS: f64 = 0.10;
 /// when the root stalls.
 const WASHOUT: f64 = 0.035;
 /// Length of the boom inside the body.
-const BOOM_OVERLAP: f64 = 0.15;
+pub(super) const BOOM_OVERLAP: f64 = 0.15;
 /// Rear diameter of the boom divided by its front diameter.
 const BOOM_TAPER: f64 = 0.6;
 

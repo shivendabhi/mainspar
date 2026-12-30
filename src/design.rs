@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Scalar;
 use crate::aero::Airfoil;
+use crate::loads::smaller;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 pub enum Lift {
@@ -170,6 +171,15 @@ impl<T: Scalar> Taper<T> {
 }
 
 impl<T: Scalar> Body<T> {
+    /// Width and height at `x`, divided by those of the straight part.
+    pub(crate) fn size_at(&self, x: T) -> T {
+        let size = |taper: &Taper<T>, from_end: T| {
+            let share = smaller(from_end / taper.length, T::from(1.0));
+            taper.end + (-taper.end + 1.0) * share
+        };
+        smaller(size(&self.nose, x), size(&self.cone, self.length - x))
+    }
+
     /// Average perimeter divided by the largest one.
     pub(crate) fn mean_perimeter(&self) -> T {
         -(self.nose.lost_length() + self.cone.lost_length()) / self.length + 1.0

@@ -24,8 +24,9 @@ pub use surface::{
 use crate::Scalar;
 use crate::aero::Airfoil;
 use crate::design::{Design, Surface, Tail};
-use crate::loads::LoadRequirements;
+use crate::loads::{GRAVITY, LoadRequirements};
 use crate::mass::{MassItem, MassList};
+use crate::structure::body::BodyLoads;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Construction {
@@ -63,9 +64,8 @@ pub fn mass_list<T: Scalar>(
 ) -> MassList<T> {
     let zero = T::from(0.0);
     let allowances = construction.allowances;
-    let tail_pressure = requirements
-        .limit_loads(&design.wing.surface, takeoff_mass)
-        .tail_pressure;
+    let limit = requirements.limit_loads(&design.wing.surface, takeoff_mass);
+    let tail_pressure = limit.tail_pressure;
     let wing_position = [design.wing.x, zero, zero];
     let tail_x = design.wing.x + design.tail.arm;
 
@@ -90,15 +90,39 @@ pub fn mass_list<T: Scalar>(
     let tail_mass: T = tail.iter().map(|item| item.mass).sum();
     items.extend(tail);
 
-    let body = body::body_items(&design.body, &construction.body, design.wing.x);
-    items.extend(finished("body", body, allowances));
-
-    if let Some(boom) = &design.body.boom {
-        let load = boom::tip_load(&design.tail, tail_mass, tail_pressure, requirements);
+    let tip_load = boom::tip_load(&design.tail, tail_mass, tail_pressure, requirements);
+    let boom = design.body.boom.as_ref().map(|boom| {
         let front = tail_x - boom.length;
-        items.push(boom::boom_item(boom, &construction.boom, load, front));
-    }
-    if allowances.landing_gear > 0.0 {
+        boom::boom_item(boom, &construction.boom, tip_load, front)
+    });
+    let has_gear = allowances.landing_gear > 0.0;
+    let body_loads = {
+        let lift = limit.wing * requirements.safety_factor;
+        let behind = tail_mass + boom.as_ref().map_or(zero, |boom| boom.mass);
+        let landing = requirements.landing_factor * GRAVITY * requirements.safety_factor;
+        BodyLoads {
+            // As if the wing had no weight of its own.
+            wing: lift,
+            gear: if has_gear {
+                takeoff_mass * landing
+            } else {
+                zero
+            },
+            // The air pushes the tail down while the wing pulls the body up. The boom counts as
+            // if all of it were at the tail.
+            tail: tip_load + lift * behind / takeoff_mass,
+        }
+    };
+    let body = body::body_items(
+        &design.body,
+        &construction.body,
+        &body_loads,
+        design.wing.x,
+        design.tail.arm,
+    );
+    items.extend(finished("body", body, allowances));
+    items.extend(boom);
+    if has_gear {
         let mass = takeoff_mass * allowances.landing_gear;
         items.push(MassItem::calculated("landing gear", mass, wing_position));
     }
@@ -230,7 +254,6 @@ fn finished<T: Scalar>(
 mod tests {
     use super::*;
     use crate::design::{Battery, Body, Boom, Motor, Power, Propeller, Taper, Wing};
-    use crate::loads::GRAVITY;
     use crate::loads::WingStiffness;
     use crate::material::{Layup, Solid};
 

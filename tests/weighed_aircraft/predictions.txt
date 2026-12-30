@@ -3,7 +3,7 @@ arrow-227
   tail                               112.8
   body                               408.9
   landing gear                       206.4
-  TOTAL                             2278.5  range 1768.2 to 3156.4
+  TOTAL                             2278.5  range 1768.2 to 3158.4
 
 asat-daedalus-2026
   wing                               730.3
@@ -43,17 +43,17 @@ blue-emu
 bunny
   wing                               506.6
   tail                               184.9
-  body                               475.7
+  body                               475.8
   landing gear                       163.6
-  TOTAL                             2275.2  range 1706.3 to 3242.6
+  TOTAL                             2275.3  range 1706.2 to 3257.2
 
 cornell-dbf-2022
   wing                               761.8
   tail                               114.4
-  body                               422.9
+  body                               440.8
   boom                               152.3
-  landing gear                       244.1
-  TOTAL                             3017.2  range 2394.2 to 4103.1
+  landing gear                       245.3
+  TOTAL                             3036.4  range 2402.3 to 4148.1
 
 dawdler
   wing                               177.0
@@ -88,35 +88,35 @@ exodus-prime-mover
   tail                                96.7
   body                               363.4
   landing gear                       197.1
-  TOTAL                             3041.1  range 2568.9 to 3860.8
+  TOTAL                             3041.1  range 2568.9 to 3864.1
 
 f92-reliant
-  wing                               484.3
+  wing                               484.9
   tail                               134.4
-  body                               734.0
-  landing gear                       225.8
-  TOTAL                             2613.2  range 1961.0 to 3744.9
+  body                               792.5
+  landing gear                       229.9
+  TOTAL                             2676.4  range 1985.8 to 3907.5
 
 gatech-fuel-cell
-  wing                              3264.7
+  wing                              3267.0
   tail                               632.3
-  body                              1919.7
+  body                              1957.8
   boom                               381.8
-  TOTAL                            15875.5  range 13306.5 to 20602.0
+  TOTAL                            15915.9  range 13312.4 to 20759.2
 
 helios-91
-  wing                              1358.2
+  wing                              1358.6
   tail                               172.9
-  body                               192.5
+  body                               222.0
   boom                               194.8
-  TOTAL                             3804.1  range 3035.4 to 5134.9
+  TOTAL                             3834.0  range 3041.9 to 5243.0
 
 hermes-cx7
   wing                               434.9
   tail                                97.6
   body                               401.4
   landing gear                       163.0
-  TOTAL                             1971.5  range 1514.0 to 2761.9
+  TOTAL                             1971.5  range 1514.0 to 2766.0
 
 icarus-rewaxed
   wing                               365.3
@@ -133,11 +133,11 @@ initial-guess
   TOTAL                             1792.8  range 1395.8 to 2467.2
 
 jeff
-  wing                               517.6
+  wing                               517.7
   tail                               218.9
-  body                               575.7
-  landing gear                       175.7
-  TOTAL                             2711.5  range 2075.1 to 3800.6
+  body                               590.7
+  landing gear                       176.8
+  TOTAL                             2727.7  range 2078.9 to 3850.2
 
 leeuav
   wing                              1455.0
@@ -149,9 +149,9 @@ leeuav
 nood-rider-821
   wing                               313.1
   tail                                62.9
-  body                               561.6
-  landing gear                       143.7
-  TOTAL                             2218.3  range 1771.5 to 2988.3
+  body                               570.0
+  landing gear                       144.3
+  TOTAL                             2227.3  range 1773.1 to 3018.2
 
 pale-horse
   wing                               365.2
@@ -184,16 +184,16 @@ sunsailor-1
 ubi-bock-2026
   wing                              1106.6
   tail                               127.2
-  body                               546.0
-  landing gear                       541.3
-  TOTAL                             3168.1  range 2300.6 to 4775.2
+  body                               549.9
+  landing gear                       541.6
+  TOTAL                             3172.4  range 2300.7 to 4793.0
 
 upv-lince-2026
   wing                               816.4
   tail                               131.0
   body                               737.5
   landing gear                       392.7
-  TOTAL                             2907.5  range 2106.3 to 4367.4
+  TOTAL                             2907.5  range 2106.3 to 4367.6
 
 wpi-beluga-2023
   wing                               286.5

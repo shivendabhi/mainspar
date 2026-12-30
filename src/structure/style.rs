@@ -1,8 +1,8 @@
 //! How an airframe is built, part by part.
 //!
-//! The loads size the spars and the booms. Every other part uses a stock size that
-//! builders of small aircraft print on their drawings, from `practice` in
-//! `data/materials.toml`. The parts then add up to the component.
+//! The loads size the spars, the booms, the frame of a wood body, and the plates under the
+//! mounts. Every other part uses a stock size that builders of small aircraft print on their
+//! drawings, from `practice` in `data/materials.toml`. The parts then add up to the component.
 //!
 //! Stock sizes do not grow with the aircraft. The drawings are for takeoff masses
 //! from about 1 kg to 17 kg, which is the range that this model covers.
@@ -183,10 +183,14 @@ impl TailStyle {
 impl BodyStyle {
     fn construction(self, properties: &Properties) -> Result<BodyConstruction, PropertyError> {
         let plywood = properties.get("plywood.density")?;
+        let mounts = PlateSize::Mounts {
+            strength: properties.get("plywood.strength")?,
+        };
         let plate = |name, thickness, size| {
             Ok::<_, PropertyError>(Plate {
                 name,
-                layup: Layup::sheet(plywood, properties.get(thickness)?),
+                density: plywood,
+                thickness: properties.get(thickness)?,
                 size,
             })
         };
@@ -199,8 +203,9 @@ impl BodyStyle {
                     // Spruce at the front and balsa at the rear.
                     density: 0.5
                         * (properties.get("spruce.density")? + properties.get("balsa.density")?),
-                    longeron_area: properties.get("practice.longeron_area")?,
-                    web_area: properties.get("practice.truss_web_area")?,
+                    rear_wood: Solid::named("balsa", properties)?,
+                    minimum_longeron_area: properties.get("practice.longeron_area")?,
+                    minimum_web_area: properties.get("practice.truss_web_area")?,
                     bay: properties.get("practice.truss_bay")?,
                 }),
                 formers: None,
@@ -210,17 +215,11 @@ impl BodyStyle {
                         "practice.wood_body_plate",
                         PlateSize::Section(2.0),
                     )?,
-                    plate(
-                        "wing and gear mounts",
-                        "practice.wood_body_plate",
-                        PlateSize::Square(2.0),
-                    )?,
+                    plate("wing and gear mounts", "practice.wood_body_plate", mounts)?,
                     Plate {
                         name: "floor",
-                        layup: Layup::sheet(
-                            properties.get("balsa.density")?,
-                            properties.get("practice.wood_floor")?,
-                        ),
+                        density: properties.get("balsa.density")?,
+                        thickness: properties.get("practice.wood_floor")?,
                         size: PlateSize::Floor(0.5),
                     },
                 ],
@@ -238,7 +237,7 @@ impl BodyStyle {
                 plates: vec![plate(
                     "wing and gear mounts",
                     "practice.shell_body_plate",
-                    PlateSize::Square(2.0),
+                    mounts,
                 )?],
             },
         })
