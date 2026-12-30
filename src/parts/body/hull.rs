@@ -6,19 +6,28 @@ use super::{PartsError, misfit};
 use crate::design::Body;
 use crate::parts::loft::Point;
 use crate::sizing::{Brief, SizingError};
-use crate::structure::{BodyConstruction, CrossSection};
+use crate::structure::{BodyConstruction, BodySizes, CrossSection};
 
 /// What the walls take from the inside of the body.
 #[derive(Debug, Clone, Copy)]
 pub(super) enum Walls {
     /// Thickness of an oval shell.
     Shell(f64),
-    /// Sides of the square longerons, and of the square posts and diagonals.
-    Truss { longeron: f64, web: f64 },
+    /// Sides of the square longerons, and of the square posts and diagonals of the upright
+    /// walls and of the walls at the top and the bottom.
+    Truss {
+        longeron: f64,
+        upright: f64,
+        level: f64,
+    },
 }
 
 impl Walls {
-    pub fn new(brief: &Brief, construction: &BodyConstruction) -> Result<Self, PartsError> {
+    pub fn new(
+        brief: &Brief,
+        construction: &BodyConstruction,
+        sizes: &BodySizes<f64>,
+    ) -> Result<Self, PartsError> {
         Ok(match construction.cross_section {
             CrossSection::Oval => {
                 let density = brief.properties.get("carbon_laminate.density");
@@ -26,10 +35,11 @@ impl Walls {
                 Self::Shell(construction.shell.areal_mass / density)
             }
             CrossSection::Box => {
-                let truss = construction.truss.expect("a box body has a truss");
+                let truss = sizes.truss.expect("a box body has a truss");
                 Self::Truss {
                     longeron: truss.longeron_area.sqrt(),
-                    web: truss.web_area.sqrt(),
+                    upright: truss.upright_web_area.sqrt(),
+                    level: truss.level_web_area.sqrt(),
                 }
             }
         })
@@ -39,7 +49,7 @@ impl Walls {
     pub fn top(self) -> f64 {
         match self {
             Self::Shell(wall) => wall,
-            Self::Truss { web, .. } => web,
+            Self::Truss { level, .. } => level,
         }
     }
 }
@@ -52,8 +62,7 @@ pub(super) struct Hull {
     pub stations: [f64; 4],
     /// Half of the width and of the height of the straight part.
     half: [f64; 2],
-    /// Scale of the section at each station.
-    scales: [f64; 4],
+    body: Body<f64>,
     /// Height of the middle of the section at each station.
     middles: [f64; 4],
 }
@@ -79,7 +88,7 @@ impl Hull {
             walls,
             stations,
             half: [0.5 * body.width, 0.5 * body.height],
-            scales: [body.nose.end, 1.0, 1.0, body.cone.end],
+            body: *body,
             middles: [middle, middle, middle, rear],
         })
     }
@@ -90,7 +99,7 @@ impl Hull {
 
     /// Scale of the section at `x`, against that of the straight part.
     pub fn scale(&self, x: f64) -> f64 {
-        self.at(&self.scales, x)
+        self.body.size_at(x)
     }
 
     /// Half of the width and of the height at `x`.
@@ -99,10 +108,6 @@ impl Hull {
     }
 
     pub fn middle(&self, x: f64) -> f64 {
-        self.at(&self.middles, x)
-    }
-
-    fn at(&self, values: &[f64; 4], x: f64) -> f64 {
         let next = if x < self.stations[1] {
             1
         } else if x < self.stations[2] {
@@ -112,7 +117,7 @@ impl Hull {
         };
         let [from, to] = [self.stations[next - 1], self.stations[next]];
         let share = (x - from) / (to - from);
-        values[next - 1] + share * (values[next] - values[next - 1])
+        self.middles[next - 1] + share * (self.middles[next] - self.middles[next - 1])
     }
 
     /// `from`, `to`, and the stations between them. The outside is straight from each to the next.
@@ -121,19 +126,27 @@ impl Hull {
         [from].into_iter().chain(between).chain([to]).collect()
     }
 
-    /// Whether points of y and z lie inside the walls at `x`. `top` is the room that a truss
-    /// takes at its upper and lower side.
-    pub fn holds(&self, x: f64, points: &[Point], top: f64) -> bool {
+    /// Whether points of y and z lie inside the walls at `x`. In a truss, that is clear of the
+    /// posts and diagonals on the sides and of the longerons at the corners.
+    pub fn holds(&self, x: f64, points: &[Point]) -> bool {
         const TOUCHING: f64 = 1e-9;
         let ([width, height], middle) = (self.half(x), self.middle(x));
-        points.iter().all(|&[y, z]| match self.walls {
-            Walls::Shell(wall) => {
-                let across = (y / (width - wall)).powi(2);
-                across + ((z - middle) / (height - wall)).powi(2) < 1.0 + TOUCHING
-            }
-            Walls::Truss { longeron, .. } => {
-                y.abs() < width - longeron + TOUCHING
-                    && (z - middle).abs() < height - top + TOUCHING
+        points.iter().all(|&[y, z]| {
+            let [y, z] = [y.abs(), (z - middle).abs()];
+            match self.walls {
+                Walls::Shell(wall) => {
+                    let across = (y / (width - wall)).powi(2);
+                    across + (z / (height - wall)).powi(2) < 1.0 + TOUCHING
+                }
+                Walls::Truss {
+                    longeron,
+                    upright,
+                    level,
+                } => {
+                    let [beside, under] = [width - longeron, height - longeron];
+                    let in_corner = y > beside + TOUCHING && z > under + TOUCHING;
+                    y < width - upright + TOUCHING && z < height - level + TOUCHING && !in_corner
+                }
             }
         })
     }

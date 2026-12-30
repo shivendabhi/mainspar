@@ -1,6 +1,7 @@
 //! The body, the boom, the landing gear, and the equipment of a finished aircraft as parts.
 
 mod boom;
+mod equipment;
 mod gear;
 mod hull;
 mod shell;
@@ -14,19 +15,23 @@ use serde::Serialize;
 
 use super::loft::{Edge, Frame, Loft, Section};
 use super::{Part, PartsError, masses, step_of};
-use crate::sizing::{Aircraft, Brief, SizingError};
-use crate::structure::Construction;
+use crate::sizing::{Aircraft, Brief, Models, SizingError};
+use crate::structure::{BodySizes, Construction, sized_body};
 use hull::{Hull, Walls};
 
 /// The body of an aircraft as parts, with its boom and landing gear. Coordinates are in metres from the nose,
 /// x aft, y to the right, and z up, with the chord at the wing root level. The wing sits on the
 /// body.
 ///
-/// The covering, the glue, and the joints have no shape here.
+/// The covering, the glue, the joints, the motor pods, the propellers, and the speed controllers
+/// have no shape here.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct BodyParts {
     /// Each solid of the airframe.
     pub parts: Vec<Part>,
+    /// The battery, the payload, the avionics, and the motors as plain boxes and cylinders, at
+    /// the masses of the mass list. They are not airframe.
+    pub equipment: Vec<Part>,
 }
 
 /// A solid, and where it lies.
@@ -38,23 +43,28 @@ struct Fuselage<'a> {
     aircraft: &'a Aircraft,
     construction: Construction,
     hull: Hull,
+    /// What the loads ask of the body.
+    sizes: BodySizes<f64>,
     /// Of the axis of the boom.
     boom_height: Option<f64>,
 }
 
 impl BodyParts {
     /// The parts of an aircraft that was sized for `brief`.
-    pub fn new(brief: &Brief, aircraft: &Aircraft) -> Result<Self, PartsError> {
+    pub fn new(brief: &Brief, models: &Models, aircraft: &Aircraft) -> Result<Self, PartsError> {
         let construction = brief.style.construction(&brief.properties);
         let construction = construction.map_err(SizingError::from)?;
-        let walls = Walls::new(brief, &construction.body)?;
-        let design = &aircraft.design;
+        let (design, flown) = (&aircraft.design, &aircraft.flown);
+        let loads = brief.rules.loads(&brief.mission, flown.airspeed);
+        let sizes = sized_body(design, &construction, &loads, flown.takeoff_mass);
+        let walls = Walls::new(brief, &construction.body, &sizes)?;
         let has_boom = design.body.boom.is_some();
         let boom = has_boom.then(|| boom::axis(design, &walls));
         let fuselage = Fuselage {
             brief,
             aircraft,
             hull: Hull::new(&design.body, walls, boom)?,
+            sizes,
             construction,
             boom_height: boom,
         };
@@ -65,26 +75,37 @@ impl BodyParts {
         }
         solids.extend(match walls {
             Walls::Shell(_) => fuselage.shell_mounts()?,
-            Walls::Truss { longeron, web } => fuselage.plates(longeron, web)?,
+            Walls::Truss {
+                longeron,
+                upright,
+                level,
+            } => fuselage.plates(longeron, upright, level)?,
         });
+        let airframe = solids.len();
+        solids.extend(fuselage.equipment(models)?);
         apart(&solids)?;
         let mut parts = match walls {
             Walls::Shell(wall) => fuselage.shell(wall, &solids)?,
-            Walls::Truss { longeron, web } => fuselage.truss(longeron, web)?,
+            Walls::Truss {
+                longeron,
+                upright,
+                level,
+            } => fuselage.truss(longeron, [upright, level])?,
         };
+        let equipment = solids.split_off(airframe);
         parts.extend(solids);
         parts.extend(fuselage.gear()?);
-        Ok(Self { parts })
+        Ok(Self { parts, equipment })
     }
 
-    /// Mass of each line of the mass list that has parts here.
+    /// Mass of each line of the mass list that has airframe parts here.
     pub fn masses(&self) -> BTreeMap<&str, f64> {
         masses(&self.parts)
     }
 
     /// The text of a STEP file with every solid.
     pub fn step(&self) -> String {
-        step_of("body", self.parts.iter())
+        step_of("body", self.parts.iter().chain(&self.equipment))
     }
 }
 
@@ -94,13 +115,12 @@ impl Fuselage<'_> {
         Ok(value.map_err(SizingError::from)?)
     }
 
-    /// Thickness and density of a plate of the mass list, which `material` is the density of.
-    fn plate(&self, name: &str, material: &str) -> Result<[f64; 2], PartsError> {
+    /// Stock thickness and density of a plate of the mass list.
+    fn plate(&self, name: &str) -> [f64; 2] {
         let plates = &self.construction.body.plates;
         let plate = plates.iter().find(|plate| plate.name == name);
-        let density = self.property(material)?;
-        let areal_mass = plate.expect("every body has this plate").layup.areal_mass;
-        Ok([areal_mass / density, density])
+        let plate = plate.expect("every body has this plate");
+        [plate.thickness, plate.density]
     }
 
     /// A part of the body, at the mass that it has when finished.

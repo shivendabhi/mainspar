@@ -203,7 +203,7 @@ fn entities(step: &str) -> HashMap<usize, &str> {
 }
 
 /// Every edge belongs to two faces, which pass it in opposite directions.
-fn assert_closed(step: &str, solids: usize) {
+pub(super) fn assert_closed(step: &str, solids: usize) {
     assert_eq!(step.matches("MANIFOLD_SOLID_BREP").count(), solids);
     let mut uses: HashMap<usize, [usize; 2]> = HashMap::new();
     for edge in entities(step)

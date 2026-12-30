@@ -36,17 +36,25 @@ impl Fuselage<'_> {
     /// Where the rear ends of the firewall and of the bulkhead are. The boom starts behind the
     /// bulkhead.
     fn rears(&self) -> [f64; 2] {
+        [self.hull.stations[1], self.boom_start()]
+    }
+
+    /// The front and rear end of the wing mount.
+    fn wing_mount(&self) -> [f64; 2] {
         let design = &self.aircraft.design;
-        let quarter = design.wing.x + design.tail.arm;
-        let boom = design.body.boom.map(|boom| quarter - boom.length);
-        [self.hull.stations[1], boom.unwrap_or(self.hull.length())]
+        [-0.5, 0.5].map(|side| design.wing.x + side * design.body.width)
     }
 
     /// The firewall, the bulkhead, the mounts of the wing and of the gear, and the floor.
-    pub(super) fn plates(&self, longeron: f64, web: f64) -> Result<Vec<Part>, PartsError> {
+    pub(super) fn plates(
+        &self,
+        longeron: f64,
+        upright: f64,
+        level: f64,
+    ) -> Result<Vec<Part>, PartsError> {
         let (hull, design) = (&self.hull, &self.aircraft.design);
         let mut parts = Vec::new();
-        let [thickness, density] = self.plate("firewall and bulkhead", "plywood.density")?;
+        let [thickness, density] = self.plate("firewall and bulkhead");
         let rears = self.rears();
         for (name, rear) in ["firewall", "bulkhead"].into_iter().zip(rears) {
             let places = hull.cuts(rear - thickness, rear);
@@ -74,35 +82,35 @@ impl Fuselage<'_> {
             parts.push(self.part(format!("body {name}"), line, density, solid));
         }
 
-        // Under the top posts, and outside under the body.
+        // From either side to the longerons, or to the posts where those are wider.
+        let beside = longeron.max(upright);
+        // Flush in the top wall between the upper longerons, and outside under the body.
         let line = "wing and gear mounts";
-        let [mount, mount_density] = self.plate(line, "plywood.density")?;
-        let half_length = 0.5 * design.body.width;
-        let [front, rear] = [-1.0, 1.0].map(|side| design.wing.x + side * half_length);
+        let [_, mount_density] = self.plate(line);
+        let [wing, gear] = self.sizes.mounts;
+        let [front, rear] = self.wing_mount();
         if front < 0.0 || rear > hull.length() {
             return Err(misfit("body", "mount", design.wing.x));
         }
         let places = hull.cuts(front, rear);
-        let least =
-            |of: &dyn Fn(f64) -> f64| places.iter().map(|&x| of(x)).fold(f64::MAX, f64::min);
-        let top = least(&|x| hull.middle(x) + hull.half(x)[1]) - web;
-        let between = least(&|x| hull.half(x)[0]) - longeron;
-        let bottom = least(&|x| hull.middle(x) - hull.half(x)[1]);
-        if between <= 0.0 {
+        if places.iter().any(|&x| hull.half(x)[0] <= beside) {
             return Err(misfit("body", "mount", design.wing.x));
         }
-        for (name, z, half_width) in [
-            ("wing", top - 0.5 * mount, between),
-            ("gear", bottom - 0.5 * mount, half_length),
-        ] {
-            let solid = along_x(&[front, rear], |_| {
-                vec![rectangle([0.0, z], [half_width, 0.5 * mount])]
-            });
-            parts.push(self.part(format!("body {name} mount"), line, mount_density, solid));
-        }
+        let above = along_x(&places, |x| {
+            let [width, height] = hull.half(x);
+            let z = hull.middle(x) + height - 0.5 * wing;
+            vec![rectangle([0.0, z], [width - beside, 0.5 * wing])]
+        });
+        parts.push(self.part("body wing mount".to_owned(), line, mount_density, above));
+        let bottom = places.iter().map(|&x| hull.middle(x) - hull.half(x)[1]);
+        let z = bottom.fold(f64::MAX, f64::min) - 0.5 * gear;
+        let below = along_x(&[front, rear], |_| {
+            vec![rectangle([0.0, z], [0.5 * design.body.width, 0.5 * gear])]
+        });
+        parts.push(self.part("body gear mount".to_owned(), line, mount_density, below));
 
         // On the bottom posts, between the bottom longerons.
-        let [floor, floor_density] = self.plate("floor", "balsa.density")?;
+        let [floor, floor_density] = self.plate("floor");
         let plates = &self.construction.body.plates;
         let share = plates.iter().find_map(|plate| match plate.size {
             PlateSize::Floor(share) => Some(share),
@@ -112,21 +120,22 @@ impl Fuselage<'_> {
         let end = nose + share.expect("a truss body has a floor") * hull.length();
         let end = end.min(rears[1] - thickness);
         let places = hull.cuts(nose, end);
-        if end <= nose || places.iter().any(|&x| hull.half(x)[0] <= longeron) {
+        if end <= nose || places.iter().any(|&x| hull.half(x)[0] <= beside) {
             return Err(misfit("body", "floor", nose));
         }
         let solid = along_x(&places, |x| {
             let [width, height] = hull.half(x);
-            let z = hull.middle(x) - height + web + 0.5 * floor;
-            vec![rectangle([0.0, z], [width - longeron, 0.5 * floor])]
+            let z = hull.middle(x) - height + level + 0.5 * floor;
+            vec![rectangle([0.0, z], [width - beside, 0.5 * floor])]
         });
         parts.push(self.part("body floor".to_owned(), "floor", floor_density, solid));
         Ok(parts)
     }
 
     /// Longerons at the corners, bent where the nose and the cone start. Posts at the end of
-    /// every bay, and a diagonal in every bay, on all four sides.
-    pub(super) fn truss(&self, longeron: f64, web: f64) -> Result<Vec<Part>, PartsError> {
+    /// every bay, and a diagonal in every bay, on all four sides. `webs` are the sides of the
+    /// posts and diagonals in the upright walls and in the level ones.
+    pub(super) fn truss(&self, longeron: f64, webs: [f64; 2]) -> Result<Vec<Part>, PartsError> {
         let hull = &self.hull;
         let density = self
             .construction
@@ -135,10 +144,10 @@ impl Fuselage<'_> {
             .expect("a box body has a truss")
             .density;
         let places = hull.cuts(0.0, hull.length());
-        for &x in &places {
-            if hull.half(x).iter().any(|&half| half <= longeron) {
-                return Err(misfit("body", "longeron", x));
-            }
+        let narrow = |&x: &f64| hull.half(x).iter().any(|&half| half <= longeron);
+        // Posts that are all wider than a longeron would meet where two walls do.
+        if places.iter().any(narrow) || webs.iter().all(|&web| web > longeron) {
+            return Err(misfit("body", "longeron", 0.0));
         }
         let mut parts = Vec::new();
         for (height, up) in [("upper", 1.0), ("lower", -1.0)] {
@@ -153,15 +162,15 @@ impl Fuselage<'_> {
                 parts.push(self.part(name, "longerons", density, solid));
             }
         }
-        let stations = self.stations(web)?;
         let line = "posts and diagonals";
-        // The free length of the bay runs from the farthest point that a station has reached.
-        let mut reached: f64 = 0.0;
-        for (index, station) in stations.iter().enumerate() {
-            let bay = [reached, station.from];
-            for side in SIDES {
-                // Places along the body and across the side.
-                let across = |x: f64| self.between_longerons(side, x, longeron);
+        for side in SIDES {
+            let web = if side.upright { webs[0] } else { webs[1] };
+            // Places along the body and across the side.
+            let across = |x: f64| self.between_longerons(side, x, longeron);
+            // The free length of a bay runs from the farthest point that a station has reached.
+            let mut reached: f64 = 0.0;
+            for (index, station) in self.stations(side, web).iter().enumerate() {
+                let bay = [reached, station.from];
                 if bay[1] - bay[0] > web {
                     let [[low, high], [far_low, far_high]] = bay.map(across);
                     let space = [
@@ -191,27 +200,32 @@ impl Fuselage<'_> {
                     let name = format!("body {} post {index}", side.name);
                     parts.push(self.part(name, line, density, solid));
                 }
+                reached = reached.max(station.to);
             }
-            reached = reached.max(station.to);
         }
         Ok(parts)
     }
 
     /// The ends of the bays from front to rear. Each of the nose, the straight part, and the
     /// cone has a whole number of bays. A plate takes the place of the posts that it meets.
-    fn stations(&self, web: f64) -> Result<Vec<Station>, PartsError> {
+    fn stations(&self, side: Side, web: f64) -> Vec<Station> {
         let truss = self
             .construction
             .body
             .truss
             .expect("a box body has a truss");
         let length = self.hull.length();
-        let [thickness, _] = self.plate("firewall and bulkhead", "plywood.density")?;
-        let plates = self.rears().map(|rear| Station {
-            from: rear - thickness,
-            to: rear,
+        let [thickness, _] = self.plate("firewall and bulkhead");
+        let across = self.rears().map(|rear| [rear - thickness, rear]);
+        // The wing mount is part of the upper wall.
+        let upper = !side.upright && side.out > 0.0;
+        let mount = upper.then(|| self.wing_mount());
+        let plates = across.into_iter().chain(mount).map(|[from, to]| Station {
+            from,
+            to,
             posts: false,
         });
+        let plates: Vec<_> = plates.collect();
         let mut ends = vec![0.0];
         for segment in self.hull.stations.windows(2) {
             let span = segment[1] - segment[0];
@@ -249,7 +263,7 @@ impl Fuselage<'_> {
             posts: false,
         }));
         stations.sort_by(|a, b| a.from.total_cmp(&b.from));
-        Ok(stations)
+        stations
     }
 
     /// The free space across a side at `x`, from the longeron to the longeron.

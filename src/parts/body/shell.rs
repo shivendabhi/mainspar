@@ -14,7 +14,7 @@ impl Fuselage<'_> {
     /// The plate above the payload, which holds the wing, and the plate below it.
     pub(super) fn shell_mounts(&self) -> Result<Vec<Part>, PartsError> {
         let name = "wing and gear mounts";
-        let [thickness, density] = self.plate(name, "plywood.density")?;
+        let [_, density] = self.plate(name);
         let (hull, design) = (&self.hull, &self.aircraft.design);
         let [_, _, payload_height] = self.brief.mission.payload.size;
         let half_length = 0.5 * design.body.width;
@@ -24,8 +24,9 @@ impl Fuselage<'_> {
         }
         let middle = hull.middle(design.wing.x);
         let near = 0.5 * payload_height + MOUNT_SPACE;
-        let far = near + thickness;
-        let mounts = [("wing", 1.0), ("gear", -1.0)].map(|(mount, side)| {
+        let [wing, gear] = self.sizes.mounts;
+        let mounts = [("wing", 1.0, wing), ("gear", -1.0, gear)].map(|(mount, side, thickness)| {
+            let far = near + thickness;
             // As wide as fits where the outer face meets the shell.
             let outer = middle + side * far;
             let half_width = hull.cuts(front, rear).into_iter().map(|x| {
@@ -108,7 +109,7 @@ impl Fuselage<'_> {
                 let [across, up] = opening(x);
                 let at = hull.middle(x);
                 let corners = [[across, at - up], [across, at + up]];
-                if !hull.holds(x, &corners, wall) {
+                if !hull.holds(x, &corners) {
                     return Err(misfit("body", "former", x));
                 }
             }

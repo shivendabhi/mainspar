@@ -73,7 +73,7 @@ impl Fuselage<'_> {
             ),
             // The edge of the plate under the body.
             Walls::Truss { .. } => {
-                let [mount, _] = self.plate("wing and gear mounts", "plywood.density")?;
+                let [_, mount] = self.sizes.mounts;
                 ([x, width, middle - height - mount], [0.0, 0.0, -1.0])
             }
         })

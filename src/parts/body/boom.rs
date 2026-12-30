@@ -23,6 +23,14 @@ pub(super) fn axis(design: &Design<f64>, walls: &Walls) -> f64 {
 }
 
 impl Fuselage<'_> {
+    /// Where the front end of the boom is, or the rear end of a body without one.
+    pub(super) fn boom_start(&self) -> f64 {
+        let design = &self.aircraft.design;
+        let quarter = design.wing.x + design.tail.arm;
+        let boom = design.body.boom;
+        boom.map_or(self.hull.length(), |boom| quarter - boom.length)
+    }
+
     /// Where the rear end of the boom is.
     pub(super) fn boom_end(&self) -> f64 {
         let design = &self.aircraft.design;
@@ -37,7 +45,7 @@ impl Fuselage<'_> {
         let boom = design.body.boom.expect("the design has a boom");
         assert_eq!(boom.count, 1, "sizing makes one boom");
         let quarter = design.wing.x + design.tail.arm;
-        let front = quarter - boom.length;
+        let front = self.boom_start();
         let end = self.boom_end();
         if front <= 0.0 || front >= hull.length() {
             return Err(misfit("body", "boom", front));
@@ -57,7 +65,7 @@ impl Fuselage<'_> {
             return Err(misfit("body", "boom", quarter));
         }
         for x in hull.cuts(front, hull.length()) {
-            if !hull.holds(x, &circle([0.0, height], radius(x)), hull.walls.top()) {
+            if !hull.holds(x, &circle([0.0, height], radius(x))) {
                 return Err(misfit("body", "boom", x));
             }
         }
