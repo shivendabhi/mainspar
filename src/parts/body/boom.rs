@@ -1,12 +1,11 @@
 //! The boom that carries the tail.
 
-use super::hull::{Hull, Walls, circle};
-use super::{PartsError, misfit};
+use super::hull::{Walls, circle};
+use super::{Fuselage, PartsError, misfit};
 use crate::design::Design;
 use crate::parts::Part;
 use crate::parts::loft::{Frame, Loft, Section, ellipse, hole};
-use crate::sizing::{Aircraft, Brief};
-use crate::structure::{Construction, needed_boom_wall};
+use crate::structure::needed_boom_wall;
 
 /// Thickness of one layer that a thicker wall adds to the stock tube.
 const LAYER: f64 = 0.00012;
@@ -23,58 +22,56 @@ pub(super) fn axis(design: &Design<f64>, walls: &Walls) -> f64 {
     under_tail.min(-walls.top() - 0.5 * boom.front_diameter)
 }
 
-pub(super) fn part(
-    brief: &Brief,
-    construction: &Construction,
-    aircraft: &Aircraft,
-    hull: &Hull,
-    height: f64,
-) -> Result<Part, PartsError> {
-    let (design, flown) = (&aircraft.design, &aircraft.flown);
-    let boom = design.body.boom.expect("the design has a boom");
-    assert_eq!(boom.count, 1, "sizing makes one boom");
-    let quarter = design.wing.x + design.tail.arm;
-    let front = quarter - boom.length;
-    let end = quarter + UNDER_TAIL * design.tail.surface.root_chord;
-    if front <= 0.0 || front >= hull.length() {
-        return Err(misfit("body", "boom", front));
-    }
-    let loads = brief.rules.loads(&brief.mission, flown.airspeed);
-    let needed = needed_boom_wall(design, construction, &loads, flown.takeoff_mass)
-        .expect("the design has a boom");
-    let stock = construction.boom.minimum_wall;
-    // A wall that rounding puts a hair above a whole number of layers gets no layer more.
-    let layers = ((needed - stock) / LAYER - 1e-6).ceil().max(0.0);
-    let wall = stock + layers * LAYER;
-    let radius = |x: f64| {
-        let share = ((x - front) / boom.length).min(1.0);
-        0.5 * (boom.front_diameter + share * (boom.rear_diameter - boom.front_diameter))
-    };
-    if wall >= radius(quarter) {
-        return Err(misfit("body", "boom", quarter));
-    }
-    for x in hull.cuts(front, hull.length()) {
-        if !hull.holds(x, &circle([0.0, height], radius(x)), hull.walls.top()) {
-            return Err(misfit("body", "boom", x));
+impl Fuselage<'_> {
+    /// A tube that tapers from its front to the tail quarter chord, and is straight under the
+    /// tail.
+    pub(super) fn boom(&self, height: f64) -> Result<Part, PartsError> {
+        let (brief, construction, hull) = (self.brief, &self.construction, &self.hull);
+        let (design, flown) = (&self.aircraft.design, &self.aircraft.flown);
+        let boom = design.body.boom.expect("the design has a boom");
+        assert_eq!(boom.count, 1, "sizing makes one boom");
+        let quarter = design.wing.x + design.tail.arm;
+        let front = quarter - boom.length;
+        let end = quarter + UNDER_TAIL * design.tail.surface.root_chord;
+        if front <= 0.0 || front >= hull.length() {
+            return Err(misfit("body", "boom", front));
         }
-    }
-    // The boom is straight behind the quarter chord, under the tail.
-    let section = |x: f64| {
-        let outside = ellipse([0.0; 2], [radius(x); 2]);
-        let inside = ellipse([0.0; 2], [radius(x) - wall; 2]);
-        Section {
-            y: x - front,
-            loops: vec![outside, hole(inside)],
+        let loads = brief.rules.loads(&brief.mission, flown.airspeed);
+        let needed = needed_boom_wall(design, construction, &loads, flown.takeoff_mass)
+            .expect("the design has a boom");
+        let stock = construction.boom.minimum_wall;
+        // A wall that rounding puts a hair above a whole number of layers gets no layer more.
+        let layers = ((needed - stock) / LAYER - 1e-6).ceil().max(0.0);
+        let wall = stock + layers * LAYER;
+        let radius = |x: f64| {
+            let share = ((x - front) / boom.length).min(1.0);
+            0.5 * (boom.front_diameter + share * (boom.rear_diameter - boom.front_diameter))
+        };
+        if wall >= radius(quarter) {
+            return Err(misfit("body", "boom", quarter));
         }
-    };
-    let solid = Loft([front, quarter, end].map(section).to_vec());
-    let frame = Frame::along([front, 0.0, height], [end, 0.0, height]);
-    let density = construction.boom.laminate.density;
-    Ok(Part::new(
-        "boom".to_owned(),
-        "boom".to_owned(),
-        density,
-        solid,
-        frame,
-    ))
+        for x in hull.cuts(front, hull.length()) {
+            if !hull.holds(x, &circle([0.0, height], radius(x)), hull.walls.top()) {
+                return Err(misfit("body", "boom", x));
+            }
+        }
+        let section = |x: f64| {
+            let outside = ellipse([0.0; 2], [radius(x); 2]);
+            let inside = ellipse([0.0; 2], [radius(x) - wall; 2]);
+            Section {
+                y: x - front,
+                loops: vec![outside, hole(inside)],
+            }
+        };
+        let solid = Loft([front, quarter, end].map(section).to_vec());
+        let frame = Frame::along([front, 0.0, height], [end, 0.0, height]);
+        let density = construction.boom.laminate.density;
+        Ok(Part::new(
+            "boom".to_owned(),
+            "boom".to_owned(),
+            density,
+            solid,
+            frame,
+        ))
+    }
 }

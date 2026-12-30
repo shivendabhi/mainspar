@@ -37,6 +37,12 @@ pub enum PartsError {
         part: &'static str,
         distance: f64,
     },
+    #[error("the {first} and the {second} would share space {distance:.3} m behind the nose")]
+    Overlap {
+        first: String,
+        second: String,
+        distance: f64,
+    },
     #[error("the parts bring their own masses, but the brief has a better mass for `{0}`")]
     MassGiven(String),
     #[error("no aircraft with parts from stock flies the mission")]

@@ -2,6 +2,7 @@
 
 mod boom;
 mod hull;
+mod shell;
 #[cfg(test)]
 mod tests;
 
@@ -9,17 +10,29 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
+use super::loft::{Edge, Frame, Loft, Section};
 use super::{Part, PartsError, masses, step_of};
 use crate::sizing::{Aircraft, Brief, SizingError};
+use crate::structure::Construction;
 use hull::{Hull, Walls};
 
 /// The body of an aircraft as parts, with its boom. Coordinates are in metres from the nose,
 /// x aft, y to the right, and z up, with the chord at the wing root level. The wing sits on the
 /// body.
+///
+/// The covering, the glue, and the joints have no shape here.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct BodyParts {
     /// Each solid of the airframe.
     pub parts: Vec<Part>,
+}
+
+/// What the parts of a body are made from.
+struct Fuselage<'a> {
+    brief: &'a Brief,
+    aircraft: &'a Aircraft,
+    construction: Construction,
+    hull: Hull,
 }
 
 impl BodyParts {
@@ -28,16 +41,29 @@ impl BodyParts {
         let construction = brief.style.construction(&brief.properties);
         let construction = construction.map_err(SizingError::from)?;
         let walls = Walls::new(brief, &construction.body)?;
-        let body = &aircraft.design.body;
-        let axis = body
-            .boom
-            .is_some()
-            .then(|| boom::axis(&aircraft.design, &walls));
-        let hull = Hull::new(body, walls, axis)?;
-        let mut parts = Vec::new();
-        if let Some(height) = axis {
-            parts.push(boom::part(brief, &construction, aircraft, &hull, height)?);
+        let design = &aircraft.design;
+        let has_boom = design.body.boom.is_some();
+        let boom = has_boom.then(|| boom::axis(design, &walls));
+        let fuselage = Fuselage {
+            brief,
+            aircraft,
+            hull: Hull::new(&design.body, walls, boom)?,
+            construction,
+        };
+        // Parts that fill their place, so that no other part may reach into it.
+        let mut solids = Vec::new();
+        if let Some(height) = boom {
+            solids.push(fuselage.boom(height)?);
         }
+        if let Walls::Shell(_) = walls {
+            solids.extend(fuselage.shell_mounts()?);
+        }
+        apart(&solids)?;
+        let mut parts = match walls {
+            Walls::Shell(wall) => fuselage.shell(wall, &solids)?,
+            Walls::Truss { .. } => Vec::new(),
+        };
+        parts.extend(solids);
         Ok(Self { parts })
     }
 
@@ -50,6 +76,74 @@ impl BodyParts {
     pub fn step(&self) -> String {
         step_of("body", self.parts.iter())
     }
+}
+
+impl Fuselage<'_> {
+    fn property(&self, name: &str) -> Result<f64, PartsError> {
+        let value = self.brief.properties.get(name);
+        Ok(value.map_err(SizingError::from)?)
+    }
+
+    /// Thickness and density of a plate of the mass list, which `material` is the density of.
+    fn plate(&self, name: &str, material: &str) -> Result<[f64; 2], PartsError> {
+        let plates = &self.construction.body.plates;
+        let plate = plates.iter().find(|plate| plate.name == name);
+        let density = self.property(material)?;
+        let areal_mass = plate.expect("every body has this plate").layup.areal_mass;
+        Ok([areal_mass / density, density])
+    }
+
+    /// A part of the body, at the mass that it has when finished.
+    fn part(&self, name: String, line: &str, density: f64, (solid, frame): (Loft, Frame)) -> Part {
+        let density = density * self.construction.allowances.as_built;
+        Part::new(name, format!("body {line}"), density, solid, frame)
+    }
+}
+
+/// A solid through sections at places along the body. Their points are to the left and up.
+fn along_x(places: &[f64], loops: impl Fn(f64) -> Vec<Vec<Edge>>) -> (Loft, Frame) {
+    let sections = places.iter().map(|&x| Section {
+        y: x,
+        loops: loops(x),
+    });
+    let frame = Frame::along([0.0; 3], [1.0, 0.0, 0.0]);
+    (Loft(sections.collect()), frame)
+}
+
+/// Lowest and highest x, y, and z that a part reaches.
+fn bounds(part: &Part) -> [[f64; 3]; 2] {
+    let mut bounds = [[f64::MAX; 3], [f64::MIN; 3]];
+    for section in &part.solid.0 {
+        for &[x, z] in section.loops.iter().flatten().flat_map(|edge| &edge.0) {
+            let point = part.frame.point([x, section.y, z]);
+            for axis in 0..3 {
+                bounds[0][axis] = bounds[0][axis].min(point[axis]);
+                bounds[1][axis] = bounds[1][axis].max(point[axis]);
+            }
+        }
+    }
+    bounds
+}
+
+/// Parts may touch.
+const TOUCHING: f64 = 1e-7;
+
+/// Refuses parts whose boxes overlap.
+fn apart(parts: &[Part]) -> Result<(), PartsError> {
+    for (index, part) in parts.iter().enumerate() {
+        let [low, high] = bounds(part);
+        for other in &parts[..index] {
+            let [from, to] = bounds(other);
+            if (0..3).all(|i| low[i] < to[i] - TOUCHING && from[i] < high[i] - TOUCHING) {
+                return Err(PartsError::Overlap {
+                    first: other.name.clone(),
+                    second: part.name.clone(),
+                    distance: low[0].max(from[0]),
+                });
+            }
+        }
+    }
+    Ok(())
 }
 
 /// `component` is the start of its lines in the mass list.

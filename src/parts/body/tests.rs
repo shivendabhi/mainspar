@@ -18,6 +18,12 @@ struct Kind {
     gear: bool,
 }
 
+fn built(kind: Kind, index: u32) -> (Brief, Aircraft, BodyParts) {
+    let (brief, aircraft) = varied(kind, index);
+    let body = BodyParts::new(&brief, &aircraft).unwrap();
+    (brief, aircraft, body)
+}
+
 const PLAIN: Kind = Kind {
     body: BodyStyle::Shell,
     motors: Motors::One,
@@ -78,21 +84,6 @@ fn varied(kind: Kind, index: u32) -> (Brief, Aircraft) {
 fn only<'a>(parts: &'a BodyParts, line: &str) -> Vec<&'a Part> {
     let parts = parts.parts.iter();
     parts.filter(|part| part.line == line).collect()
-}
-
-/// Lowest and highest x, y, and z of the control points of a part.
-fn bounds(part: &Part) -> [[f64; 3]; 2] {
-    let mut bounds = [[f64::MAX; 3], [f64::MIN; 3]];
-    for section in &part.solid.0 {
-        for &[x, z] in section.loops.iter().flatten().flat_map(|edge| &edge.0) {
-            let point = part.frame.point([x, section.y, z]);
-            for axis in 0..3 {
-                bounds[0][axis] = bounds[0][axis].min(point[axis]);
-                bounds[1][axis] = bounds[1][axis].max(point[axis]);
-            }
-        }
-    }
-    bounds
 }
 
 #[track_caller]
@@ -164,5 +155,68 @@ fn a_vee_tail_keeps_the_front_of_the_boom_inside_the_body() {
             BodyStyle::Shell => 2.0 * 0.338 / 1500.0,
         };
         assert_near(high[2], -wall, 1e-9);
+    }
+}
+
+/// Skin of two layers on an ellipse that shrinks in the nose and the cone.
+#[test]
+fn a_shell_has_its_wall_and_its_outline() {
+    let (_, aircraft, parts) = built(PLAIN, 0);
+    let body = aircraft.design.body;
+    let shell = only(&parts, "body shell")[0];
+    let wall = 2.0 * 0.338 / 1500.0;
+    let [a, b] = [0.5 * body.width, 0.5 * body.height];
+    let lost = 0.5 * (body.nose.length * (1.0 - 0.44) + body.cone.length * (1.0 - 0.47));
+    let volume = PI * (wall * (a + b) * (body.length - lost) - wall * wall * body.length);
+    assert_near(shell.volume / volume, 1.0, 2e-3);
+    let [low, high] = bounds(shell);
+    assert_near(low[0], 0.0, 1e-9);
+    assert_near(high[0], body.length, 1e-9);
+    // The straight part hangs under the wing.
+    assert_near(high[2], 0.0, 1e-9);
+    assert_near(low[2], -body.height, 1e-9);
+    assert_near(high[1], a, 1e-9);
+    assert_near(low[1], -a, 1e-9);
+}
+
+#[test]
+fn shell_mounts_lie_around_the_payload_and_formers_keep_clear() {
+    for index in 0..8 {
+        let (brief, aircraft, parts) = built(PLAIN, index);
+        let (body, wing_x) = (aircraft.design.body, aircraft.design.wing.x);
+        let [_, _, payload_height] = brief.mission.payload.size;
+        let mounts = only(&parts, "body wing and gear mounts");
+        let [upper, lower] = [bounds(mounts[0]), bounds(mounts[1])];
+        for mount in [upper, lower] {
+            assert_near(mount[1][0] - mount[0][0], body.width, 1e-9);
+            assert_near(0.5 * (mount[1][0] + mount[0][0]), wing_x, 1e-9);
+            assert_near(mount[1][2] - mount[0][2], 0.004, 1e-9);
+        }
+        let middle = -0.5 * body.height;
+        assert_near(upper[0][2], middle + 0.5 * payload_height + 0.001, 1e-9);
+        assert_near(lower[1][2], middle - 0.5 * payload_height - 0.001, 1e-9);
+        // The outer corners touch the inside of the shell.
+        let wall = 2.0 * 0.338 / 1500.0;
+        let across = (upper[1][1] / (0.5 * body.width - wall)).powi(2);
+        let up = ((upper[1][2] - middle) / (0.5 * body.height - wall)).powi(2);
+        assert_near(across + up, 1.0, 1e-5);
+        let formers = only(&parts, "body formers");
+        assert_eq!(formers.len(), (body.length / 0.25).round() as usize + 1);
+        for (number, former) in formers.iter().enumerate() {
+            let [low, high] = bounds(former);
+            assert_near(high[0] - low[0], 0.004, 1e-9);
+            assert!(low[0] > -1e-9 && high[0] < body.length + 1e-9);
+            assert!(high[0] < upper[0][0] + 1e-6 || low[0] > upper[1][0] - 1e-6);
+            for other in &formers[..number] {
+                let [from, to] = bounds(other);
+                assert!(high[0] < from[0] + 1e-6 || low[0] > to[0] - 1e-6);
+            }
+        }
+        // The first one is at the nose end, and its opening is scaled with the section.
+        let section = &formers[0].solid.0[0];
+        let hole = section.loops[1].iter().flat_map(|edge| &edge.0);
+        let across = hole.map(|point| point[0]).fold(f64::MIN, f64::max);
+        let want = 0.44 * (0.5 * brief.mission.payload.size[1] + 0.006);
+        assert_near(across, want, 1e-9);
     }
 }
