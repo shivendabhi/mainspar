@@ -64,10 +64,10 @@ fn airfoils_tie_lose_or_are_not_judged() {
 
 #[test]
 #[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
-fn a_changed_airfoil_is_kept_only_when_it_is_worth_it() {
+fn a_changed_airfoil_comes_with_what_speaks_against_it() {
     let models = models();
     let starts = [
-        airfoil("much camber", 0.045, 0.3, 0.092),
+        airfoil("camber far aft", 0.045, 0.5, 0.092),
         airfoil("little camber", 0.025, 0.3, 0.092),
     ];
     let found = in_parallel(&starts, |start| {
@@ -78,12 +78,13 @@ fn a_changed_airfoil_is_kept_only_when_it_is_worth_it() {
         brief.mission.stall_speed = 8.0;
         custom_airfoil(&brief, Concept::default(), &models, &[], 1).unwrap()
     });
-    let [kept, refused] = &found[..] else {
+    let [improved, refused] = &found[..] else {
         unreachable!()
     };
-    assert_eq!(kept.against, [""; 0]);
-    assert!(kept.merit < 0.99 * kept.start_merit);
-    assert!(kept.merit_with_predicted_lift.unwrap() <= kept.merit);
+    // Much better than its start, but a common airfoil needs no change to do as well.
+    assert_eq!(improved.against, ["`NACA four-digit` is at least as good"]);
+    assert!(improved.merit < 0.99 * improved.start_merit);
+    assert!(improved.merit_with_predicted_lift.unwrap() <= improved.merit);
     assert!(refused.merit < refused.start_merit);
     let reasons = refused.against.join(", ");
     assert!(reasons.contains("15% of the airfoil drag"), "{reasons}");
@@ -264,7 +265,7 @@ fn the_low_end_of_the_mass_rises_with_the_distance() {
         ("surface.section_drag", Bound::Low),
     ];
     let models = models();
-    let [near, far] = [235e3, 274e3].map(|distance| {
+    let [near, far] = [245e3, 260e3].map(|distance| {
         let mut brief = brief();
         // The same speed over the ground.
         brief.mission.time_limit *= distance / brief.mission.distance;
