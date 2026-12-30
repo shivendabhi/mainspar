@@ -1,0 +1,148 @@
+//! The outside of the body, and what fits inside it.
+
+use std::f64::consts::TAU;
+
+use super::{PartsError, misfit};
+use crate::design::Body;
+use crate::parts::loft::Point;
+use crate::sizing::{Brief, SizingError};
+use crate::structure::{BodyConstruction, CrossSection};
+
+/// What the walls take from the inside of the body.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Walls {
+    /// Thickness of an oval shell.
+    Shell(f64),
+    /// Sides of the square longerons, and of the square posts and diagonals.
+    Truss { longeron: f64, web: f64 },
+}
+
+impl Walls {
+    pub fn new(brief: &Brief, construction: &BodyConstruction) -> Result<Self, PartsError> {
+        Ok(match construction.cross_section {
+            CrossSection::Oval => {
+                let density = brief.properties.get("carbon_laminate.density");
+                let density = density.map_err(SizingError::from)?;
+                Self::Shell(construction.shell.areal_mass / density)
+            }
+            CrossSection::Box => {
+                let truss = construction.truss.expect("a box body has a truss");
+                Self::Truss {
+                    longeron: truss.longeron_area.sqrt(),
+                    web: truss.web_area.sqrt(),
+                }
+            }
+        })
+    }
+
+    /// From the top of the body to the free space in its middle.
+    pub fn top(self) -> f64 {
+        match self {
+            Self::Shell(wall) => wall,
+            Self::Truss { web, .. } => web,
+        }
+    }
+}
+
+/// The outside of the body. The nose and the cone shrink about a line that is straight in side
+/// view. The straight part lies from `z` = minus the height to `z` = 0.
+pub(super) struct Hull {
+    pub walls: Walls,
+    /// The front end, the end of the nose, the start of the cone, and the rear end.
+    pub stations: [f64; 4],
+    /// Half of the width and of the height of the straight part.
+    half: [f64; 2],
+    /// Scale of the section at each station.
+    scales: [f64; 4],
+    /// Height of the middle of the section at each station.
+    middles: [f64; 4],
+}
+
+impl Hull {
+    /// `boom` is the height of the boom, which the middle of the rear end follows where it can.
+    pub fn new(body: &Body<f64>, walls: Walls, boom: Option<f64>) -> Result<Self, PartsError> {
+        let stations = [
+            0.0,
+            body.nose.length,
+            body.length - body.cone.length,
+            body.length,
+        ];
+        if stations[1] >= stations[2] {
+            return Err(misfit("body", "straight part", stations[2]));
+        }
+        let middle = -0.5 * body.height;
+        let rear = boom.map_or(middle, |boom| {
+            let reach = 0.5 * body.cone.end * body.height;
+            boom.clamp(reach - body.height, -reach)
+        });
+        Ok(Self {
+            walls,
+            stations,
+            half: [0.5 * body.width, 0.5 * body.height],
+            scales: [body.nose.end, 1.0, 1.0, body.cone.end],
+            middles: [middle, middle, middle, rear],
+        })
+    }
+
+    pub fn length(&self) -> f64 {
+        self.stations[3]
+    }
+
+    /// Scale of the section at `x`, against that of the straight part.
+    pub fn scale(&self, x: f64) -> f64 {
+        self.at(&self.scales, x)
+    }
+
+    /// Half of the width and of the height at `x`.
+    pub fn half(&self, x: f64) -> [f64; 2] {
+        self.half.map(|half| half * self.scale(x))
+    }
+
+    pub fn middle(&self, x: f64) -> f64 {
+        self.at(&self.middles, x)
+    }
+
+    fn at(&self, values: &[f64; 4], x: f64) -> f64 {
+        let next = if x < self.stations[1] {
+            1
+        } else if x < self.stations[2] {
+            2
+        } else {
+            3
+        };
+        let [from, to] = [self.stations[next - 1], self.stations[next]];
+        let share = (x - from) / (to - from);
+        values[next - 1] + share * (values[next] - values[next - 1])
+    }
+
+    /// `from`, `to`, and the stations between them. The outside is straight from each to the next.
+    pub fn cuts(&self, from: f64, to: f64) -> Vec<f64> {
+        let between = self.stations.into_iter().filter(|&x| x > from && x < to);
+        [from].into_iter().chain(between).chain([to]).collect()
+    }
+
+    /// Whether points of y and z lie inside the walls at `x`. `top` is the room that a truss
+    /// takes at its upper and lower side.
+    pub fn holds(&self, x: f64, points: &[Point], top: f64) -> bool {
+        const TOUCHING: f64 = 1e-9;
+        let ([width, height], middle) = (self.half(x), self.middle(x));
+        points.iter().all(|&[y, z]| match self.walls {
+            Walls::Shell(wall) => {
+                let across = (y / (width - wall)).powi(2);
+                across + ((z - middle) / (height - wall)).powi(2) < 1.0 + TOUCHING
+            }
+            Walls::Truss { longeron, .. } => {
+                y.abs() < width - longeron + TOUCHING
+                    && (z - middle).abs() < height - top + TOUCHING
+            }
+        })
+    }
+}
+
+/// Points around a circle of y and z, close enough to tell whether it fits.
+pub(super) fn circle([y, z]: Point, radius: f64) -> Vec<Point> {
+    (0..72)
+        .map(|i| (TAU * f64::from(i) / 72.0).sin_cos())
+        .map(|(sin, cos)| [y + radius * cos, z + radius * sin])
+        .collect()
+}

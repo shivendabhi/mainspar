@@ -337,16 +337,8 @@ impl Layout {
     }
 
     fn part(&self, name: String, line: &str, density: f64, solid: Loft, frame: Frame) -> Part {
-        let (volume, centre) = solid.volume();
-        Part {
-            name,
-            line: line.to_owned(),
-            mass: volume * density * self.surface.as_built,
-            volume,
-            centre: frame.point(centre),
-            solid,
-            frame,
-        }
+        let density = density * self.surface.as_built;
+        Part::new(name, line.to_owned(), density, solid, frame)
     }
 
     /// Both halves lie in one plane, so one rib at the root serves them.

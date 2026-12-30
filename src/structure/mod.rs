@@ -169,6 +169,27 @@ fn tail_loads<T: Scalar>(surface: &Surface<T>, pressure: T, safety_factor: f64) 
     }
 }
 
+/// The wall that the mass list counts at the front of the boom, before it is built from stock.
+pub(crate) fn needed_boom_wall(
+    design: &Design<f64>,
+    construction: &Construction,
+    requirements: &LoadRequirements,
+    takeoff_mass: f64,
+) -> Option<f64> {
+    let boom = design.body.boom.as_ref()?;
+    let loads = requirements.limit_loads(&design.wing.surface, takeoff_mass);
+    let tail = tail_items(
+        &design.tail,
+        construction,
+        loads.tail_pressure,
+        requirements.safety_factor,
+        design.wing.x + design.tail.arm,
+    );
+    let tail_mass = tail.iter().map(|item| item.mass).sum();
+    let load = boom::tip_load(&design.tail, tail_mass, loads.tail_pressure, requirements);
+    Some(boom::boom_wall(boom, &construction.boom, load))
+}
+
 /// The spar that the mass list counts for a tail surface, from the root to the tip.
 pub(crate) fn tail_spar(
     surface: &Surface<f64>,

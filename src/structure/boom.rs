@@ -85,7 +85,11 @@ fn end_slope<T: Scalar>(
 }
 
 /// Wall at the front of each boom, for `tip_load`, the ultimate load on their rear end.
-fn boom_wall<T: Scalar>(boom: &Boom<T>, construction: &BoomConstruction, tip_load: T) -> T {
+pub(super) fn boom_wall<T: Scalar>(
+    boom: &Boom<T>,
+    construction: &BoomConstruction,
+    tip_load: T,
+) -> T {
     let moment = tip_load * boom.length / f64::from(boom.count);
     let front_area = boom.front_diameter.powi(2) * PI * 0.25;
     let required = moment / (front_area * construction.laminate.strength);

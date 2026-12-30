@@ -337,7 +337,7 @@ fn a_spar_that_is_too_thick_for_the_wing_is_an_error() {
     let error = SurfaceParts::wing(&brief, &aircraft).unwrap_err();
     assert_eq!(
         error.to_string(),
-        "the spar of the wing does not fit 0.000 m from its root"
+        "the spar of the wing does not fit 0.000 m along it"
     );
 }
 
@@ -538,6 +538,6 @@ fn a_tail_that_is_too_small_for_its_ribs_is_an_error() {
     let error = SurfaceParts::tail(&brief, &aircraft).unwrap_err();
     assert_eq!(
         error.to_string(),
-        "the rib of the horizontal tail does not fit 0.000 m from its root"
+        "the rib of the horizontal tail does not fit 0.000 m along it"
     );
 }
