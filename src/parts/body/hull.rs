@@ -107,7 +107,7 @@ impl Hull {
         let rear = boom.map_or(middle, |boom| {
             let reach = 0.5 * body.cone.end * body.height;
             let height = boom.height(body.length);
-            height.clamp(top - body.height + reach, top - reach)
+            height.max(top - body.height + reach).min(top - reach)
         });
         Ok(Self {
             walls,
