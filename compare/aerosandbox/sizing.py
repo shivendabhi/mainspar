@@ -220,6 +220,9 @@ def model(opti, concept, x):
         "battery in front of the payload": battery_x + half_battery - plane.wing_x + half_payload,
         "body length": plane.wing_x + half_payload + c.CONE_LENGTH - plane.body_length,
         "tail behind the body": plane.body_length - plane.wing_x - plane.tail_arm,
+        "tail behind the wing": 0.75 * plane.wing.root_chord
+        + 0.25 * plane.tail.root_chord
+        - plane.tail_arm,
         "takeoff mass adds up": at_most(total, takeoff_mass),
         "static margin": c.STATIC_MARGIN - static_margin,
         "tail size": at_least(volume, c.TAIL_VOLUME),

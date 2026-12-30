@@ -9,7 +9,7 @@ use crate::aero::{Airfoil, Grid};
 use crate::design::{Lift, Motors, TailShape};
 use crate::fixtures::{brief, models, outline, two_parabolas};
 use crate::goal::{Goal, Score};
-use crate::mission::Mission;
+use crate::mission::{Mission, Payload};
 use crate::optimize::{Values, minimize};
 use crate::parallel::in_parallel;
 use crate::structure::{BodyStyle, Style, TailStyle, WingStyle};
@@ -162,9 +162,59 @@ fn demands_and_balance_match_a_hand_calculation() {
             let mut parts = aircraft.masses.items.iter();
             parts.find(|item| item.name.0 == name).expect(name).position[0]
         };
+        // Both surfaces have a quarter of their root chord in front of their place.
+        let front = design.tail.arm - 0.25 * design.tail.surface.root_chord;
+        let rear = 0.75 * design.wing.surface.root_chord;
+        near("tail behind the wing", rear - front);
         // Half of the 0.3 m payload, and half of the 0.12 m avionics.
         assert!((place("avionics") - place("payload") - 0.21).abs() < 1e-9);
     }
+}
+
+/// A wide tail under the wing has a false thrust, with which an aircraft flew this mission.
+#[test]
+#[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
+fn no_aircraft_flies_on_a_false_thrust() {
+    let mut far = brief();
+    far.mission = Mission {
+        payload: Payload {
+            mass: 0.8,
+            size: [0.2, 0.1, 0.08],
+        },
+        distance: 180e3,
+        time_limit: 7200.0,
+        headwind: 4.0,
+        stall_speed: 9.0,
+        climb_rate: 2.5,
+        climb_height: 100.0,
+        altitude: 500.0,
+        temperature: 298.15,
+        battery_reserve: 0.25,
+        ..far.mission
+    };
+    far.style = Style {
+        wing: WingStyle::CarbonSparRibs,
+        tail: TailStyle::Film,
+        body: BodyStyle::WoodFrame,
+        landing_gear: true,
+    };
+    far.avionics = Avionics {
+        mass: 0.25,
+        power: 8.0,
+        flap_mass: 0.05,
+    };
+    far.battery_voltage = 16.8;
+    far.rules.static_margin = 0.08;
+    far.rules.gust_speed = 7.5;
+    let concept = Concept {
+        lift: Lift::Flapped,
+        ..Concept::default()
+    };
+    let outcome = size(&far, concept, &models(), 16).unwrap();
+    assert!(
+        matches!(outcome, Outcome::DoesNotClose { .. }),
+        "{outcome:?}"
+    );
 }
 
 #[test]

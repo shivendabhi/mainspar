@@ -224,9 +224,9 @@ impl Problem<'_> {
     }
 
     /// From front to rear, the body holds the battery, payload, and avionics.
-    fn arrangement<T: Scalar>(&self, design: &Design<T>, battery_x: T) -> [Requirement<T>; 4] {
+    fn arrangement<T: Scalar>(&self, design: &Design<T>, battery_x: T) -> [Requirement<T>; 5] {
         let size @ [payload_length, ..] = self.brief.mission.payload.size;
-        let (body, wing_x) = (&design.body, design.wing.x);
+        let (body, wing_x, tail) = (&design.body, design.wing.x, &design.tail);
         let volume = self.models.power.battery_volume(&design.power.battery);
         let half_battery = battery_length(volume, size) * 0.5;
         let half_payload = 0.5 * payload_length;
@@ -247,10 +247,12 @@ impl Problem<'_> {
                 body.length,
                 wing_x + half_payload + body.cone.length,
             ),
+            metres("tail behind the body", wing_x + tail.arm, body.length),
+            // The lattice gives surfaces above each other a false thrust.
             metres(
-                "tail behind the body",
-                wing_x + design.tail.arm,
-                body.length,
+                "tail behind the wing",
+                tail.arm - tail.surface.root_chord * 0.25,
+                design.wing.surface.root_chord * 0.75,
             ),
         ]
     }
