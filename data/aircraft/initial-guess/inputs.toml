@@ -38,9 +38,17 @@ length = { value = 51, unit = "in", page = 10, note = "Whole fuselage. There is 
 height = { value = 5, unit = "in", page = 10 }
 width = { value = 5, unit = "in", page = 10 }
 build_style = { value = "wood truss, mostly balsa, with birch plywood planking and film covering", page = 59 }
+nose_length = { value = 3.0, unit = "in", page = 61, note = "Measured in the drawing against its 12 in scale bar, also page 9." }
+front_width = { value = 2.8, unit = "in", page = 61, note = "Measured in the drawing against its 12 in scale bar, also page 9." }
+front_height = { value = 2.9, unit = "in", page = 61, note = "Measured in the drawing against its 12 in scale bar, also page 9." }
+tail_cone_length = { value = 12, unit = "in", page = 61, note = "Measured in the drawing against its 12 in scale bar, also page 9." }
+rear_width = { value = 1.5, unit = "in", page = 61, note = "Measured in the drawing against its 12 in scale bar, also page 9." }
+rear_height = { value = 2.0, unit = "in", page = 61, note = "Measured in the drawing against its 12 in scale bar, also page 9." }
 
 [body.structure]
-not_stated = ["truss member sizes", "plywood thickness", "bay length"]
+wing_mount = { value = "leading edge 11 in from the nose", page = 9 }
+gear_mount = { value = "main gear about 10 to 11 in from the nose, tail wheel at the rear", page = 9, note = "Measured in the drawing." }
+not_stated = ["truss member sizes", "plywood thickness", "bay length", "firewall", "frames", "lightening holes", "hatch size"]
 
 [landing_gear]
 layout = { value = "tail dragger, tail wheel on the rudder", page = 59 }

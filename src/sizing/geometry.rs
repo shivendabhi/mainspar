@@ -2,8 +2,10 @@
 
 use crate::Scalar;
 use crate::design::{
-    Battery, Body, Boom, Design, Motor, Power, Propeller, Surface, Tail, TailShape, Wing,
+    Battery, Body, Boom, Design, LandingGear, Motor, Motors, Power, Propeller, Surface, Tail,
+    TailShape, Taper, Wing,
 };
+use crate::loads::larger;
 use crate::sizing::problem::Problem;
 use crate::sizing::unknowns::Unknowns;
 
@@ -11,8 +13,15 @@ use crate::sizing::unknowns::Unknowns;
 pub(super) const CLEARANCE: f64 = 0.01;
 /// Length of the body in front of the battery, for its nose and a motor.
 pub(super) const NOSE_LENGTH: f64 = 0.08;
+/// Width of the front end of the body divided by its full width. Like that of the rear end, it is
+/// the middle of the weighed bodies in `data/aircraft/`.
+const FRONT_END: f64 = 0.44;
+const REAR_END: f64 = 0.47;
+/// Greatest diameter of the boom, divided by the smaller side of the body around it. The walls of
+/// the body take the rest.
+pub(super) const BOOM_SHARE: f64 = 0.7;
 /// Length that the avionics take, behind the payload.
-pub(super) const AVIONICS_LENGTH: f64 = 0.12;
+pub(crate) const AVIONICS_LENGTH: f64 = 0.12;
 
 /// Span of the horizontal tail divided by its chord.
 const TAIL_ASPECT_RATIO: f64 = 4.0;
@@ -23,9 +32,14 @@ const TAIL_THICKNESS: f64 = 0.10;
 /// when the root stalls.
 const WASHOUT: f64 = 0.035;
 /// Length of the boom inside the body.
-const BOOM_OVERLAP: f64 = 0.15;
+pub(super) const BOOM_OVERLAP: f64 = 0.15;
 /// Rear diameter of the boom divided by its front diameter.
 const BOOM_TAPER: f64 = 0.6;
+
+/// Space between the propeller and the ground, with the body level.
+const PROPELLER_CLEARANCE: f64 = 0.03;
+/// Least space between the body and the ground.
+const BODY_CLEARANCE: f64 = 0.08;
 
 impl Problem<'_> {
     pub(super) fn design<T: Scalar>(&self, unknowns: &Unknowns<T>) -> Design<T> {
@@ -39,7 +53,10 @@ impl Problem<'_> {
             thickness_ratio: unknowns.wing_thickness,
         };
         let fin_area = wing.area() * wing.span * self.brief.rules.fin_volume / tail_arm;
-        let [width, height] = self.section.map(T::from);
+        let [width, height] = self.section;
+        // The body is wide enough at its rear end to hold the boom.
+        let boom_end = unknowns.boom_diameter / (width.min(height) * BOOM_SHARE);
+        let [width, height] = [width, height].map(T::from);
         Design {
             wing: Wing {
                 surface: wing,
@@ -54,6 +71,14 @@ impl Problem<'_> {
                 length: unknowns.body_length,
                 width,
                 height,
+                nose: Taper {
+                    length: T::from(NOSE_LENGTH),
+                    end: T::from(FRONT_END),
+                },
+                cone: Taper {
+                    length: T::from(self.cone_length()),
+                    end: larger(T::from(REAR_END), boom_end),
+                },
                 boom: Some(Boom {
                     count: 1,
                     length: wing_x + tail_arm - unknowns.body_length + BOOM_OVERLAP,
@@ -61,6 +86,8 @@ impl Problem<'_> {
                     rear_diameter: unknowns.boom_diameter * BOOM_TAPER,
                 }),
             },
+            landing_gear: (self.brief.style.landing_gear)
+                .then(|| self.landing_gear(unknowns.propeller_diameter)),
             power: Power {
                 motor: Motor {
                     mass: unknowns.motor_mass,
@@ -75,6 +102,25 @@ impl Problem<'_> {
                     voltage: T::from(self.brief.battery_voltage),
                 },
             },
+        }
+    }
+
+    /// The cone starts behind the payload and holds the avionics.
+    fn cone_length(&self) -> f64 {
+        let [width, height] = self.section;
+        (width.max(height) * self.brief.rules.tail_cone).max(AVIONICS_LENGTH)
+    }
+
+    fn landing_gear<T: Scalar>(&self, propeller_diameter: T) -> LandingGear<T> {
+        let body_height = self.section[1];
+        // Above the bottom of the body. The wing sits on top of the body.
+        let shaft_height = match self.concept.motors {
+            Motors::One => body_height * 0.5,
+            Motors::Two => body_height,
+        };
+        let height = propeller_diameter * 0.5 + (PROPELLER_CLEARANCE - shaft_height);
+        LandingGear {
+            height: larger(height, T::from(BODY_CLEARANCE)),
         }
     }
 

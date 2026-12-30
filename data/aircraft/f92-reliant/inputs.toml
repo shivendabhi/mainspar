@@ -51,12 +51,24 @@ length = { value = 50.1, unit = "in", page = 109, note = "Fuselage only. There i
 width = { value = 8.56, unit = "in", page = 109 }
 height = { value = 8.56, unit = "in", page = 109 }
 build_style = { value = "spruce and balsa truss with three decks, plywood engine mount, film covering", page = 97, note = "Page 92 gives the materials." }
+nose_length = { value = 6, unit = "in", page = 82, note = "From the dimensioned side view. The front end is also on page 83, the rear width on page 88." }
+front_width = { value = 2, unit = "in", page = 82, note = "From the dimensioned side view. The front end is also on page 83, the rear width on page 88." }
+front_height = { value = 2, unit = "in", page = 82, note = "From the dimensioned side view. The front end is also on page 83, the rear width on page 88." }
+tail_cone_length = { value = 10, unit = "in", page = 82, note = "From the dimensioned side view. The front end is also on page 83, the rear width on page 88." }
+rear_width = { value = 8.5, unit = "in", page = 82, note = "From the dimensioned side view. The front end is also on page 83, the rear width on page 88." }
+rear_height = { value = 1.125, unit = "in", page = 82, note = "Measured in the drawing. Only the top deck reaches the tail end." }
 
 [body.structure]
 side_panel_members = { value = "1/8 x 3/16 in, spruce and balsa", page = 99, note = "Purchase list. 14 spruce and 4 balsa pieces of 36 in for both sides." }
 vertical_spacing = { value = 3, unit = "in", page = 97 }
 connecting_beams = { value = "spruce and balsa, 1/8 x 1/8 to 3/16 x 3/16 in", page = 99, note = "Purchase list." }
 deck_braces = { value = "eleven in each of three decks", page = 88 }
+frames = { value = "deck stations at 7, 16, 24, 32, 40, 48 and 50 in", page = 88, note = "From the deck plans." }
+motor_mount = { value = "extended plywood platform with a speed controller platform behind it", page = 84, note = "Page 92 gives birch plywood." }
+gear_mount = { value = "birch plywood, main gear at 10 in and tail gear at 39 in", page = 92, note = "The stations are on page 91." }
+cargo_floor = { value = "balsa, 1/16 in", page = 87 }
+hatches = { value = "nose cowling top, avionics, battery, wing and a rear cargo ramp. Top deck openings at stations 7 to 16 and 32 to 40", page = 84, note = "Also pages 88, 97 and 109." }
+not_stated = ["firewall", "lightening holes", "hatch width"]
 
 [landing_gear]
 layout = { value = "tail dragger with a steerable tail wheel", page = 91 }

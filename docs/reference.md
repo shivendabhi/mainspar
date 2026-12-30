@@ -35,7 +35,7 @@ A study is a mission, and how to size an aircraft for it.
 | `airfoils(concept, candidates)` | An [`AirfoilResult`](#airfoilresult) that compares a list of [`Airfoil`](#airfoil), and the NACA four-digit airfoil |
 | `custom_airfoil(concept, rivals=())` | A [`CustomAirfoil`](#customairfoil), which changes the airfoil of the study a little |
 | `evaluate(concept, design)` | The [`Aircraft`](#aircraft) with the dimensions `design` on this mission, whether or not it meets the requirements |
-| `build(concept, aircraft)` | A [`Built`](#built), the aircraft again with a wing of real parts |
+| `build(concept, aircraft)` | A [`Built`](#built), the aircraft again with real parts |
 | `steps(concept, guesses=None)` | The [`Steps`](#steps) to an aircraft |
 | `sensitivities(concept, aircraft)` | A list of [`Sensitivity`](#sensitivity), with the largest change for 1% first. `None` when the result does not change smoothly |
 | `corrected(concept, design, numbers, source="")` | A new study, with the models corrected by `numbers` for `design` |
@@ -99,7 +99,7 @@ The style is how you build. Every concept of a study has the same style.
 | | `"shell"` | Composite skin over a foam core |
 | `body` | `"wood-frame"` | Wood truss under film, with plywood where loads enter |
 | | `"shell"` | Moulded composite shell with plywood frames |
-| `landing_gear` | `True`, `False` | Whether the aircraft has landing gear. Its mass is a share of the takeoff mass |
+| `landing_gear` | `True`, `False` | Whether the aircraft has a landing gear, with two main wheels and a small tail wheel. It adds drag, and its mass is a share of the takeoff mass |
 
 ## Airfoil
 
@@ -137,7 +137,7 @@ The rules are the margins of the design. The defaults are assumptions for small 
 | `manoeuvre_factor` | | 3.8 | Lift in a manoeuvre, divided by weight. The default is that of the former FAR 23 normal category |
 | `gust_speed` | m/s | 9 | Speed of a sharp vertical gust |
 | `safety_factor` | | 1.5 | Ultimate load divided by limit load |
-| `landing_factor` | | 4 | Load that a hard landing puts on the tail, divided by the weight of the tail |
+| `landing_factor` | | 4 | Load of a hard landing on the tail and on the mount of the landing gear, divided by the weight that they carry |
 | `stall_margin` | | 1.3 | Lowest cruise airspeed, divided by the stall speed of the mission |
 | `speed_margin` | | 1.25 | Highest airspeed that the structure is built for, divided by the cruise airspeed |
 | `wing_twist` | rad | 0.035 | Largest angle that the air turns the wing tips through in level flight at the highest airspeed |
@@ -260,7 +260,7 @@ In Rust, the function is `study::custom_airfoil`.
 | `parts` | List of `Part`, with more about the same parts |
 | `unknowns` | Dictionary of the [numbers that sizing found](#unknowns) |
 | `flown` | What the aircraft does on the mission, as a [`Flown`](#flown) |
-| `design` | Dimensions of the wing, tail, body, boom, motor, propeller, and battery, such as `design.wing.surface.span` |
+| `design` | Dimensions of the wing, tail, body, boom, landing gear, motor, propeller, and battery, such as `design.wing.surface.span` |
 | `performance` | Lift, each source of drag, static margin, stall, and the power system in cruise and in the climb, such as `performance.drag.induced` |
 | `cruise` | Air, airspeed, and angles in cruise |
 | `wing_flex` | How the wing bends and twists, as a [`WingFlex`](#wingflex) |
@@ -334,26 +334,47 @@ You get a `NoAircraft` when no aircraft of the concept flies the mission. Its fi
 
 ## Built
 
-`Study.build` returns a `Built`. Its `aircraft` is an [`Aircraft`](#aircraft) whose takeoff mass counts the parts, to within 0.1%, and its `wing` is a `WingParts`:
+`Study.build` returns a `Built`, the aircraft with real parts.
 
 | Field | Meaning |
 |---|---|
-| `parts` | A list of `WingPart`, one for each solid |
+| `aircraft` | The [`Aircraft`](#aircraft), whose takeoff mass counts the parts, to within 0.1% |
+| `wing` | A `SurfaceParts` |
+| `tail` | A list of `SurfaceParts`, with the horizontal tail and then the fin, or with the V tail |
+| `body` | A `BodyParts` with the body, the boom, and the landing gear |
+
+`Built`, `SurfaceParts`, and `BodyParts` all have these three:
+
+| Name | Meaning |
+|---|---|
+| `parts` | A list of `BuiltPart`, one for each solid |
 | `masses` | Dictionary with the mass in kg of each line of `Aircraft.masses` that has parts |
-| `caps` | The width and the height of a spar cap at five values of `distance` from the middle of the wing, all in metres. The edges are straight from one to the next |
+| `write(path)` | Writes the solids to a STEP file in millimetres |
+
+A `BuiltPart` has a `name`, the `line` of the mass list that it belongs to, a `mass`, a `volume` in cubic metres, and its `centre` of gravity in metres from the nose (aft, right, and up). No two parts of an aircraft have the same name.
+
+A `SurfaceParts` also has these fields:
+
+| Field | Meaning |
+|---|---|
+| `caps` | The width and the height of a spar cap at five values of `distance` from the root, all in metres. The edges are straight from one to the next |
 | `web_thicknesses` | Thickness of the web between each two of these places in metres, laminate and core together |
-| `ribs` | Number of ribs, with one in the middle of the wing |
-| `rib_spacing` | From the middle of one rib to the middle of the next, in metres. `None` for a wing without ribs |
+| `ribs` | Number of ribs. A wing has one in the middle |
+| `rib_spacing` | From the middle of one rib to the middle of the next, in metres. `None` for a surface without ribs |
 
-`write(path)` writes the solids to a STEP file in millimetres.
+A `BodyParts` also has `equipment`, a list of `BuiltPart` with the battery, the payload, the avionics, and the motors as plain boxes and cylinders. `write` includes them, and `parts` and `masses` leave them out.
 
-A `WingPart` has a `name`, the `line` of the mass list that it belongs to, a `mass`, a `volume` in cubic metres, and its `centre` of gravity in metres from the nose (aft, right, and up).
+The skin has a whole number of layers. A layer is 0.12 mm in a shell and 0.12 mm on each face of a nose box, and balsa comes in steps of 0.8 mm. `build` tries the skins from stock on both sides of the one that sizing chose, and keeps the better aircraft. To choose the skin yourself, set `wing_skin` in `Study.fixed`. The wall of the boom is one stock tube, with layers of 0.12 mm on top where the loads need them.
 
-The skin has a whole number of layers. A layer is 0.12 mm in a shell and 0.12 mm on each face of a nose box, and balsa comes in steps of 0.8 mm. `build` tries the skins from stock on both sides of the one that sizing chose, and keeps the better aircraft. To choose the skin yourself, set `wing_skin` in `Study.fixed`.
+Glue, joints, coverings, edges, hinges, diagonals of the tail, servos, propellers, motor pods, and speed controllers have a mass in `Aircraft.masses`, but no parts.
 
-`build` raises a `ValueError` when a part does not fit into the wing, when no aircraft with a skin from stock flies the mission, or when the study is corrected with a better mass for the wing or for one of these lines. The parts bring their own masses.
+`build` raises a `ValueError` in these cases:
 
-In Rust, the function is `parts::build`, and `WingParts::step` returns the text of the file.
+- A part does not fit, or two parts would share space. The message names them.
+- No aircraft with a skin from stock flies the mission.
+- The study is corrected with a better mass for a line that has parts, other than the landing gear. The parts bring their own masses.
+
+In Rust, the function is `parts::build`, and the types are `Built`, `SurfaceParts`, `BodyParts`, and `Part`. Their method `step` returns the text of the file.
 
 ## Requirement
 
@@ -376,6 +397,9 @@ In Rust, the function is `parts::build`, and `WingParts::step` returns the text 
 | `battery in front of the payload` | The battery and the payload do not overlap |
 | `body length` | The body is long enough for the payload, the avionics, and the tail cone |
 | `tail behind the body` | The tail is behind the end of the body |
+| `tail behind the wing` | The tail is behind the rear edge of the wing |
+| `tail span` | The tail is no wider than the wing |
+| `boom diameter` | The boom fits into the body |
 | `static margin` | The aircraft is stable by at least the static margin in the rules |
 | `tail size` | The tail volume is at least that in the rules |
 | `tail lift at the stall`, `tail download at the stall` | The tail can hold the aircraft in trim at the stall |

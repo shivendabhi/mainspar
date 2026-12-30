@@ -17,6 +17,7 @@ The aerodynamic and power models, and their tests, use these sources:
 - **Airfoils:** M. S. Selig and others, *Summary of Low-Speed Airfoil Data*, volumes 1, 2, 3, and 5, University of Illinois at Urbana-Champaign. Also NACA Report 824.
 - **Propellers:** the [UIUC Propeller Data Site](https://m-selig.ae.illinois.edu/props/propDB.html), University of Illinois at Urbana-Champaign.
 - **Wings, bodies, and V tails:** NACA Technical Notes 614 and 1270, and NACA Reports 540, 586, and 823.
+- **Landing gear:** NACA Report 518.
 - **Flaps:** NACA Technical Note 763.
 - **Whole aircraft in a wind tunnel:** [FliTePlat](https://doi.org/10.1017/aer.2023.61).
 

@@ -52,6 +52,16 @@ diagonals = { value = "spruce, 1/8 x 1/8 x 36 in, 9 of", page = 92, note = "Purc
 main_frame_stock = { value = "balsa, 1/4 x 1/4 x 36 in, 6 of", page = 92, note = "Purchase quantity." }
 verticals_stock = { value = "balsa, 1/8 x 1/4 x 36 in, 10 of", page = 92, note = "Purchase quantity." }
 firewall = { value = "balsa, 1/4 in", page = 92 }
+nose_length = { value = 0, unit = "in", page = 75, note = "Measured in the drawing. The front is a flat box face with the motor on a bracket ahead of it." }
+front_width = { value = 4.625, unit = "in", page = 75, note = "Measured in the drawing. The front is a flat box face with the motor on a bracket ahead of it." }
+front_height = { value = 4.375, unit = "in", page = 75, note = "Measured in the drawing. The front is a flat box face with the motor on a bracket ahead of it." }
+tail_cone_length = { value = 3, unit = "in", page = 75, note = "Measured in the drawing. The front is a flat box face with the motor on a bracket ahead of it." }
+rear_width = { value = 2.1, unit = "in", page = 75, note = "Measured in the drawing. The front is a flat box face with the motor on a bracket ahead of it." }
+rear_height = { value = 0, unit = "in", page = 75, note = "Measured in the drawing. The front is a flat box face with the motor on a bracket ahead of it." }
+wing_bulkhead = { value = "plywood, 3/16 in, with two holes for the wing dowels. Two birch dowels and trailing edge screws", page = 87 }
+gear_mount = { value = "front gear under the instrument package, main gear bolted", page = 74, note = "Page 87 states the bolts." }
+battery_bay = { value = "separate compartment on top", page = 74 }
+not_stated = ["lightening holes", "hatch size"]
 
 [landing_gear]
 track = { value = 14.6, unit = "in", page = 10 }

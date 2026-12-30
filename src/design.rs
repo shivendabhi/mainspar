@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Scalar;
 use crate::aero::Airfoil;
+use crate::loads::smaller;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 pub enum Lift {
@@ -62,6 +63,7 @@ pub struct Design<T> {
     pub wing: Wing<T>,
     pub tail: Tail<T>,
     pub body: Body<T>,
+    pub landing_gear: Option<LandingGear<T>>,
     pub power: Power<T>,
 }
 
@@ -144,14 +146,64 @@ impl<T: Scalar> Tail<T> {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Body<T> {
     pub length: T,
+    /// Of the straight part, like the height.
     pub width: T,
     pub height: T,
+    pub nose: Taper<T>,
+    pub cone: Taper<T>,
     /// A separate tube that carries the tail.
     pub boom: Option<Boom<T>>,
 }
 
-/// Average perimeter of a body divided by its largest one.
-pub(crate) const BODY_FULLNESS: f64 = 0.8;
+/// An end of the body, where its width and height shrink in straight lines.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Taper<T> {
+    pub length: T,
+    /// Width and height at the end of the body, divided by those of the straight part.
+    pub end: T,
+}
+
+impl<T: Scalar> Taper<T> {
+    /// How much shorter a straight body with the same outside surface is.
+    fn lost_length(&self) -> T {
+        (-self.end + 1.0) * self.length * 0.5
+    }
+}
+
+impl<T: Scalar> Body<T> {
+    /// Width and height at `x`, divided by those of the straight part.
+    pub(crate) fn size_at(&self, x: T) -> T {
+        let size = |taper: &Taper<T>, from_end: T| {
+            let share = smaller(from_end / taper.length, T::from(1.0));
+            taper.end + (-taper.end + 1.0) * share
+        };
+        smaller(size(&self.nose, x), size(&self.cone, self.length - x))
+    }
+
+    /// Average perimeter divided by the largest one.
+    pub(crate) fn mean_perimeter(&self) -> T {
+        -(self.nose.lost_length() + self.cone.lost_length()) / self.length + 1.0
+    }
+
+    /// Average section area divided by the largest one.
+    pub(crate) fn mean_section(&self) -> T {
+        let lost = |taper: &Taper<T>| {
+            let mean = (taper.end * taper.end + taper.end + 1.0) / 3.0;
+            (-mean + 1.0) * taper.length
+        };
+        -(lost(&self.nose) + lost(&self.cone)) / self.length + 1.0
+    }
+
+    /// Distance of the centre of the outside surface from the nose.
+    pub(crate) fn surface_centre(&self) -> T {
+        // What a taper lacks is a triangle, whose centre is a third of the way from the end.
+        let (nose, cone) = (self.nose.lost_length(), self.cone.lost_length());
+        let moment = self.length * self.length * 0.5
+            - nose * self.nose.length / 3.0
+            - cone * (self.length - self.cone.length / 3.0);
+        moment / (self.length - nose - cone)
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Boom<T> {
@@ -160,6 +212,48 @@ pub struct Boom<T> {
     pub length: T,
     pub front_diameter: T,
     pub rear_diameter: T,
+}
+
+/// Width of a wheel divided by its diameter.
+pub(crate) const WHEEL_WIDTH: f64 = 0.3;
+/// Diameter of the tail wheel divided by that of a main wheel.
+pub(crate) const TAIL_WHEEL: f64 = 0.5;
+
+/// Two wheels on flat struts under the wing, and a small wheel under the tail. The wheels and
+/// the struts grow with the mass that they carry.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct LandingGear<T> {
+    /// From the ground to the bottom of the body.
+    pub height: T,
+}
+
+impl<T: Scalar> LandingGear<T> {
+    /// Of a main wheel. Common model wheels are 65 mm at 2 kg and 100 mm at 8 kg.
+    pub fn wheel_diameter(&self, takeoff_mass: T) -> T {
+        takeoff_mass.powf(1.0 / 3.0) * 0.05
+    }
+
+    /// Of a strut, across the flow.
+    pub fn strut_thickness(&self, takeoff_mass: T) -> T {
+        self.wheel_diameter(takeoff_mass) / 16.0
+    }
+
+    /// From the body to the middle of a main wheel.
+    pub fn strut_length(&self, takeoff_mass: T) -> T {
+        /// Angle between a strut and the vertical, in radians.
+        const LEAN: f64 = 0.7;
+        (self.height - self.wheel_diameter(takeoff_mass) * 0.5) / LEAN.cos()
+    }
+
+    /// Of the three wheels, from the front.
+    pub fn wheel_area(&self, takeoff_mass: T) -> T {
+        self.wheel_diameter(takeoff_mass).powi(2) * WHEEL_WIDTH * (2.0 + TAIL_WHEEL.powi(2))
+    }
+
+    /// Of both struts, from the front.
+    pub fn strut_area(&self, takeoff_mass: T) -> T {
+        self.strut_length(takeoff_mass) * self.strut_thickness(takeoff_mass) * 2.0
+    }
 }
 
 /// One battery drives every motor. All motors are the same, and so are all

@@ -21,6 +21,8 @@ vertical = { span = 0.337, chord = 0.0843 }
 length = 1.5945
 width = 0.125
 height = 0.09
+nose = { length = 0.329, end = 0.391 }
+cone = { length = 0.835, end = 0.437 }
 
 [loads]
 limit_factor = 2.66667

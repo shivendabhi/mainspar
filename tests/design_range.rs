@@ -4,7 +4,9 @@
 
 use mainspar::Scalar;
 use mainspar::aero::Airfoil;
-use mainspar::design::{Battery, Body, Boom, Design, Motor, Power, Propeller, Surface, Tail, Wing};
+use mainspar::design::{
+    Battery, Body, Boom, Design, Motor, Power, Propeller, Surface, Tail, Taper, Wing,
+};
 use mainspar::loads::{LoadRequirements, WingStiffness};
 use mainspar::mass::MassList;
 use mainspar::material::{Estimate, Properties, PropertyError};
@@ -88,6 +90,10 @@ fn design<T: Scalar>(x: &[T], sample: &Sample) -> Design<T> {
         thickness_ratio: T::from(0.10),
     };
     let zero = T::from(0.0);
+    let taper = |length| Taper {
+        length,
+        end: T::from(0.5),
+    };
     Design {
         wing: Wing {
             surface: Surface {
@@ -116,6 +122,8 @@ fn design<T: Scalar>(x: &[T], sample: &Sample) -> Design<T> {
             length: x[7],
             width: x[8],
             height: x[8] * 1.2,
+            nose: taper(x[7] * 0.1),
+            cone: taper(x[7] * 0.3),
             boom: sample.has_boom.then(|| Boom {
                 count: 1,
                 length: x[4],
@@ -123,6 +131,7 @@ fn design<T: Scalar>(x: &[T], sample: &Sample) -> Design<T> {
                 rear_diameter: x[9] * 0.6,
             }),
         },
+        landing_gear: None,
         power: Power {
             motor: Motor {
                 mass: zero,

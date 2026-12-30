@@ -54,7 +54,8 @@ A search works out thousands of aircraft, so each model has to be fast. The meth
 | Airfoil drag and greatest lift | [Bora](https://github.com/chrislupp/Bora), a port of [NeuralFoil](https://github.com/peterdsharpe/NeuralFoil). It is a neural network trained on the airfoil program XFoil. A fit to wind tunnel tests corrects the greatest lift |
 | Stall | The wing stalls when the first section along its span reaches its greatest lift |
 | Body drag | Handbook formulas for a streamlined body, plus a share of drag for fittings |
-| Mass | A sum of parts. The flight loads size [the wing](#the-wing), and the tail loads size the boom. Most other parts use stock sizes. Glue and landing gear are shares of the mass |
+| Landing gear drag | The front areas of the wheels and struts, with drag coefficients from wind tunnel tests. The struts are long enough to hold the propeller clear of the ground |
+| Mass | A sum of parts. The flight loads size [the wing](#the-wing), and the tail loads size the boom. The frame of a wood body and the plates under the wing and the landing gear grow with their loads too. Most other parts use stock sizes. Glue and landing gear are shares of the mass |
 | Bend and twist of the wing | A beam for bending, and a closed tube for twist |
 | Propeller | Blade strips, with the chord of the APC Thin Electric propellers |
 | Motor, speed controller, and battery | An electric circuit. Its constants follow from the mass of each part, with fits to parts that you can buy |
@@ -124,7 +125,7 @@ There are three possible answers:
 
 A sensitivity is the change of the takeoff mass or the score when one input changes a little and the design adapts. It comes from the slopes that the optimizer already has, so mainspar can give one for every input without sizing the aircraft again. A requirement with room to spare has no effect, and leaves its input out of the list.
 
-## What release 0.3 covers
+## What release 0.4 covers
 
 This release covers these aircraft:
 
@@ -132,12 +133,13 @@ This release covers these aircraft:
 - one motor in the nose, or two on the wing
 - a wing with or without plain flaps, and with an airfoil that you choose
 - a horizontal tail with a fin, or a V tail
-- wood or composite construction, with the wing as parts in a STEP file
+- with or without a fixed landing gear
+- wood or composite construction, with the whole aircraft as parts in a STEP file
 - takeoff masses from about 1 to 17 kg
 
 It leaves these subjects out:
 
-- the tail and the body as parts, and any joint between parts
+- joints between parts, doors, and hatches
 - takeoff and landing distance, turns, and descent
 - loss of a motor in flight
 - flutter, fatigue, and the way that a bending wing softens a gust

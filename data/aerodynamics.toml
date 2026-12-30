@@ -24,3 +24,7 @@ area = { value = 1.0, low = 0.9, high = 1.1, unit = "area that a V tail needs / 
 [pod]
 drag = { value = 0.2, low = 0.07, high = 0.31, unit = "drag / dynamic pressure / frontal area", source = "NACA Report 540, a round fuselage with a radial engine in its nose. With a cowling 0.11, and without 0.31. The low end is 0.04 below the cowling. The fittings already count the wake of a propeller on the body, and two propellers on the wing wash a part of the wing with less drag instead." }
 diameter = { value = 0.09, low = 0.075, high = 0.11, unit = "m at 1 kg of motor", source = "Assumption. A 0.13 kg outrunner about 38 mm wide in a housing of 45 mm. The diameter grows with the cube root of the mass." }
+
+[landing_gear]
+wheel_drag = { value = 0.5, low = 0.37, high = 1.0, unit = "drag / dynamic pressure / (diameter times width)", source = "NACA Report 518, figures 15 and 16. A low-pressure wheel alone, touching a wing at half its chord, has 0.43 to 0.54. Low: the streamline wheel. High: a judgement for a wheel that is a sixth to a third as large, or near the wing's leading edge, where the same wheel reaches 1.2." }
+strut_drag = { value = 1.0, low = 0.7, high = 1.5, unit = "drag / dynamic pressure / frontal area", source = "Assumption for a flat strip with blunt edges, edge on to the flow. A round strut in NACA Report 518, figure 19, has 0.8 from the difference between two lengths." }

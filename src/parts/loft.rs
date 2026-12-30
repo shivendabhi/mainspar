@@ -1,4 +1,6 @@
-//! Solids that run in straight lines from one section of the wing to the next.
+//! Solids that run in straight lines from one section to the next.
+
+use std::f64::consts::FRAC_PI_2;
 
 pub(super) type Point = [f64; 2];
 
@@ -135,7 +137,104 @@ fn gap(from: Point, to: Point) -> Option<Edge> {
     (distance > TOUCHING).then(|| Edge::line(from, to))
 }
 
-/// A cut through a solid at one distance `y` from the middle of the wing. Points are x aft and
+/// A loop of straight edges through corners. They turn from x to z, as every outside loop does.
+pub(super) fn polygon(corners: &[Point]) -> Vec<Edge> {
+    let next = |i: usize| corners[(i + 1) % corners.len()];
+    let edges = (0..corners.len()).map(|i| Edge::line(corners[i], next(i)));
+    edges.collect()
+}
+
+pub(super) fn rectangle([x, z]: Point, [half_width, half_height]: [f64; 2]) -> Vec<Edge> {
+    let (low, high) = (z - half_height, z + half_height);
+    let (left, right) = (x - half_width, x + half_width);
+    polygon(&[[left, low], [right, low], [right, high], [left, high]])
+}
+
+pub(super) fn ellipse([x, z]: Point, [half_width, half_height]: [f64; 2]) -> Vec<Edge> {
+    /// Enough for an area within 0.1%.
+    const PIECES: u32 = 10;
+    (0..4)
+        .map(|quarter| {
+            let points: Vec<_> = (0..=PIECES)
+                .map(|i| {
+                    let turns = f64::from(quarter) + f64::from(i) / f64::from(PIECES);
+                    let (sin, cos) = (turns * FRAC_PI_2).sin_cos();
+                    [x + half_width * cos, z + half_height * sin]
+                })
+                .collect();
+            Edge::through(&points)
+        })
+        .collect()
+}
+
+/// A loop turned around, so that it bounds a hole.
+pub(super) fn hole(edges: Vec<Edge>) -> Vec<Edge> {
+    edges.into_iter().rev().map(Edge::reversed).collect()
+}
+
+/// A solid with the same section from `from` to `to`, in the frame of [`Frame::along`].
+pub(super) fn bar(from: [f64; 3], to: [f64; 3], loops: Vec<Vec<Edge>>) -> (Loft, Frame) {
+    let length = norm(minus(to, from));
+    let ends = [0.0, length].map(|y| Section {
+        y,
+        loops: loops.clone(),
+    });
+    (Loft(ends.to_vec()), Frame::along(from, to))
+}
+
+/// A flat piece with straight edges. `corners` lie in one plane, and the piece is moved from
+/// there by `depth`, which leads out of that plane.
+pub(super) fn slab(corners: &[[f64; 3]], depth: [f64; 3]) -> (Loft, Frame) {
+    let origin = corners[0];
+    let along = unit(minus(corners[1], origin));
+    let normal = unit(cross(along, minus(corners[corners.len() - 1], origin)));
+    let out = if dot(normal, depth) > 0.0 { 1.0 } else { -1.0 };
+    let normal = normal.map(|value| out * value);
+    let across = cross(along, normal);
+    let section = |moved: [f64; 3]| {
+        let own = |corner: &[f64; 3]| {
+            let from = std::array::from_fn(|i| corner[i] + moved[i] - origin[i]);
+            [dot(from, along), dot(from, across)]
+        };
+        let mut corners: Vec<_> = corners.iter().map(own).collect();
+        // The own z of the piece points away from the corners when the normal keeps its turn.
+        if out > 0.0 {
+            corners.reverse();
+        }
+        Section {
+            y: dot(moved, normal),
+            loops: vec![polygon(&corners)],
+        }
+    };
+    let frame = Frame {
+        origin,
+        axes: [along, normal, across],
+    };
+    (Loft(vec![section([0.0; 3]), section(depth)]), frame)
+}
+
+fn minus(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    std::array::from_fn(|i| a[i] - b[i])
+}
+
+fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+    (0..3).map(|i| a[i] * b[i]).sum()
+}
+
+fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    std::array::from_fn(|i| a[(i + 1) % 3] * b[(i + 2) % 3] - a[(i + 2) % 3] * b[(i + 1) % 3])
+}
+
+fn norm(a: [f64; 3]) -> f64 {
+    dot(a, a).sqrt()
+}
+
+fn unit(a: [f64; 3]) -> [f64; 3] {
+    let length = norm(a);
+    a.map(|value| value / length)
+}
+
+/// A cut through a solid at one place `y` along it. Points are x aft and
 /// z up.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Section {
@@ -175,11 +274,73 @@ impl Section {
     }
 }
 
+/// Where the own coordinates of a solid lie in those of the aircraft: turned, then moved.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Frame {
+    origin: [f64; 3],
+    /// Where the own x, y, and z point. Each constructor gives a rotation, never a mirror image.
+    axes: [[f64; 3]; 3],
+}
+
+impl Frame {
+    pub const LEVEL: Self = Self {
+        origin: [0.0; 3],
+        axes: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+    };
+
+    /// Moved by `out` along y, turned about x by `angle`, which takes y towards z, and then
+    /// raised by `height`.
+    pub fn rolled(height: f64, angle: f64, out: f64) -> Self {
+        let (sin, cos) = angle.sin_cos();
+        Self {
+            origin: [0.0, out * cos, out * sin + height],
+            axes: [[1.0, 0.0, 0.0], [0.0, cos, sin], [0.0, -sin, cos]],
+        }
+    }
+
+    /// Own y points from `from` to `to`, and own z as near to z as it can be, or to x for an
+    /// upright line.
+    pub fn along(from: [f64; 3], to: [f64; 3]) -> Self {
+        let y = unit(minus(to, from));
+        let up = if y[2].abs() < 1.0 - 1e-9 {
+            [0.0, 0.0, 1.0]
+        } else {
+            [1.0, 0.0, 0.0]
+        };
+        let lean = dot(up, y);
+        let z = unit(std::array::from_fn(|i| up[i] - lean * y[i]));
+        Self {
+            origin: from,
+            axes: [cross(y, z), y, z],
+        }
+    }
+
+    pub fn point(&self, at: [f64; 3]) -> [f64; 3] {
+        // Sums would lose the sign of a zero, which a CAD file shows.
+        if *self == Self::LEVEL {
+            return at;
+        }
+        let turned = self.turn(at);
+        std::array::from_fn(|i| self.origin[i] + turned[i])
+    }
+
+    pub fn turn(&self, direction: [f64; 3]) -> [f64; 3] {
+        std::array::from_fn(|i| (0..3).map(|j| self.axes[j][i] * direction[j]).sum())
+    }
+}
+
 /// A solid through sections with the same loops and edges, in the order of `y`.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Loft(pub Vec<Section>);
 
 impl Loft {
+    /// The section at `y`, where the solid reaches it.
+    pub fn at(&self, y: f64) -> Option<Section> {
+        let mut pairs = self.0.windows(2);
+        let pair = pairs.find(|pair| pair[0].y <= y && y <= pair[1].y)?;
+        Some(pair[0].between(&pair[1], (y - pair[0].y) / (pair[1].y - pair[0].y)))
+    }
+
     /// Volume, and the centre of gravity as x, y, z.
     pub fn volume(&self) -> (f64, [f64; 3]) {
         let mut sums = [0.0; 4];
@@ -202,7 +363,7 @@ impl Loft {
         (volume, [x / volume, y / volume, z / volume])
     }
 
-    /// The same solid on the other side of the wing.
+    /// The same solid on the other side of `y` = 0.
     pub fn mirrored(&self) -> Self {
         let sections = self.0.iter().rev().cloned();
         Self(
@@ -240,6 +401,79 @@ mod tests {
             .mirrored()
             .volume();
         assert!((left - volume).abs() < 1e-12 && (other[1] + centre[1]).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_rolled_frame_turns_and_moves_without_a_mirror_image() {
+        let frame = Frame::rolled(0.3, 0.6, 0.2);
+        let [x, y, z] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]].map(|e| frame.turn(e));
+        let across: [f64; 3] = std::array::from_fn(|i| {
+            x[(i + 1) % 3] * y[(i + 2) % 3] - x[(i + 2) % 3] * y[(i + 1) % 3]
+        });
+        assert!(across.iter().zip(z).all(|(a, b)| (a - b).abs() < 1e-12));
+        // y points right and up.
+        let [_, right, up] = frame.point([0.0; 3]);
+        assert!((right - 0.2 * 0.6_f64.cos()).abs() < 1e-12);
+        assert!((up - 0.3 - 0.2 * 0.6_f64.sin()).abs() < 1e-12);
+    }
+
+    /// Along the body, upright, and at a slant.
+    #[test]
+    fn a_bar_lies_on_its_line_without_a_mirror_image() {
+        let from = [1.0, 2.0, 3.0];
+        for to in [[2.0, 2.0, 3.0], [1.0, 2.0, 1.0], [1.5, 2.4, 3.3]] {
+            let (solid, frame) = bar(from, to, vec![rectangle([0.01, 0.02], [0.03, 0.04])]);
+            let axes = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]].map(|e| frame.turn(e));
+            assert!(
+                norm(minus(cross(axes[0], axes[1]), axes[2])) < 1e-12,
+                "{to:?}"
+            );
+            assert!(axes.iter().all(|axis| (norm(*axis) - 1.0).abs() < 1e-12));
+            let length = norm(minus(to, from));
+            assert!(norm(minus(frame.point([0.0, length, 0.0]), to)) < 1e-12);
+            let (volume, centre) = solid.volume();
+            assert!((volume - 0.06 * 0.08 * length).abs() < 1e-12, "{volume}");
+            assert!((centre[0] - 0.01).abs() < 1e-12 && (centre[2] - 0.02).abs() < 1e-12);
+        }
+        // For a level bar, z stays up, and own x points left of the way along it.
+        let level = Frame::along([0.0; 3], [1.0, 0.0, 0.0]);
+        assert_eq!(level.turn([0.0, 0.0, 1.0]), [0.0, 0.0, 1.0]);
+        assert_eq!(level.turn([1.0, 0.0, 0.0]), [0.0, -1.0, 0.0]);
+    }
+
+    /// A wall that leans, pushed in along y.
+    #[test]
+    fn a_slab_goes_from_its_corners_by_its_depth() {
+        let corners = [
+            [0.0, 0.1, 0.0],
+            [1.0, 0.3, 0.0],
+            [1.0, 0.3, 0.5],
+            [0.0, 0.1, 0.5],
+        ];
+        let (solid, frame) = slab(&corners, [0.0, -0.01, 0.0]);
+        let (volume, centre) = solid.volume();
+        assert!((volume - 1.0 * 0.5 * 0.01).abs() < 1e-12, "{volume}");
+        let [x, y, z] = frame.point(centre);
+        assert!((x - 0.5).abs() < 1e-12 && (y - 0.195).abs() < 1e-12 && (z - 0.25).abs() < 1e-12);
+        let axes = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]].map(|e| frame.turn(e));
+        assert!(norm(minus(cross(axes[0], axes[1]), axes[2])) < 1e-12);
+    }
+
+    #[test]
+    fn loops_have_their_areas_and_holes_take_away() {
+        let area = |loops| Section { y: 0.0, loops }.moments()[0];
+        let oval = area(vec![ellipse([0.3, 0.2], [0.05, 0.02])]);
+        assert!(
+            (oval / (std::f64::consts::PI * 0.001) - 1.0).abs() < 1e-3,
+            "{oval}"
+        );
+        let corners = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
+        assert!((area(vec![polygon(&corners)]) - 1.0).abs() < 1e-12);
+        let framed = area(vec![
+            polygon(&corners),
+            hole(rectangle([0.5, 0.5], [0.2, 0.1])),
+        ]);
+        assert!((framed - 0.92).abs() < 1e-12, "{framed}");
     }
 
     #[test]

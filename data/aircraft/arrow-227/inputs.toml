@@ -48,7 +48,19 @@ structure = { value = "all-balsa truss, four main beams 0.25 in deep, braces 0.1
 bay_length = { value = 4.785, unit = "in", page = 91 }
 truss_parts = { value = "4 longitudinals, 19 laterals, 20 verticals, 18 side diagonals", page = 93 }
 as_built_changes = { value = "structure added to the fuselage to better support subsystems", page = 104 }
-not_stated = ["size and amount of the added structure"]
+nose_length = { value = 3.5, unit = "in", page = 85, note = "From the dimensioned truss design, whose total is 58.2 in. The cone is 4.53 plus 4.17 in and ends in a point." }
+front_width = { value = 1.9, unit = "in", page = 85, note = "Measured in the drawing." }
+front_height = { value = 3.0, unit = "in", page = 85, note = "Measured in the drawing." }
+tail_cone_length = { value = 8.7, unit = "in", page = 85, note = "From the dimensioned truss design, whose total is 58.2 in. The cone is 4.53 plus 4.17 in and ends in a point." }
+rear_width = { value = 0, unit = "in", page = 85, note = "From the dimensioned truss design, whose total is 58.2 in. The cone is 4.53 plus 4.17 in and ends in a point." }
+rear_height = { value = 0, unit = "in", page = 85, note = "From the dimensioned truss design, whose total is 58.2 in. The cone is 4.53 plus 4.17 in and ends in a point." }
+frames = { value = "at 3.5 in from the nose, then four bays of 4.875 in, one of 4.50 in and four of 5.50 in", page = 85 }
+firewall = { value = "plywood, across the nose", page = 91 }
+motor_mount = { value = "plywood", page = 93 }
+wing_mount = { value = "wooden dowel into a fuselage bulkhead and a nylon screw, two 1/16 in plywood sheets", page = 81, note = "Page 82 continues." }
+battery_platform = { value = "slightly behind the wing, about 2 in below the top", page = 91 }
+hatches = { value = "balsa, one in the top over the batteries", page = 93, note = "Page 99 states the battery hatch." }
+not_stated = ["size and amount of the added structure", "plywood thickness of the firewall", "lightening holes", "hatch size"]
 
 [landing_gear]
 wire_diameter = { value = 0.15625, unit = "in", page = 104, note = "Printed as 5/32 in, as built." }

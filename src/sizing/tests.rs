@@ -9,7 +9,7 @@ use crate::aero::{Airfoil, Grid};
 use crate::design::{Lift, Motors, TailShape};
 use crate::fixtures::{brief, models, outline, two_parabolas};
 use crate::goal::{Goal, Score};
-use crate::mission::Mission;
+use crate::mission::{Mission, Payload};
 use crate::optimize::{Values, minimize};
 use crate::parallel::in_parallel;
 use crate::structure::{BodyStyle, Style, TailStyle, WingStyle};
@@ -162,8 +162,84 @@ fn demands_and_balance_match_a_hand_calculation() {
             let mut parts = aircraft.masses.items.iter();
             parts.find(|item| item.name.0 == name).expect(name).position[0]
         };
+        // Each surface has a quarter of its root chord in front of its place.
+        let (wing, tail, body) = (&design.wing, &design.tail, &design.body);
+        let chord = tail.surface.root_chord.max(tail.fin.unwrap().root_chord);
+        let front = tail.arm - 0.25 * chord;
+        near(
+            "tail behind the wing",
+            0.75 * wing.surface.root_chord - front,
+        );
+        near("tail behind the body", body.length - wing.x - front);
+        near("tail span", tail.surface.span / wing.surface.span - 1.0);
+        let boom = body.boom.unwrap().front_diameter;
+        near(
+            "boom diameter",
+            boom / (0.7 * body.width.min(body.height)) - 1.0,
+        );
         // Half of the 0.3 m payload, and half of the 0.12 m avionics.
         assert!((place("avionics") - place("payload") - 0.21).abs() < 1e-9);
+    }
+}
+
+/// A wide tail has a false thrust under the wing, and behind a smaller wing. Aircraft flew both
+/// missions with it.
+#[test]
+#[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
+fn no_aircraft_flies_on_a_false_thrust() {
+    let mut far = brief();
+    far.mission = Mission {
+        payload: Payload {
+            mass: 0.8,
+            size: [0.2, 0.1, 0.08],
+        },
+        distance: 180e3,
+        time_limit: 7200.0,
+        headwind: 4.0,
+        stall_speed: 9.0,
+        climb_rate: 2.5,
+        climb_height: 100.0,
+        altitude: 500.0,
+        temperature: 298.15,
+        battery_reserve: 0.25,
+        ..far.mission
+    };
+    far.style = Style {
+        wing: WingStyle::CarbonSparRibs,
+        tail: TailStyle::Film,
+        body: BodyStyle::WoodFrame,
+        landing_gear: true,
+    };
+    far.avionics = Avionics {
+        mass: 0.25,
+        power: 8.0,
+        flap_mass: 0.05,
+    };
+    far.battery_voltage = 16.8;
+    far.rules.static_margin = 0.08;
+    far.rules.gust_speed = 7.5;
+    let concept = Concept {
+        lift: Lift::Flapped,
+        ..Concept::default()
+    };
+    let mut farther = far.clone();
+    farther.mission.payload = Payload {
+        mass: 0.143,
+        size: [0.347, 0.0779, 0.0689],
+    };
+    farther.mission.distance = 400e3;
+    farther.mission.time_limit = 400e3 / 11.168;
+    farther.mission.headwind = 3.69;
+    farther.mission.stall_speed = 16.15;
+    farther.mission.climb_rate = 2.958;
+    farther.rules.tail_volume = 0.306;
+    farther.style.tail = TailStyle::Shell;
+    farther.style.body = BodyStyle::Shell;
+    for (brief, concept) in [(far, concept), (farther, Concept::default())] {
+        if let Outcome::Solved(aircraft) = size(&brief, concept, &models(), 16).unwrap() {
+            let induced = aircraft.performance.drag.induced;
+            panic!("{induced} N of induced drag");
+        }
     }
 }
 
@@ -319,10 +395,7 @@ fn an_impossible_mission_names_the_demands_in_the_way() {
     };
     // 48 hours leave time to fly at any speed, but 12 hours need 33 m/s.
     assert_eq!(limiting(48.0), ["battery energy"]);
-    assert_eq!(
-        limiting(12.0),
-        ["stall speed", "arrival in time", "battery energy"]
-    );
+    assert_eq!(limiting(12.0), ["arrival in time", "battery energy"]);
 }
 
 /// These unknowns follow from the requirements below, once the others are given.
@@ -581,6 +654,41 @@ fn a_sweep_finds_the_aircraft_that_a_fresh_search_finds() {
     };
     let ratio = farthest.masses.total() / fresh.masses.total();
     assert!((ratio - 1.0).abs() < 1e-3, "{ratio}");
+}
+
+/// The wheels, the struts, and their drag worked out by hand.
+#[test]
+fn a_landing_gear_adds_drag_and_holds_the_propeller_clear() {
+    let (models, plain) = (models(), brief());
+    let mut geared = plain.clone();
+    geared.style.landing_gear = true;
+    for motors in [Motors::One, Motors::Two] {
+        let concept = Concept {
+            motors,
+            ..Concept::default()
+        };
+        let problem = Problem::new(&plain, concept, &models).unwrap();
+        let unknowns = problem.unknowns(&problem.starting_points(1).unwrap()[0]);
+        let without = evaluate(&plain, concept, &models, &unknowns).unwrap();
+        let with = evaluate(&geared, concept, &models, &unknowns).unwrap();
+
+        let (design, drag) = (&with.design, with.performance.drag);
+        let shaft = match motors {
+            Motors::One => 0.5 * design.body.height,
+            Motors::Two => design.body.height,
+        };
+        let height = (0.5 * design.power.propeller.diameter + 0.03 - shaft).max(0.08);
+        let wheel = 0.05 * with.performance.takeoff_mass().cbrt();
+        let strut = (height - 0.5 * wheel) / 0.7_f64.cos();
+        let area = 0.5 * 2.25 * 0.3 * wheel.powi(2) + 2.0 * strut * wheel / 16.0;
+        let pressure = 0.5 * with.cruise.air.density * with.cruise.airspeed.powi(2);
+        println!("{height:.3} m high, wheels of {wheel:.3} m");
+        assert!((drag.landing_gear / (area * pressure) - 1.0).abs() < 1e-9);
+
+        let before = without.performance.drag;
+        assert_eq!(before.landing_gear, 0.0);
+        assert!((drag.total() / (before.total() + drag.landing_gear) - 1.0).abs() < 1e-12);
+    }
 }
 
 /// The numbers that sizing gives back describe the whole aircraft.

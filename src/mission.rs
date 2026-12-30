@@ -181,7 +181,8 @@ pub struct Rules {
     pub gust_speed: f64,
     /// Ultimate load divided by limit load.
     pub safety_factor: f64,
-    /// Load that a hard landing puts on the tail, divided by the weight of the tail.
+    /// Load of a hard landing on the tail and on the mount of the landing gear, divided by the
+    /// weight that they carry.
     pub landing_factor: f64,
     /// Lowest cruise airspeed, divided by the stall speed of the mission.
     pub stall_margin: f64,

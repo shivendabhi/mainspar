@@ -6,7 +6,7 @@ This guide builds one study in Python and then puts questions to it. Read the fi
 - [Why does it look like that?](#arrive-at-an-aircraft-step-by-step)
 - [What if I change a dimension or the mission?](#try-other-values)
 - [Which airfoil should the wing have?](#choose-an-airfoil)
-- [What do I cut and lay up for the wing?](#turn-the-wing-into-parts)
+- [What do I cut and lay up?](#turn-the-aircraft-into-parts)
 - [What if the lightest aircraft is not what I want?](#size-for-a-score)
 - [Which inputs matter most?](#find-out-what-matters)
 - [What if I have a measurement?](#use-better-numbers)
@@ -80,12 +80,12 @@ for contender in result.ranked:
 
 ```
 Winner: None
-Flaps and V tail  2.36 kg, 1.96 to 3.39  span 1.65 m  battery 0.38 kg
-Flaps             2.37 kg, 1.96 to 3.45  span 1.68 m  battery 0.38 kg
-Plain wing        2.38 kg, 1.94 to 3.66  span 1.84 m  battery 0.40 kg
+Flaps and V tail  2.47 kg, 2.05 to 3.53  span 1.70 m  battery 0.45 kg
+Flaps             2.47 kg, 2.05 to 3.58  span 1.75 m  battery 0.45 kg
+Plain wing        2.49 kg, 2.03 to 3.79  span 1.85 m  battery 0.46 kg
 ```
 
-The three masses differ by 25 g, while the range of each is more than a kilogram wide. The range covers what nobody knows at this stage, such as how much glue you will use and how much drag the fittings add. A `winner` of `None` with several concepts in `ranked` means a tie. Choose between them for another reason, such as which one you can build best.
+The three masses differ by 15 g, while the range of each is more than a kilogram wide. The range covers what nobody knows at this stage, such as how much glue you will use and how much drag the fittings add. A `winner` of `None` with several concepts in `ranked` means a tie. Choose between them for another reason, such as which one you can build best.
 
 You can also try to break the tie. `drivers` lists the inputs that move a concept against the best one, with the strongest first:
 
@@ -95,9 +95,9 @@ for driver in result.ranked[-1].drivers[:3]:
 ```
 
 ```
-allowance.as_built                           -0.049 to +0.233 kg
-max_lift.section of plain wings              +0.132 to -0.098 kg
-max_lift.section of wings with flaps         -0.095 to +0.073 kg
+allowance.as_built                           -0.037 to +0.224 kg
+max_lift.section of plain wings              +0.139 to -0.100 kg
+max_lift.section of wings with flaps         -0.102 to +0.079 kg
 ```
 
 The two numbers say how far the plain wing falls behind, or catches up, when the input is at the low and the high end of its range. `allowance.as_built` is how much heavier parts come out than calculated. If you know that you build light, the plain wing closes the gap. An input at the top of this list is the one to measure first.
@@ -115,15 +115,20 @@ for failure in result.failed:
         print(f"  flies with {change}")
 ```
 
-The same study over 200 km in two hours prints this for the plain wing:
+The same study over 160 km in two hours prints this for the plain wing:
 
 ```
 Plain wing does not fly the mission
-  misses arrival in time by 12.9%
+  misses arrival in time by 2.6%
+  flies with allowance.as_built at its low end
   flies with fittings.share at its low end
+  flies with max_lift.section at its high end
+  flies with surface.section_drag at its low end
+  flies with battery.energy_per_mass at its high end
+  flies with propeller.torque at its low end
 ```
 
-No aircraft with a plain wing can be fast enough with the battery that it can carry. The closest one is 13% too slow, so a longer time limit is the first thing to ask for. The last line says that the concept would fly if its fittings had as little drag as the low end of their range.
+No aircraft with a plain wing can be fast enough with the battery that it can carry. The closest one is 3% too slow, so a longer time limit is the first thing to ask for. The last lines list the inputs that would be enough on their own. For example, the concept would fly if its fittings had as little drag as the low end of their range.
 
 ## Size one concept
 
@@ -161,8 +166,8 @@ print(f"twists off at {flex.twist_off_airspeed:.0f} m/s")
 
 ```
 washout 1.96 degrees
-tips 1.3 mm lower
-twists off at 165 m/s
+tips 1.6 mm lower
+twists off at 161 m/s
 ```
 
 This wing is stiff, so the two shapes are almost the same. A fast aircraft with a wood wing shows more difference. `best.wing_flex.spar` lists the size of the spar from the root to the tip.
@@ -206,10 +211,10 @@ for span, one in zip(spans, aircraft):
 ```
 
 ```
-1.4 m  2.383 kg
-1.6 m  2.370 kg
-1.8 m  2.371 kg
-2.0 m  2.381 kg
+1.4 m  2.493 kg
+1.6 m  2.477 kg
+1.8 m  2.475 kg
+2.0 m  2.481 kg
 ```
 
 You can fix any name in `best.unknowns` except `payload_mass` and `distance`, which belong to the mission. The studies can also differ in the mission, the style, or the rules, which gives you a trade study over distance or stall speed. `sweep` starts each search from the aircraft before it, so put similar studies next to each other.
@@ -220,7 +225,7 @@ You can fix any name in `best.unknowns` except `payload_mass` and `distance`, wh
 stretched = study.evaluate(concept, best.unknowns | {"wing_span": 1.9})
 for requirement in stretched.requirements:
     if requirement.excess > 1e-3:
-        print(requirement.name, f"{requirement.excess:.1%}")
+        print(requirement.name, f"{requirement.excess:.3f}", requirement.measure)
 ```
 
 ## Choose an airfoil
@@ -282,36 +287,52 @@ For the same reason, `custom.airfoil` has a `lift_limit`, which holds its greate
 airfoil = replace(Airfoil.read("custom.dat"), lift_limit=chosen.airfoil)
 ```
 
-## Turn the wing into parts
+## Turn the aircraft into parts
 
-Sizing works with any skin thickness and with a number of ribs that need not be whole. `build` turns the wing of an aircraft into parts that you can make. It takes the skin and the web from stock, gives each spar cap a width and a height, and puts the ribs at equal distances. Then it sizes the aircraft again with the masses of these parts.
+Sizing works with any skin thickness and with a number of ribs that need not be whole. `build` turns an aircraft into parts that you can make. It takes the skin and the web from stock, gives each spar cap a width and a height, and puts the ribs at equal distances. The body becomes a shell with formers, or four longerons with posts and diagonals. Then `build` sizes the aircraft again with the masses of these parts.
 
 ```python
 built = study.build(concept, best)
 
 print(f"{best.takeoff_mass:.3f} kg before, {built.aircraft.takeoff_mass:.3f} kg with real parts")
-for line, mass in built.wing.masses.items():
-    print(f"{line:16}{mass * 1000:7.1f} g")
+for line, mass in built.masses.items():
+    print(f"{line:26}{mass * 1000:7.1f} g")
 print(f"{built.wing.ribs} ribs, {built.wing.rib_spacing * 1000:.1f} mm apart")
 ```
 
 ```
-2.370 kg before, 2.374 kg with real parts
-wing spar          29.2 g
-wing nose box     184.2 g
-wing ribs          18.0 g
-25 ribs, 70.4 mm apart
+2.474 kg before, 2.452 kg with real parts
+wing spar                    30.1 g
+wing nose box               190.3 g
+wing ribs                    18.1 g
+horizontal tail spar          4.5 g
+horizontal tail sheeting      5.9 g
+horizontal tail ribs          1.4 g
+vertical tail spar            2.4 g
+vertical tail sheeting        4.0 g
+vertical tail ribs            1.1 g
+body longerons               27.8 g
+body posts and diagonals     26.0 g
+boom                         45.6 g
+body firewall and bulkhead   41.7 g
+body wing and gear mounts    59.4 g
+body floor                   13.0 g
+landing gear                158.9 g
+25 ribs, 72.8 mm apart
 ```
 
 `built.aircraft` meets every requirement of the study with these parts. Its span and chord can differ a little from those of `best`, so work with `built.aircraft` from here on.
 
-`write` saves every part as a solid in a STEP file, which most CAD programs open:
+`write` saves every part as a solid in one STEP file, which most CAD programs open:
 
 ```python
+built.write("aircraft.step")
 built.wing.write("wing.step")
 ```
 
-The wing in the file has the [shape to build](#get-the-shape-to-build), with its washout and its lower tips. The file has the caps, the web, the skin, the ribs, and the foam cores. You add the covering, the leading and trailing edges, the ailerons, and the joints yourself.
+The first file has the whole aircraft, and the second only the wing. `built.tail` and `built.body` have a `write` of their own. The wing has the [shape to build](#get-the-shape-to-build), with its washout and its lower tips. The battery, the payload, the avionics, and the motors are plain boxes and cylinders, which show where they go.
+
+You add the covering, the leading and trailing edges, the control surfaces, the propellers, and the joints yourself.
 
 ## Size for a score
 
@@ -346,11 +367,11 @@ for sensitivity in study.sensitivities(concept, best)[:5]:
 ```
 
 ```
--16.8 g for 1% more stall speed
-+12.1 g for 1% more payload mass
- +9.7 g for 1% more allowance.as_built
- -8.8 g for 1% more max_lift.wing
- -8.8 g for 1% more max_lift.section
+-17.8 g for 1% more stall speed
++12.5 g for 1% more payload mass
++11.0 g for 1% more distance
+ +9.6 g for 1% more allowance.as_built
+ -8.9 g for 1% more max_lift.wing
 ```
 
 The list covers the mission, the avionics, the rules, and the uncertain inputs of the models. Use it to decide which requirement to argue about, and which part or measurement to spend time on. The numbers hold for small changes. For a large one, size the aircraft again.

@@ -2,13 +2,21 @@
 
 use crate::Scalar;
 use crate::design::{Design, Motors};
-use crate::loads::{GRAVITY, LoadRequirements, larger};
+use crate::loads::{GRAVITY, LoadRequirements, larger, smaller};
 use crate::power::OperatingPoint;
-use crate::sizing::geometry::{AVIONICS_LENGTH, NOSE_LENGTH};
+use crate::sizing::geometry::{BOOM_SHARE, NOSE_LENGTH};
 use crate::sizing::problem::Problem;
 use crate::sizing::{Performance, Unknowns};
 use crate::structure::{WingFlex, boom_slope};
 use serde::Serialize;
+
+/// Length of the box of the battery, which is as wide and as high as the payload and fills the
+/// space around it. It is at least as long as one cell.
+pub(crate) fn battery_length<T: Scalar>(volume: T, [_, width, height]: [f64; 3]) -> T {
+    /// The common round cells are 65 to 70 mm long.
+    const CELL_LENGTH: f64 = 0.07;
+    larger(volume / (width * height), T::from(CELL_LENGTH))
+}
 
 /// One requirement of a sized aircraft.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -216,19 +224,17 @@ impl Problem<'_> {
     }
 
     /// From front to rear, the body holds the battery, payload, and avionics.
-    fn arrangement<T: Scalar>(&self, design: &Design<T>, battery_x: T) -> [Requirement<T>; 4] {
-        /// The common round cells are 65 to 70 mm long.
-        const CELL_LENGTH: f64 = 0.07;
-        let [payload_length, width, height] = self.brief.mission.payload.size;
-        let (body, wing_x) = (&design.body, design.wing.x);
-        // The battery fits into the space around the payload.
-        let filled = self.models.power.battery_volume(&design.power.battery) / (width * height);
-        let half_battery = larger(filled, T::from(CELL_LENGTH)) * 0.5;
+    fn arrangement<T: Scalar>(&self, design: &Design<T>, battery_x: T) -> [Requirement<T>; 7] {
+        let size @ [payload_length, ..] = self.brief.mission.payload.size;
+        let (body, wing_x, tail) = (&design.body, design.wing.x, &design.tail);
+        let volume = self.models.power.battery_volume(&design.power.battery);
+        let half_battery = battery_length(volume, size) * 0.5;
         let half_payload = 0.5 * payload_length;
-        let cone = larger(
-            larger(body.width, body.height) * self.brief.rules.tail_cone,
-            T::from(AVIONICS_LENGTH),
-        );
+        let chord = tail.surface.root_chord;
+        let chord = tail.fin.map_or(chord, |fin| larger(chord, fin.root_chord));
+        // From the quarter chord of the wing.
+        let tail_front = tail.arm - chord * 0.25;
+        let boom = body.boom.map_or(T::from(0.0), |boom| boom.front_diameter);
         let metres = |name, value, limit| at_least_in(Measure::Metres, name, value, limit);
         [
             metres(
@@ -241,11 +247,24 @@ impl Problem<'_> {
                 wing_x - half_payload,
                 battery_x + half_battery,
             ),
-            metres("body length", body.length, wing_x + half_payload + cone),
             metres(
-                "tail behind the body",
-                wing_x + design.tail.arm,
+                "body length",
                 body.length,
+                wing_x + half_payload + body.cone.length,
+            ),
+            metres("tail behind the body", wing_x + tail_front, body.length),
+            // The lattice gives a false thrust to surfaces above each other, and to a tail that is
+            // wider than the wing.
+            metres(
+                "tail behind the wing",
+                tail_front,
+                design.wing.surface.root_chord * 0.75,
+            ),
+            at_most("tail span", tail.surface.span, design.wing.surface.span),
+            at_most(
+                "boom diameter",
+                boom,
+                smaller(body.width, body.height) * BOOM_SHARE,
             ),
         ]
     }

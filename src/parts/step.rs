@@ -2,17 +2,17 @@
 
 use std::fmt::Write;
 
-use super::loft::{Edge, Loft, Point, Section};
+use super::loft::{Edge, Frame, Loft, Point, Section};
 
 /// The text of a STEP file with one part. Its solids have names, and its unit is the millimetre.
 pub(super) fn write<'a>(
     product: &str,
-    solids: impl Iterator<Item = (&'a str, &'a Loft)>,
+    solids: impl Iterator<Item = (&'a str, &'a Loft, &'a Frame)>,
 ) -> String {
     let mut file = File::default();
     let origin = file.axes([0.0; 3], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]);
     let mut items = vec![origin];
-    items.extend(solids.map(|(name, solid)| file.solid(name, solid)));
+    items.extend(solids.map(|(name, solid, frame)| file.solid(name, solid, frame)));
     file.product(product, &items);
     format!(
         "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\n\
@@ -95,9 +95,12 @@ impl File {
         ))
     }
 
-    fn solid(&mut self, name: &str, solid: &Loft) -> Id {
+    fn solid(&mut self, name: &str, solid: &Loft, frame: &Frame) -> Id {
         let sections = &solid.0;
-        let cuts: Vec<_> = sections.iter().map(|section| self.cut(section)).collect();
+        let cuts: Vec<_> = sections
+            .iter()
+            .map(|section| self.cut(section, frame))
+            .collect();
         let mut faces = Vec::new();
         for (index, pair) in sections.windows(2).enumerate() {
             for l in 0..pair[0].loops.len() {
@@ -107,15 +110,15 @@ impl File {
                 let rails: Vec<_> = (0..count)
                     .map(|e| {
                         let ends = [
-                            from.place(from.loops[l][e].start()),
-                            to.place(to.loops[l][e].start()),
+                            from.place(from.loops[l][e].start(), frame),
+                            to.place(to.loops[l][e].start(), frame),
                         ];
                         self.edge(&ends, [near[e].start, far[e].start])
                     })
                     .collect();
                 for e in 0..count {
-                    let surface =
-                        self.surface([from, to].map(|section| (section, &section.loops[l][e])));
+                    let edges = [from, to].map(|section| (section, &section.loops[l][e]));
+                    let surface = self.surface(edges, frame);
                     let next = rails[(e + 1) % count];
                     let around = vec![
                         (near[e].id, false),
@@ -131,9 +134,9 @@ impl File {
         for (index, forward) in [(0, true), (sections.len() - 1, false)] {
             let out = if forward { -1.0 } else { 1.0 };
             let axes = self.axes(
-                [0.0, sections[index].y, 0.0],
-                [0.0, out, 0.0],
-                [1.0, 0.0, 0.0],
+                frame.point([0.0, sections[index].y, 0.0]),
+                frame.turn([0.0, out, 0.0]),
+                frame.turn([1.0, 0.0, 0.0]),
             );
             let plane = self.add(format!("PLANE('',#{axes})"));
             let loops: Vec<Vec<_>> = cuts[index]
@@ -153,15 +156,15 @@ impl File {
     }
 
     /// The edges of each loop of a section.
-    fn cut(&mut self, section: &Section) -> Vec<Vec<CutEdge>> {
+    fn cut(&mut self, section: &Section, frame: &Frame) -> Vec<Vec<CutEdge>> {
         let mut cut = Vec::new();
         for edges in &section.loops {
             let starts: Vec<_> = edges
                 .iter()
-                .map(|edge| self.vertex(section.place(edge.start())))
+                .map(|edge| self.vertex(section.place(edge.start(), frame)))
                 .collect();
             let drawn = edges.iter().enumerate().map(|(e, edge)| {
-                let control: Vec<_> = section.control(edge);
+                let control: Vec<_> = section.control(edge, frame);
                 let id = self.edge(&control, [starts[e], starts[(e + 1) % starts.len()]]);
                 CutEdge {
                     id,
@@ -174,8 +177,8 @@ impl File {
     }
 
     /// Between an edge of one section and the same edge of the next, facing away from the solid.
-    fn surface(&mut self, edges: [(&Section, &Edge); 2]) -> Id {
-        let controls = edges.map(|(section, edge)| section.control(edge));
+    fn surface(&mut self, edges: [(&Section, &Edge); 2], frame: &Frame) -> Id {
+        let controls = edges.map(|(section, edge)| section.control(edge, frame));
         let (degree, [counts, knots]) = degree_and_knots(controls[0].len());
         let [first, second] = controls.map(|control| {
             let row: Vec<_> = control.into_iter().map(|at| self.point(at)).collect();
@@ -232,16 +235,17 @@ struct CutEdge {
 }
 
 impl Section {
-    fn place(&self, [x, z]: Point) -> [f64; 3] {
-        [x, self.y, z]
+    fn place(&self, [x, z]: Point, frame: &Frame) -> [f64; 3] {
+        frame.point([x, self.y, z])
     }
 
     /// A line needs only its ends.
-    fn control(&self, edge: &Edge) -> Vec<[f64; 3]> {
+    fn control(&self, edge: &Edge, frame: &Frame) -> Vec<[f64; 3]> {
+        let place = |point| self.place(point, frame);
         if edge.is_line() {
-            vec![self.place(edge.start()), self.place(edge.end())]
+            vec![place(edge.start()), place(edge.end())]
         } else {
-            edge.0.iter().map(|&point| self.place(point)).collect()
+            edge.0.iter().map(|&point| place(point)).collect()
         }
     }
 }

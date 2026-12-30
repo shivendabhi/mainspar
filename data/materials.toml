@@ -18,6 +18,7 @@ strength = { value = 38.7e6, low = 30e6, high = 45e6, unit = "Pa", source = "USD
 
 [plywood]
 density = { value = 680, low = 620, high = 730, unit = "kg/m3", source = "Assumption, typical birch plywood" }
+strength = { value = 50.9e6, low = 42.9e6, high = 65.9e6, unit = "Pa", source = "Handbook of Finnish Plywood, table 3-2, birch in bending along the grain of its faces, 5th percentile. The value is for 5 plies of 6.5 mm, the low for 9 plies of 12 mm, and the high for 3 plies of 4 mm. https://koskisen.fi/wp-content/uploads/materials/Handbook-of-Finnish-Plywood.pdf" }
 
 [foam]
 density = { value = 28, low = 25, high = 35, unit = "kg/m3", source = "Assumption, light extruded polystyrene for wing cores" }
@@ -54,10 +55,10 @@ oracover_areal_mass = { value = 0.085, low = 0.064, high = 0.109, unit = "kg/m2"
 motor_pods = { value = 0.25, low = 0.1, high = 0.5, unit = "mass of mounts and housings / mass of motors on the wing", source = "Assumption. A motor in the nose sits on the body, whose formers are counted already." }
 flap_hardware = { value = 1, low = 0.5, high = 2, unit = "real / given mass", source = "Assumption, for the servos and hinges of flaps, whose mass the user gives" }
 glue = { value = 0.06, low = 0.03, high = 0.12, unit = "glue mass / joined mass", source = "Assumption. No source was found for whole airframes." }
-landing_gear = { value = 0.0655, low = 0.0299, high = 0.143, unit = "gear mass / takeoff mass", source = "Fitted to the weighed gears in data/aircraft/. A test checks it." }
+landing_gear = { value = 0.0648, low = 0.0298, high = 0.141, unit = "gear mass / takeoff mass", source = "Fitted to the weighed gears in data/aircraft/. A test checks it." }
 # The best estimate stays at 1, so no weighed part moves it. The range is how far
 # builders differ. `ranges_match_the_weighed_parts` works it out again.
-as_built = { value = 1, low = 0.571, high = 1.75, unit = "finished mass / planned mass", source = "Weighed wings, tails, and bodies in data/aircraft/" }
+as_built = { value = 1.0, low = 0.580, high = 1.72, unit = "finished mass / planned mass", source = "Weighed wings, tails, and bodies in data/aircraft/" }
 
 # Thicknesses that builders of small aircraft use when no load sets them.
 [practice]

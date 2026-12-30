@@ -6,8 +6,8 @@
 //!   and tail. `geometry` lays out its nodes and `lattice` solves it.
 //! - Each strip of the lattice then takes the drag of its airfoil at its lift, from Bora
 //!   (`section`). `airfoil` holds the shape of the airfoils.
-//! - The fin, body, booms, fittings, flaps, and motor pods add drag, and the body adds a
-//!   nose-up moment (`body`).
+//! - The fin, body, booms, fittings, flaps, motor pods, and landing gear add drag, and the
+//!   body adds a nose-up moment (`body`).
 //!
 //! The aircraft is in trim when [`Forces::moment_about`] its centre of gravity is zero.
 //! It is stable when that centre is ahead of [`Forces::neutral_point`].
@@ -34,6 +34,7 @@ pub use stall::{Stall, WingStall};
 
 use crate::Scalar;
 use crate::design::{Body, Concept, Design, Lift, Motor, Motors, Surface, Wing};
+use crate::loads::GRAVITY;
 use crate::material::{Bound, Properties, PropertyError};
 use geometry::sheets;
 use lattice::{Flow, Lattice, drag_direction, lift_direction};
@@ -100,11 +101,18 @@ pub struct Drag<T> {
     pub flap_gaps: T,
     /// Housings of motors on the wing.
     pub pods: T,
+    pub landing_gear: T,
 }
 
 impl<T: Scalar> Drag<T> {
     pub fn total(&self) -> T {
-        self.induced + self.surfaces + self.body + self.fittings + self.flap_gaps + self.pods
+        self.induced
+            + self.surfaces
+            + self.body
+            + self.fittings
+            + self.flap_gaps
+            + self.pods
+            + self.landing_gear
     }
 
     pub(crate) fn scaled(self, factor: T) -> Self {
@@ -115,6 +123,7 @@ impl<T: Scalar> Drag<T> {
             fittings: self.fittings * factor,
             flap_gaps: self.flap_gaps * factor,
             pods: self.pods * factor,
+            landing_gear: self.landing_gear * factor,
         }
     }
 }
@@ -140,6 +149,9 @@ impl Aerodynamics {
     }
 
     /// The forces on the aircraft in one flight condition, and its neutral point.
+    ///
+    /// The wheels grow with the mass that they carry, and the lift stands for the weight. So the
+    /// drag of a landing gear holds in level flight only.
     pub fn forces<T: Scalar>(
         &self,
         design: &Design<T>,
@@ -189,6 +201,16 @@ impl Aerodynamics {
             pods: match concept.motors {
                 Motors::One => T::from(0.0),
                 Motors::Two => self.pod_drag(&design.power.motor, flight) * concept.motors.count(),
+            },
+            landing_gear: match &design.landing_gear {
+                None => T::from(0.0),
+                Some(gear) => {
+                    // In level flight the lift is the weight.
+                    let takeoff_mass = pressure * lift / GRAVITY;
+                    let wheels = gear.wheel_area(takeoff_mass) * self.factors.wheel_drag;
+                    let struts = gear.strut_area(takeoff_mass) * self.factors.strut_drag;
+                    (wheels + struts) * pressure
+                }
             },
         };
         let upset = body::upsetting_moment(&design.body) * flight.angle;
@@ -328,6 +350,8 @@ struct Factors {
     flap_max_lift: f64,
     pod_drag: f64,
     pod_diameter: f64,
+    wheel_drag: f64,
+    strut_drag: f64,
     vee_tail_area: f64,
 }
 
@@ -342,6 +366,8 @@ impl Factors {
             flap_max_lift: constants.get("max_lift.flap")?,
             pod_drag: constants.get("pod.drag")?,
             pod_diameter: constants.get("pod.diameter")?,
+            wheel_drag: constants.get("landing_gear.wheel_drag")?,
+            strut_drag: constants.get("landing_gear.strut_drag")?,
             vee_tail_area: constants.get("vee_tail.area")?,
         })
     }
@@ -381,5 +407,25 @@ impl AeroError {
 
     fn lattice(error: impl std::fmt::Display) -> Self {
         Self::Lattice(error.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Gear D of NACA Report 518, figures 6 and 19, with the longer strut and a lift
+    /// coefficient of 0.4. It has a wheel, a bare strut, and a bare fork, and a drag of
+    /// 13.1 lb at 100 miles per hour. The wheel's drag comes from other tests in the report.
+    #[test]
+    fn landing_gear_in_a_wind_tunnel() {
+        const MEASURED: f64 = 13.1 / 25.6;
+        const SQUARE_INCHES: f64 = 144.0;
+        let factors = Aerodynamics::new(Grid::COARSE).unwrap().factors;
+        let wheel = 15.0 * 5.31 * factors.wheel_drag;
+        let strut_and_fork = (1.5 * 15.75 + 0.75 * 7.5) * factors.strut_drag;
+        let calculated = (wheel + strut_and_fork) / SQUARE_INCHES;
+        println!("{calculated:.3} ft2, measured {MEASURED:.3}");
+        assert!((calculated / MEASURED - 1.0).abs() < 0.2);
     }
 }

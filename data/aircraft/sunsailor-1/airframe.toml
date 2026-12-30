@@ -18,6 +18,8 @@ vee = { span = 0.84, chord = 0.23 }
 length = 0.944
 width = 0.09
 height = 0.09
+nose = { length = 0.175, end = 0.422 }
+cone = { length = 0.16, end = 0.467 }
 boom = { count = 1, length = 1.085, diameter = 0.033 }
 
 [loads]

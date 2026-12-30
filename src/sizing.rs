@@ -15,6 +15,9 @@ mod weighing;
 
 use thiserror::Error;
 
+pub(crate) use geometry::AVIONICS_LENGTH;
+pub(crate) use requirements::battery_length;
+
 pub use aircraft::{Aircraft, Outcome, Performance};
 pub use brief::{Avionics, Brief};
 pub(crate) use problem::Problem;
@@ -130,5 +133,7 @@ pub fn evaluate(
     problem.evaluate(&unknowns)
 }
 
+#[cfg(test)]
+mod body_strength;
 #[cfg(test)]
 mod tests;

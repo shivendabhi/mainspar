@@ -20,6 +20,8 @@ vee = { span = 0.79, chord = 0.127 }
 length = 1.6665
 width = 0.146
 height = 0.088
+nose = { length = 0.3, end = 0.312 }
+cone = { length = 0.787, end = 0 }
 
 [loads]
 limit_factor = 3

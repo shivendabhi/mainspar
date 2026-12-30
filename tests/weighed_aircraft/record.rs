@@ -3,7 +3,9 @@
 use std::path::{Path, PathBuf};
 
 use mainspar::aero::Airfoil;
-use mainspar::design::{Battery, Body, Boom, Design, Motor, Power, Propeller, Surface, Tail, Wing};
+use mainspar::design::{
+    Battery, Body, Boom, Design, Motor, Power, Propeller, Surface, Tail, Taper, Wing,
+};
 use mainspar::loads::{LoadRequirements, WingStiffness};
 use mainspar::structure::{BodyStyle, TailStyle, WingStyle};
 use serde::Deserialize;
@@ -64,7 +66,34 @@ pub struct BodyShape {
     length: f64,
     width: f64,
     height: f64,
+    nose: Option<TaperShape>,
+    cone: Option<TaperShape>,
     boom: Option<BoomShape>,
+}
+
+/// `end` is the size at the end of the body, divided by the full size.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TaperShape {
+    length: f64,
+    end: f64,
+}
+
+impl BodyShape {
+    /// The middle of the bodies whose reports show an end stands in for one that does not.
+    fn tapers(&self) -> [Taper<f64>; 2] {
+        let size = self.width.max(self.height);
+        [(self.nose, 0.71, 0.44), (self.cone, 1.92, 0.47)].map(|(shape, length, end)| {
+            let shape = shape.unwrap_or(TaperShape {
+                length: length * size,
+                end,
+            });
+            Taper {
+                length: shape.length,
+                end: shape.end,
+            }
+        })
+    }
 }
 
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -125,6 +154,7 @@ impl Airframe {
             (None, Some(horizontal), Some(vertical)) => (horizontal, Some(vertical.into())),
             _ => panic!("a tail is either `vee`, or `horizontal` with `vertical`"),
         };
+        let [nose, cone] = self.body.tapers();
         Design {
             wing: Wing {
                 surface: Surface {
@@ -151,6 +181,8 @@ impl Airframe {
                 length: self.body.length,
                 width: self.body.width,
                 height: self.body.height,
+                nose,
+                cone,
                 boom: self.body.boom.map(|boom| Boom {
                     count: boom.count,
                     length: boom.length,
@@ -158,6 +190,7 @@ impl Airframe {
                     rear_diameter: boom.diameter,
                 }),
             },
+            landing_gear: None,
             power: Power {
                 motor: Motor {
                     mass: 0.0,

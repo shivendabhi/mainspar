@@ -12,8 +12,6 @@ import power
 import structure
 from surface import Surface
 
-NOSE_LENGTH = 0.08
-AVIONICS_LENGTH = 0.12
 BOOM_OVERLAP = 0.15
 BOOM_TAPER = 0.6
 WASHOUT = 0.035
@@ -145,9 +143,9 @@ def at_least(value, limit):
 def _equipment(concept, plane):
     """Mass and position of everything but the airframe. The battery has no position yet."""
     motors_x = (
-        NOSE_LENGTH / 2 if concept.motors == 1 else plane.wing_x - 0.4 * plane.wing.root_chord
+        c.NOSE_LENGTH / 2 if concept.motors == 1 else plane.wing_x - 0.4 * plane.wing.root_chord
     )
-    avionics_x = plane.wing_x + (c.PAYLOAD_SIZE[0] + AVIONICS_LENGTH) / 2
+    avionics_x = plane.wing_x + (c.PAYLOAD_SIZE[0] + c.AVIONICS_LENGTH) / 2
     parts = {name: (mass, motors_x) for name, mass in power.masses(plane).items()}
     parts["payload"] = (c.PAYLOAD_MASS, plane.wing_x)
     parts["avionics"] = (c.AVIONICS_MASS, avionics_x)
@@ -211,18 +209,25 @@ def model(opti, concept, x):
 
     half_payload = c.PAYLOAD_SIZE[0] / 2
     half_battery = power.battery_length(plane) / 2
-    cone = max(max(c.BODY_WIDTH, c.BODY_HEIGHT) * c.TAIL_CONE, AVIONICS_LENGTH)
     static_margin = (cruise.neutral_point - balance) / plane.wing.mean_chord
     slowest = c.DISTANCE / c.TIME_LIMIT + c.HEADWIND
+    # The fin has a larger chord than the horizontal tail in some designs, and a V tail has none.
+    chord = plane.tail.root_chord
+    if plane.fin is not None:
+        chord = np.maximum(chord, plane.fin.root_chord)
+    tail_front = plane.tail_arm - chord / 4
     excesses = {
         "stall speed": at_least(stall.lift, cruise.lift),
         "arrival in time": at_least(airspeed, slowest),
         "climb rate": at_least(climb.thrust, drag + cruise.lift * c.CLIMB_RATE / airspeed),
         "battery energy": at_most(energy, power.stored_energy(plane) * (1 - c.BATTERY_RESERVE)),
-        "battery behind the nose": half_battery + NOSE_LENGTH - battery_x,
+        "battery behind the nose": half_battery + c.NOSE_LENGTH - battery_x,
         "battery in front of the payload": battery_x + half_battery - plane.wing_x + half_payload,
-        "body length": plane.wing_x + half_payload + cone - plane.body_length,
-        "tail behind the body": plane.body_length - plane.wing_x - plane.tail_arm,
+        "body length": plane.wing_x + half_payload + c.CONE_LENGTH - plane.body_length,
+        "tail behind the body": plane.body_length - plane.wing_x - tail_front,
+        "tail behind the wing": 0.75 * plane.wing.root_chord - tail_front,
+        "tail span": at_most(plane.tail.span, plane.wing.span),
+        "boom diameter": at_most(plane.boom_front, c.BOOM_SHARE * min(c.BODY_WIDTH, c.BODY_HEIGHT)),
         "takeoff mass adds up": at_most(total, takeoff_mass),
         "static margin": c.STATIC_MARGIN - static_margin,
         "tail size": at_least(volume, c.TAIL_VOLUME),

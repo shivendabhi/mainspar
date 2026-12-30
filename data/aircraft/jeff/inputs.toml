@@ -52,6 +52,16 @@ outer_width = { value = 8.25, unit = "in", page = 83 }
 outer_height = { value = 4.25, unit = "in", page = 83 }
 inner_width = { value = 8.0, unit = "in", page = 83 }
 inner_height = { value = 4.0, unit = "in", page = 83 }
+nose_length = { value = 1.5, unit = "in", page = 83 }
+front_width = { value = 0, unit = "in", page = 109, note = "Measured in the drawing. The nose comes to a point in plan." }
+front_height = { value = 1.4, unit = "in", page = 109, note = "Measured in the drawing against the 52.00 in length." }
+tail_cone_length = { value = 4.0, unit = "in", page = 83, note = "The drawing on page 109 shows about 6.5 in of taper." }
+rear_width = { value = 8.25, unit = "in", page = 109, note = "Measured in the drawing. No taper in plan." }
+rear_height = { value = 1.1, unit = "in", page = 109, note = "Measured in the drawing." }
+frames = { value = "side panel stations about 4.1 in apart", page = 109, note = "Measured in the drawing." }
+wing_mount = { value = "wing and canard held on with rubber lashing", page = 69 }
+access_ports = { value = "cargo and maintenance access ports", page = 72 }
+not_stated = ["firewall", "large lightening holes", "hatch size"]
 # Design parts list. Sizes are in inches.
 [body.structure]
 main_beams = { value = "spruce, 1/8 x 1/8 x 50, 4 of", page = 73 }

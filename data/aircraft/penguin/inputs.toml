@@ -38,10 +38,19 @@ width = { value = 0.25, unit = "ft", page = 34 }
 height = { value = 0.5, unit = "ft", page = 34, note = "At the front. It tapers to 0.25 ft." }
 tail_arm = { value = 34.4, unit = "in", page = 86, note = "Centre of gravity to the tail." }
 build_style = { value = "one wood box beam along the whole length, with light framing in front, film covering", page = 45, note = "Page 46 shows the framing." }
+nose_length = { value = 8.6, unit = "in", page = 6, note = "Measured in the drawing against the 52 in length. It includes the cowling." }
+front_width = { value = 2.6, unit = "in", page = 6, note = "Measured in the drawing, at the cowling front." }
+front_height = { value = 3.1, unit = "in", page = 6, note = "Measured in the drawing, at the cowling front." }
+tail_cone_length = { value = 35, unit = "in", page = 6, note = "Measured in the drawing. From the full section to the rear end." }
+rear_width = { value = 0.25, unit = "ft", page = 34, note = "The width is stated for the whole fuselage." }
+rear_height = { value = 0.25, unit = "ft", page = 34, note = "The same page also gives 0.23 ft. The drawing on page 6 shows about 1.1 in." }
 
 [body.structure]
 box_beam = { value = "1/8 in thick, outside 3/4 x 1/2 in", page = 49, note = "Design value. The material is in a table that is hard to read." }
 as_built_changes = { value = "extra balsa near the rear to support the film, engine moved 1.5 in forward", page = 84 }
+wing_mount = { value = "high wing through the body", page = 6, note = "Measured in the drawing." }
+gear_mount = { value = "main gear about 4 in behind the front of the box, tail wheel at the rear", page = 6, note = "Measured in the drawing." }
+not_stated = ["firewall", "frames", "large lightening holes", "hatch size"]
 
 [landing_gear]
 layout = { value = "tail dragger, three wheels", page = 86 }
