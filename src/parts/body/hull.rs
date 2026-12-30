@@ -108,13 +108,8 @@ impl Hull {
     }
 
     pub fn middle(&self, x: f64) -> f64 {
-        let next = if x < self.stations[1] {
-            1
-        } else if x < self.stations[2] {
-            2
-        } else {
-            3
-        };
+        // The station at the end of the stretch that `x` lies in.
+        let next = 1 + self.stations[1..3].iter().filter(|&&end| x >= end).count();
         let [from, to] = [self.stations[next - 1], self.stations[next]];
         let share = (x - from) / (to - from);
         self.middles[next - 1] + share * (self.middles[next] - self.middles[next - 1])
