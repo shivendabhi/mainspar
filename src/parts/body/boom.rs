@@ -78,18 +78,12 @@ impl Fuselage<'_> {
             }
         }
         // Its ends are upright, so that the front lies flat against the bulkhead.
-        let (solid, frame) = along_x(&[front, quarter, end], |x| {
+        let solid = along_x(&[front, quarter, end], |x| {
             let at = [0.0, axis.height(x)];
             let inside = ellipse(at, [radius(x) - wall; 2]);
             vec![ellipse(at, [radius(x); 2]), hole(inside)]
         });
         let density = construction.boom.laminate.density;
-        Ok(Part::new(
-            "boom".to_owned(),
-            "boom".to_owned(),
-            density,
-            solid,
-            frame,
-        ))
+        Ok(Part::new("boom", "boom", density, solid))
     }
 }

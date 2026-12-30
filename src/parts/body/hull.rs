@@ -6,7 +6,8 @@ use super::boom::Axis;
 use super::{PartsError, Shape, along_x, misfit};
 use crate::design::Body;
 use crate::parts::loft::{Edge, Point};
-use crate::sizing::{Brief, SizingError};
+use crate::parts::property;
+use crate::sizing::Brief;
 use crate::structure::{BodyConstruction, BodySizes};
 
 /// What the walls take from the inside of the body.
@@ -52,8 +53,7 @@ impl Walls {
                 bay: truss.bay,
             }));
         }
-        let density = brief.properties.get("carbon_laminate.density");
-        let density = density.map_err(SizingError::from)?;
+        let density = property(brief, "carbon_laminate.density")?;
         Ok(Self::Shell(construction.shell.areal_mass / density))
     }
 

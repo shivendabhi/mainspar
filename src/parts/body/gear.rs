@@ -57,10 +57,9 @@ impl Fuselage<'_> {
         let listed = items.iter().filter(|item| item.name.0 == LANDING_GEAR);
         let mass: f64 = listed.map(|item| item.mass).sum();
         let total: f64 = pieces.iter().map(|(_, (solid, _))| solid.volume().0).sum();
-        let pieces = pieces.into_iter().map(|(name, (solid, frame))| {
-            let line = LANDING_GEAR.to_owned();
-            Part::new(name, line, mass / total, solid, frame)
-        });
+        let pieces = pieces
+            .into_iter()
+            .map(|(name, solid)| Part::new(name, LANDING_GEAR, mass / total, solid));
         Ok(pieces.collect())
     }
 

@@ -14,9 +14,9 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use super::loft::{Edge, Frame, Loft, Section};
-use super::{Part, PartsError, SurfaceParts, masses, step_of};
+use super::{Part, PartsError, Shape, SurfaceParts, construction, masses, step_of};
 use crate::design::Motors;
-use crate::sizing::{Aircraft, Brief, Models, SizingError};
+use crate::sizing::{Aircraft, Brief, Models};
 use crate::structure::{BodySizes, Construction, Plate, sized_body};
 use boom::Axis;
 use hull::{Hull, Walls};
@@ -35,9 +35,6 @@ pub struct BodyParts {
     /// the masses of the mass list. They are not airframe.
     pub equipment: Vec<Part>,
 }
-
-/// A solid, and where it lies.
-type Shape = (Loft, Frame);
 
 /// What the parts of a body are made from.
 struct Fuselage<'a> {
@@ -62,8 +59,7 @@ impl BodyParts {
         motors: Motors,
         wing: &SurfaceParts,
     ) -> Result<Self, PartsError> {
-        let construction = brief.style.construction(&brief.properties);
-        let construction = construction.map_err(SizingError::from)?;
+        let construction = construction(brief)?;
         let (design, flown) = (&aircraft.design, &aircraft.flown);
         let loads = brief.rules.loads(&brief.mission, flown.airspeed);
         let (sizes, boom_wall) = sized_body(design, &construction, &loads, flown.takeoff_mass);
@@ -118,11 +114,6 @@ impl BodyParts {
 }
 
 impl Fuselage<'_> {
-    fn property(&self, name: &str) -> Result<f64, PartsError> {
-        let value = self.brief.properties.get(name);
-        Ok(value.map_err(SizingError::from)?)
-    }
-
     fn plate(&self, name: &str) -> &Plate {
         let mut plates = self.construction.body.plates.iter();
         let plate = plates.find(|plate| plate.name == name);
@@ -130,9 +121,9 @@ impl Fuselage<'_> {
     }
 
     /// A part of the body, at the mass that it has when finished.
-    fn part(&self, name: String, line: &str, density: f64, (solid, frame): Shape) -> Part {
+    fn part(&self, name: String, line: &str, density: f64, solid: Shape) -> Part {
         let density = density * self.construction.allowances.as_built;
-        Part::new(name, format!("body {line}"), density, solid, frame)
+        Part::new(name, format!("body {line}"), density, solid)
     }
 
     /// A part from the material of a plate.

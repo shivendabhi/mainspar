@@ -141,7 +141,7 @@ impl Fuselage<'_> {
     }
 }
 
-fn carried(name: String, line: &str, mass: f64, (solid, frame): Shape) -> Part {
-    let density = mass / solid.volume().0;
-    Part::new(name, line.to_owned(), density, solid, frame)
+fn carried(name: String, line: &str, mass: f64, solid: Shape) -> Part {
+    let density = mass / solid.0.volume().0;
+    Part::new(name, line, density, solid)
 }

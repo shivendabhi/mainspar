@@ -82,13 +82,12 @@ pub fn mass_list<T: Scalar>(
     let mut items = finished("wing", wing, allowances);
 
     let behind = tail_and_boom(design, construction, requirements, takeoff_mass);
-    let body_loads = body_loads(design, construction, requirements, takeoff_mass, &behind);
     items.extend(behind.tail);
 
     let body = body::body_items(
         &design.body,
         &construction.body,
-        &body_loads,
+        &behind.body_loads,
         design.wing.x,
         design.tail.arm,
     );
@@ -102,11 +101,14 @@ pub fn mass_list<T: Scalar>(
     MassList { items }
 }
 
-/// The lines of the tail and of the boom, and the ultimate load on the rear end of the boom.
+/// What the body carries behind it, and the ultimate loads that this and the wing put on it.
 struct TailAndBoom<T> {
+    /// Lines of the mass list.
     tail: Vec<MassItem<T>>,
-    tip_load: T,
     boom: Option<MassItem<T>>,
+    /// On the rear end of the boom.
+    tip_load: T,
+    body_loads: BodyLoads<T>,
 }
 
 fn tail_and_boom<T: Scalar>(
@@ -130,30 +132,10 @@ fn tail_and_boom<T: Scalar>(
         let front = tail_x - boom.length;
         boom::boom_item(boom, &construction.boom, tip_load, front)
     });
-    TailAndBoom {
-        tail,
-        tip_load,
-        boom,
-    }
-}
-
-fn body_loads<T: Scalar>(
-    design: &Design<T>,
-    construction: &Construction,
-    requirements: &LoadRequirements<T>,
-    takeoff_mass: T,
-    behind: &TailAndBoom<T>,
-) -> BodyLoads<T> {
-    let limit = requirements.limit_loads(&design.wing.surface, takeoff_mass);
     let lift = limit.wing * requirements.safety_factor;
-    let mass_behind: T = behind
-        .tail
-        .iter()
-        .chain(&behind.boom)
-        .map(|item| item.mass)
-        .sum();
+    let mass_behind: T = tail.iter().chain(&boom).map(|item| item.mass).sum();
     let landing = requirements.landing_factor * GRAVITY * requirements.safety_factor;
-    BodyLoads {
+    let body_loads = BodyLoads {
         // As if the wing had no weight of its own.
         wing: lift,
         gear: if construction.allowances.landing_gear > 0.0 {
@@ -163,7 +145,13 @@ fn body_loads<T: Scalar>(
         },
         // The air pushes the tail down while the wing pulls the body up. The boom counts as if
         // all of it were at the tail.
-        tail: behind.tip_load + lift * mass_behind / takeoff_mass,
+        tail: tip_load + lift * mass_behind / takeoff_mass,
+    };
+    TailAndBoom {
+        tail,
+        boom,
+        tip_load,
+        body_loads,
     }
 }
 
@@ -238,10 +226,9 @@ pub(crate) fn sized_body(
     takeoff_mass: f64,
 ) -> (BodySizes<f64>, Option<f64>) {
     let behind = tail_and_boom(design, construction, requirements, takeoff_mass);
-    let loads = body_loads(design, construction, requirements, takeoff_mass, &behind);
     let (body, wing_x, arm) = (&design.body, design.wing.x, design.tail.arm);
     let wall = |boom| boom::boom_wall(boom, &construction.boom, behind.tip_load);
-    let sizes = body::body_sizes(body, &construction.body, &loads, wing_x, arm);
+    let sizes = body::body_sizes(body, &construction.body, &behind.body_loads, wing_x, arm);
     (sizes, body.boom.as_ref().map(wall))
 }
 

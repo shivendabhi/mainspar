@@ -2,6 +2,7 @@
 
 use super::{Fuselage, Part, PartsError, TOUCHING, along_x, bounds, misfit};
 use crate::parts::loft::{ellipse, hole, rectangle};
+use crate::parts::property;
 
 /// Space between the payload and a mount.
 const MOUNT_SPACE: f64 = 0.001;
@@ -47,7 +48,7 @@ impl Fuselage<'_> {
     /// The shell, open at both ends, and its formers, which keep clear of `solids`.
     pub(super) fn shell(&self, wall: f64, solids: &[Part]) -> Result<Vec<Part>, PartsError> {
         let hull = &self.hull;
-        let density = self.property("carbon_laminate.density")?;
+        let density = property(self.brief, "carbon_laminate.density")?;
         let solid = hull.solid([0.0, hull.length()], |half, middle| {
             let inside = half.map(|half| half - wall);
             let at = [0.0, middle];
@@ -63,7 +64,7 @@ impl Fuselage<'_> {
             return Ok(Vec::new());
         };
         let (hull, length) = (&self.hull, self.hull.length());
-        let density = self.property("plywood.density")?;
+        let density = property(self.brief, "plywood.density")?;
         let thickness = formers.layup.areal_mass / density;
         let [_, width, height] = self.brief.mission.payload.size;
         // Half of the width and of the height of the opening at `x`.
@@ -74,7 +75,7 @@ impl Fuselage<'_> {
             let ([across, up], middle) = (opening(x), hull.middle(x));
             low[1] > -across && high[1] < across && low[2] > middle - up && high[2] < middle + up
         };
-        let mut taken: Vec<[f64; 2]> = Vec::new();
+        let mut taken: Vec<f64> = Vec::new();
         let mut parts = Vec::new();
         // As many as the mass list counts, from one end to the other.
         let count = (length / formers.spacing).round() as usize + 1;
@@ -82,15 +83,15 @@ impl Fuselage<'_> {
             let wanted = length * index as f64 / (count - 1).max(1) as f64;
             let room = [0.5 * thickness, length - 0.5 * thickness];
             let free = |middle: f64| {
-                let faces = [-0.5, 0.5].map(|side| middle + side * thickness);
-                let meets =
-                    |from: f64, to: f64| faces[0] < to - TOUCHING && from < faces[1] - TOUCHING;
-                middle >= room[0]
-                    && middle <= room[1]
-                    && !taken.iter().any(|&[from, to]| meets(from, to))
+                let [front, rear] = [-0.5, 0.5].map(|side| middle + side * thickness);
+                (room[0]..=room[1]).contains(&middle)
+                    && taken
+                        .iter()
+                        .all(|other| (middle - other).abs() >= thickness - TOUCHING)
                     && solids.iter().all(|part| {
                         let [low, high] = bounds(part);
-                        !meets(low[0], high[0]) || faces.iter().all(|&x| passes(part, x))
+                        let meets = front < high[0] - TOUCHING && low[0] < rear - TOUCHING;
+                        !meets || (passes(part, front) && passes(part, rear))
                     })
             };
             let start = wanted.clamp(room[0], room[1]);
@@ -99,8 +100,8 @@ impl Fuselage<'_> {
                 .flat_map(|step| [-1.0, 1.0].map(|side| start + side * STEP * f64::from(step)))
                 .find(|&middle| free(middle))
                 .ok_or(misfit("body", "former", wanted))?;
+            taken.push(middle);
             let [front, rear] = [-0.5, 0.5].map(|side| middle + side * thickness);
-            taken.push([front, rear]);
             let places = hull.cuts([front, rear]);
             for &x in &places {
                 let [across, up] = opening(x);

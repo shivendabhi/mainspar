@@ -3,8 +3,8 @@
 use super::loft::{Edge, Frame, Loft, Point, Section, closed};
 use super::profile::{Profile, Side, bisect};
 use super::surfaces::LiftingSurface;
-use super::{CapSize, Part, PartsError, ROUNDING, STRETCHES, SurfaceParts};
-use crate::sizing::{Brief, SizingError};
+use super::{CapSize, Part, PartsError, ROUNDING, STRETCHES, SurfaceParts, property};
+use crate::sizing::Brief;
 use crate::structure::{Core, FOAM_CORE, RIBS, Ribs, SHEETING, SPAR, SkinSupport, SparSection};
 
 /// A sheet that a part is cut from or laid up with.
@@ -56,7 +56,6 @@ type Loops = Vec<Vec<Edge>>;
 impl Layout {
     pub fn new(brief: &Brief, surface: LiftingSurface) -> Result<Self, PartsError> {
         let construction = &surface.construction;
-        let property = |name| brief.properties.get(name).map_err(SizingError::from);
         let spar = construction
             .spar
             .as_ref()
@@ -83,7 +82,7 @@ impl Layout {
             None => {
                 let sheeting = construction.skins.iter().find(|own| own.name == SHEETING);
                 let sheeting = sheeting.expect("a surface without a sized skin has sheeting");
-                let thickness = property("practice.wood_sheeting")?;
+                let thickness = property(brief, "practice.wood_sheeting")?;
                 let density = sheeting.layup.areal_mass / thickness;
                 let skin = layers(thickness, density, None);
                 (sheeting.name, sheeting.coverage, skin)
@@ -108,7 +107,7 @@ impl Layout {
         };
         let along_chord = (1..100).map(|i| f64::from(i) / 100.0);
         Ok(Self {
-            rib_thickness: property("practice.rib_thickness")?,
+            rib_thickness: property(brief, "practice.rib_thickness")?,
             skin,
             webs,
             skin_end: (coverage < 1.0).then_some(coverage),
@@ -343,7 +342,7 @@ impl Layout {
             "wing" => name,
             surface => format!("{surface} {name}"),
         };
-        Part::new(name, line.to_owned(), density, solid, frame)
+        Part::new(name, line, density, (solid, frame))
     }
 
     /// Both halves lie in one plane, so one rib at the root serves them.

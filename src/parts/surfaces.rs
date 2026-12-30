@@ -3,14 +3,12 @@
 use std::f64::consts::FRAC_PI_2;
 use std::sync::Arc;
 
-use super::PartsError;
 use super::loft::Frame;
+use super::{PartsError, construction};
 use crate::aero::Airfoil;
 use crate::design::Surface;
-use crate::sizing::{Aircraft, Brief, SizingError};
-use crate::structure::{
-    Construction, SparSection, SurfaceConstruction, TailStyle, WingStyle, tail_spar,
-};
+use crate::sizing::{Aircraft, Brief};
+use crate::structure::{SparSection, SurfaceConstruction, TailStyle, WingStyle, tail_spar};
 
 /// One lifting surface to lay out, in its own coordinates: x aft, y from the root to the tip,
 /// and z up.
@@ -123,11 +121,6 @@ impl LiftingSurface {
             own("vertical tail", doubled, vec![upright]),
         ])
     }
-}
-
-fn construction(brief: &Brief) -> Result<Construction, PartsError> {
-    let construction = brief.style.construction(&brief.properties);
-    Ok(construction.map_err(SizingError::from)?)
 }
 
 /// The right and the left half.
