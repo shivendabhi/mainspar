@@ -18,7 +18,7 @@ use crate::design::Concept;
 use crate::mass::SourceId;
 use crate::sizing::{Aircraft, Brief, Models, Outcome, SizingError, Unknowns, evaluate};
 use layout::Layout;
-use loft::Loft;
+use loft::{Frame, Loft};
 
 #[derive(Debug, Clone, PartialEq, Error)]
 pub enum PartsError {
@@ -148,6 +148,8 @@ pub struct WingPart {
     pub centre: [f64; 3],
     #[serde(skip)]
     solid: Loft,
+    #[serde(skip)]
+    frame: Frame,
 }
 
 /// One spar cap at a distance from the middle of the wing.
@@ -179,7 +181,8 @@ impl WingParts {
     /// The text of a STEP file with every solid.
     pub fn step(&self) -> String {
         let solids = self.parts.iter();
-        step::write("wing", solids.map(|part| (part.name.as_str(), &part.solid)))
+        let solids = solids.map(|part| (part.name.as_str(), &part.solid, &part.frame));
+        step::write("wing", solids)
     }
 }
 

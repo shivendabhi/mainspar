@@ -175,6 +175,34 @@ impl Section {
     }
 }
 
+/// Where the own coordinates of a solid lie in those of the aircraft: turned, then moved.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Frame {
+    origin: [f64; 3],
+    /// Where the own x, y, and z point. Each constructor gives a rotation, never a mirror image.
+    axes: [[f64; 3]; 3],
+}
+
+impl Frame {
+    pub const LEVEL: Self = Self {
+        origin: [0.0; 3],
+        axes: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+    };
+
+    pub fn point(&self, at: [f64; 3]) -> [f64; 3] {
+        // Sums would lose the sign of a zero, which a CAD file shows.
+        if *self == Self::LEVEL {
+            return at;
+        }
+        let turned = self.turn(at);
+        std::array::from_fn(|i| self.origin[i] + turned[i])
+    }
+
+    pub fn turn(&self, direction: [f64; 3]) -> [f64; 3] {
+        std::array::from_fn(|i| (0..3).map(|j| self.axes[j][i] * direction[j]).sum())
+    }
+}
+
 /// A solid through sections with the same loops and edges, in the order of `y`.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Loft(pub Vec<Section>);

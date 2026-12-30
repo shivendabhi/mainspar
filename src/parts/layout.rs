@@ -1,6 +1,6 @@
 //! Works out where the parts of a wing go, and how large they are.
 
-use super::loft::{Edge, Loft, Point, Section, closed};
+use super::loft::{Edge, Frame, Loft, Point, Section, closed};
 use super::profile::{Profile, Side, bisect};
 use super::{CapSize, PartsError, ROUNDING, STRETCHES, WingPart, WingParts};
 use crate::sizing::{Aircraft, Brief, SizingError};
@@ -335,14 +335,16 @@ impl<'a> Layout<'a> {
     }
 
     fn part(&self, name: String, line: &str, density: f64, solid: Loft) -> WingPart {
+        let frame = Frame::LEVEL;
         let (volume, centre) = solid.volume();
         WingPart {
             name,
             line: line.to_owned(),
             mass: volume * density * self.as_built,
             volume,
-            centre,
+            centre: frame.point(centre),
             solid,
+            frame,
         }
     }
 
