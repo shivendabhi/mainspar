@@ -39,11 +39,22 @@ length = { value = 51.2, unit = "in", page = 8, note = "There is no separate tai
 width = { value = 6.5, unit = "in", page = 8, note = "In the cabin. It is 1 in at the tail end, page 40." }
 height = { value = 4.25, unit = "in", page = 40, note = "In the cabin. It is 2 in at the two ends." }
 build_style = { value = "one large balsa keel with curved balsa ribs and two light longerons, film covering", page = 43, note = "Page 5 states balsa and the film." }
+nose_length = { value = 3.8, unit = "in", page = 41, note = "Measured in the drawing. The drawing on page 7 gives about 3.2 in for the nose and 15 in for the cone." }
+front_width = { value = 2, unit = "in", page = 7 }
+front_height = { value = 2, unit = "in", page = 40 }
+tail_cone_length = { value = 13, unit = "in", page = 41, note = "Measured in the drawing. The drawing on page 7 gives about 3.2 in for the nose and 15 in for the cone." }
+rear_width = { value = 1, unit = "in", page = 40 }
+rear_height = { value = 2, unit = "in", page = 40 }
 
 [body.structure]
 keel = { value = "balsa, 1.25 in high x 1 in wide, full length", page = 43, note = "Page 5 states balsa. Page 40 states the length." }
 engine_block = { value = "balsa, 1/2 in thick, on spruce beams", page = 43 }
-not_stated = ["rib count", "rib thickness", "size of the two light longerons"]
+frames = { value = "at about 3.8, 8.2, 11.8, 15.3, 19, 23.2, 27.5, 32.2, 38.1, 40.9 and 43.8 in from the front", page = 41, note = "Measured in the drawing." }
+motor_mount = { value = "balsa plate on spruce beams, about 2.8 in behind the front", page = 41, note = "Measured in the drawing. Page 43 gives the material." }
+wing_mount = { value = "leading edge about 6 in from the nose", page = 7, note = "Measured in the drawing." }
+gear_mount = { value = "main wheels 1 in behind the propeller, tail wheel at the end", page = 43 }
+hatches = { value = "removable top sections held by rubber bands, and a removable passenger deck section", page = 43 }
+not_stated = ["rib count", "rib thickness", "size of the two light longerons", "firewall", "lightening holes", "hatch size"]
 
 [landing_gear]
 layout = { value = "tail dragger, aluminium struts with a wire between them", page = 44, note = "Page 43 states the tail dragger." }
