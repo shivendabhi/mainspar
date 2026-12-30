@@ -30,8 +30,8 @@ fn tapered(brief: &Brief, span: f64) -> Aircraft {
 }
 
 /// The section of each solid that lies `y` to the right.
-fn cut(wing: &WingParts, y: f64) -> Vec<(&str, Section)> {
-    let at = |part: &WingPart| {
+fn cut(wing: &SurfaceParts, y: f64) -> Vec<(&str, Section)> {
+    let at = |part: &Part| {
         let pair = part.solid.0.windows(2);
         let pair = pair.into_iter().find(|p| p[0].y <= y && y <= p[1].y)?;
         Some(pair[0].between(&pair[1], (y - pair[0].y) / (pair[1].y - pair[0].y)))
@@ -82,7 +82,7 @@ fn no_two_parts_share_the_same_space() {
         let brief = in_style(style);
         let mut aircraft = tapered(&brief, SPAN);
         aircraft.wing_flex.build_washout = 0.0;
-        let wing = WingParts::new(&brief, &aircraft).unwrap();
+        let wing = SurfaceParts::wing(&brief, &aircraft).unwrap();
         let ribs = wing.parts.iter().filter(|part| part.line == "wing ribs");
         let ribs = ribs.map(|rib| 0.5 * (rib.solid.0[0].y + rib.solid.0[1].y));
         let places = (0..STRETCHES).map(|i| 0.5 * SPAN * i as f64 / STRETCHES as f64);
@@ -127,7 +127,7 @@ fn the_wing_has_its_place_washout_and_lower_tips() {
     aircraft.wing_flex.build_washout = 0.1;
     aircraft.wing_flex.tip_rise = 0.05;
     aircraft.design.wing.x = 0.4;
-    let wing = WingParts::new(&brief, &aircraft).unwrap();
+    let wing = SurfaceParts::wing(&brief, &aircraft).unwrap();
     let skin = |y: f64| {
         let solids = cut(&wing, y);
         let (_, skin) = solids
@@ -152,7 +152,7 @@ fn the_wing_has_its_place_washout_and_lower_tips() {
     // In every style, both halves reach from tip to tip and no farther.
     for style in STYLES {
         let brief = in_style(style);
-        let wing = WingParts::new(&brief, &tapered(&brief, SPAN)).unwrap();
+        let wing = SurfaceParts::wing(&brief, &tapered(&brief, SPAN)).unwrap();
         let ends = wing
             .parts
             .iter()
@@ -167,7 +167,7 @@ fn the_spar_carries_what_sizing_asks_for() {
     for style in STYLES {
         let brief = in_style(style);
         let aircraft = tapered(&brief, 2.0);
-        let wing = WingParts::new(&brief, &aircraft).unwrap();
+        let wing = SurfaceParts::wing(&brief, &aircraft).unwrap();
         for needed in &aircraft.wing_flex.spar {
             let solids = cut(&wing, needed.fraction);
             let cap = |name: &str| {
@@ -198,7 +198,7 @@ fn references(entity: &str) -> Vec<usize> {
 fn a_step_file_has_closed_solids() {
     for style in STYLES {
         let brief = in_style(style);
-        let wing = WingParts::new(&brief, &tapered(&brief, 2.0)).unwrap();
+        let wing = SurfaceParts::wing(&brief, &tapered(&brief, 2.0)).unwrap();
         let step = wing.step();
         assert_eq!(
             step.matches("MANIFOLD_SOLID_BREP").count(),
@@ -327,7 +327,7 @@ fn a_spar_that_is_too_thick_for_the_wing_is_an_error() {
     let mut design = tapered(&brief, 2.0).unknowns;
     (design.wing_span, design.wing_chord, design.wing_thickness) = (4.5, 0.2, 0.09);
     let aircraft = evaluate(&brief, Concept::default(), &models(), &design).unwrap();
-    let error = WingParts::new(&brief, &aircraft).unwrap_err();
+    let error = SurfaceParts::wing(&brief, &aircraft).unwrap_err();
     let (part, distance) = ("spar", 0.0);
     assert_eq!(error, PartsError::DoesNotFit { part, distance });
 }

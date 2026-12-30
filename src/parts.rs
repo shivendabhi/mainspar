@@ -1,12 +1,13 @@
-//! The wing of a finished aircraft as parts that you can build.
+//! The lifting surfaces of a finished aircraft as parts that you can build.
 //!
-//! Sizing works with a mass for each kind of part. [`WingParts`] turns the wing into whole parts
+//! Sizing works with a mass for each kind of part. [`SurfaceParts`] turns a wing into whole parts
 //! with a shape, from the same numbers. Every solid gives its own mass.
 
 mod layout;
 mod loft;
 mod profile;
 mod step;
+mod surfaces;
 
 use std::collections::BTreeMap;
 
@@ -19,6 +20,7 @@ use crate::mass::SourceId;
 use crate::sizing::{Aircraft, Brief, Models, Outcome, SizingError, Unknowns, evaluate};
 use layout::Layout;
 use loft::{Frame, Loft};
+use surfaces::LiftingSurface;
 
 #[derive(Debug, Clone, PartialEq, Error)]
 pub enum PartsError {
@@ -37,7 +39,7 @@ pub enum PartsError {
 pub struct Built {
     /// Meets every requirement. Its takeoff mass counts the parts, to within 0.1%.
     pub aircraft: Aircraft,
-    pub wing: WingParts,
+    pub wing: SurfaceParts,
 }
 
 /// Sizes an aircraft again with a wing that you can build.
@@ -51,7 +53,7 @@ pub fn build(
     models: &Models,
     ideal: &Aircraft,
 ) -> Result<Built, PartsError> {
-    for (line, _) in WingParts::new(brief, ideal)?.masses() {
+    for (line, _) in SurfaceParts::wing(brief, ideal)?.masses() {
         if let Some(name) = brief.corrections.better_mass_for(line) {
             return Err(PartsError::MassGiven(name.to_owned()));
         }
@@ -96,7 +98,7 @@ fn build_with_skin(
     brief.fixed.wing_skin = Some(skin);
     let masses = |design: &Unknowns<f64>| {
         let aircraft = evaluate(&brief, concept, models, design)?;
-        let wing = WingParts::new(&brief, &aircraft)?;
+        let wing = SurfaceParts::wing(&brief, &aircraft)?;
         let better = wing.masses().into_iter().map(|(line, value)| BetterNumber {
             quantity: Quantity::Mass(line.to_owned()),
             value,
@@ -108,7 +110,7 @@ fn build_with_skin(
     let Some(Outcome::Solved(aircraft)) = found.rounds.pop() else {
         return Err(PartsError::NoAircraft);
     };
-    let wing = WingParts::new(&found.brief, &aircraft)?;
+    let wing = SurfaceParts::wing(&found.brief, &aircraft)?;
     Ok(Built {
         aircraft: *aircraft,
         wing,
@@ -118,16 +120,19 @@ fn build_with_skin(
 /// Share of a layer that counts as none.
 const ROUNDING: f64 = 1e-6;
 
-/// The wing as parts. Coordinates are in metres from the nose, x aft, y to the right, and z up,
-/// with the chord at the wing root level.
+/// One lifting surface as parts. Coordinates are in metres from the nose, x aft, y to the right,
+/// and z up, with the chord at the wing root level.
 ///
 /// The wing has the shape to build, with [`build_washout`](crate::structure::WingFlex) and with
 /// its tips lower by `tip_rise`. The covering, the edges, the hinges, and the joints have no shape
 /// here.
 #[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct WingParts {
-    /// Each solid of the wing.
-    pub parts: Vec<WingPart>,
+pub struct SurfaceParts {
+    /// In the mass list.
+    #[serde(skip)]
+    name: &'static str,
+    /// Each solid of the surface.
+    pub parts: Vec<Part>,
     /// Caps at the root, at the tip, and at three places between them. Their edges are straight
     /// from one place to the next.
     pub caps: Vec<CapSize>,
@@ -139,7 +144,7 @@ pub struct WingParts {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct WingPart {
+pub struct Part {
     pub name: String,
     /// Line of the mass list that the part belongs to.
     pub line: String,
@@ -160,13 +165,13 @@ pub struct CapSize {
     pub height: f64,
 }
 
-/// Each half of the wing has this many stretches with straight edges.
+/// Each half of a surface has this many stretches with straight edges.
 const STRETCHES: usize = 4;
 
-impl WingParts {
+impl SurfaceParts {
     /// The parts of the wing of an aircraft that was sized for `brief`.
-    pub fn new(brief: &Brief, aircraft: &Aircraft) -> Result<Self, PartsError> {
-        Layout::new(brief, aircraft)?.parts()
+    pub fn wing(brief: &Brief, aircraft: &Aircraft) -> Result<Self, PartsError> {
+        Layout::new(brief, LiftingSurface::wing(brief, aircraft)?)?.parts()
     }
 
     /// Mass of each line of the mass list that has parts here.
@@ -182,7 +187,7 @@ impl WingParts {
     pub fn step(&self) -> String {
         let solids = self.parts.iter();
         let solids = solids.map(|part| (part.name.as_str(), &part.solid, &part.frame));
-        step::write("wing", solids)
+        step::write(self.name, solids)
     }
 }
 
