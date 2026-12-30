@@ -4,17 +4,31 @@ use crate::Scalar;
 use crate::aero::airfoil::FLAP_HINGE;
 use crate::aero::lattice::{Grid, Sheet, TIP_INSET};
 use crate::design::{Design, Surface, Wing};
+use crate::loads::{larger, smaller};
+
+/// Least height between the wing and a level tail in the lattice, divided by the width of a strip
+/// of the wing. The wake of the wing is a line behind each strip edge, not a sheet, and a tail
+/// panel close to a line gets a false force. Against a lattice with five times the strips, half a
+/// strip gives the smallest errors in lift, drag, and moment.
+const WAKE_GAP: f64 = 0.5;
 
 /// The wing with its flap up, and the tail.
 pub(super) fn sheets<T: Scalar>(design: &Design<T>, grid: Grid, tail_angle: T) -> Vec<Sheet<T>> {
     let tail = &design.tail;
+    let gap = design.wing.surface.span * (0.5 * WAKE_GAP / strips_per_semispan(grid.wing[1]));
+    let height = match tail.fin {
+        // The panels of a V tail rise out of the wake.
+        None => tail.height,
+        Some(_) if tail.height > T::from(0.0) => larger(tail.height, gap),
+        Some(_) => smaller(tail.height, -gap),
+    };
     vec![
         wing_sheet(&design.wing, grid.wing, None),
         sheet(
             &tail.surface,
             tail.dihedral,
             grid.tail,
-            [design.wing.x + tail.arm, tail.height],
+            [design.wing.x + tail.arm, height],
             |_, _| -tail_angle,
         ),
     ]
