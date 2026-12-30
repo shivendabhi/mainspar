@@ -68,7 +68,7 @@ VISCOSITY = 1.458e-6 * _TEMPERATURE**1.5 / (_TEMPERATURE + 110.4)
 # The body is an ellipse around the payload, with 1 cm to spare on every side.
 BODY_WIDTH, BODY_HEIGHT = (math.sqrt(2) * (size + 0.02) for size in PAYLOAD_SIZE[1:])
 # Lengths of its nose and tail cone, and the width at their ends for a full width of one.
-NOSE_LENGTH, NOSE_END = 0.08, 0.46
+NOSE_LENGTH, NOSE_END = 0.08, 0.44
 AVIONICS_LENGTH = 0.12
 CONE_LENGTH, CONE_END = max(max(BODY_WIDTH, BODY_HEIGHT) * TAIL_CONE, AVIONICS_LENGTH), 0.47
 

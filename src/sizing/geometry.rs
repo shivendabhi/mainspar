@@ -15,7 +15,7 @@ pub(super) const CLEARANCE: f64 = 0.01;
 pub(super) const NOSE_LENGTH: f64 = 0.08;
 /// Width of the front end of the body divided by its full width. Like that of the rear end, it is
 /// the middle of the weighed bodies in `data/aircraft/`.
-const FRONT_END: f64 = 0.46;
+const FRONT_END: f64 = 0.44;
 const REAR_END: f64 = 0.47;
 /// Length that the avionics take, behind the payload.
 pub(super) const AVIONICS_LENGTH: f64 = 0.12;

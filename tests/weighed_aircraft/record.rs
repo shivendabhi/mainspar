@@ -83,7 +83,7 @@ impl BodyShape {
     /// The middle of the bodies whose reports show an end stands in for one that does not.
     fn tapers(&self) -> [Taper<f64>; 2] {
         let size = self.width.max(self.height);
-        [(self.nose, 0.71, 0.46), (self.cone, 1.92, 0.47)].map(|(shape, length, end)| {
+        [(self.nose, 0.71, 0.44), (self.cone, 1.92, 0.47)].map(|(shape, length, end)| {
             let shape = shape.unwrap_or(TaperShape {
                 length: length * size,
                 end,
