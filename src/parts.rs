@@ -1,7 +1,7 @@
 //! The lifting surfaces of a finished aircraft as parts that you can build.
 //!
-//! Sizing works with a mass for each kind of part. [`SurfaceParts`] turns a wing into whole parts
-//! with a shape, from the same numbers. Every solid gives its own mass.
+//! Sizing works with a mass for each kind of part. [`SurfaceParts`] turns a wing or a tail into
+//! whole parts with a shape, from the same numbers. Every solid gives its own mass.
 
 mod layout;
 mod loft;
@@ -28,6 +28,12 @@ pub enum PartsError {
     Sizing(#[from] SizingError),
     #[error("the {part} does not fit into the wing {distance:.3} m from the middle")]
     DoesNotFit { part: &'static str, distance: f64 },
+    #[error("the {part} of the {surface} does not fit {distance:.3} m from its root")]
+    DoesNotFitTail {
+        surface: &'static str,
+        part: &'static str,
+        distance: f64,
+    },
     #[error("the parts bring their own masses, but the brief has a better mass for `{0}`")]
     MassGiven(String),
     #[error("no aircraft with parts from stock flies the mission")]
@@ -124,8 +130,8 @@ const ROUNDING: f64 = 1e-6;
 /// and z up, with the chord at the wing root level.
 ///
 /// The wing has the shape to build, with [`build_washout`](crate::structure::WingFlex) and with
-/// its tips lower by `tip_rise`. The covering, the edges, the hinges, and the joints have no shape
-/// here.
+/// its tips lower by `tip_rise`. The tail is flat. The covering, the edges, the diagonals, the
+/// hinges, and the joints have no shape here.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct SurfaceParts {
     /// In the mass list.
@@ -172,6 +178,14 @@ impl SurfaceParts {
     /// The parts of the wing of an aircraft that was sized for `brief`.
     pub fn wing(brief: &Brief, aircraft: &Aircraft) -> Result<Self, PartsError> {
         Layout::new(brief, LiftingSurface::wing(brief, aircraft)?)?.parts()
+    }
+
+    /// The parts of the horizontal tail and then of the fin, or of the V tail.
+    pub fn tail(brief: &Brief, aircraft: &Aircraft) -> Result<Vec<Self>, PartsError> {
+        let surfaces = LiftingSurface::tail(brief, aircraft)?.into_iter();
+        surfaces
+            .map(|surface| Layout::new(brief, surface)?.parts())
+            .collect()
     }
 
     /// Mass of each line of the mass list that has parts here.

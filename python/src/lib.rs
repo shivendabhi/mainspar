@@ -44,9 +44,10 @@ impl From<PartsError> for Stop {
     fn from(error: PartsError) -> Self {
         match error {
             PartsError::Sizing(error) => error.into(),
-            PartsError::DoesNotFit { .. } | PartsError::MassGiven(_) | PartsError::NoAircraft => {
-                Self(PyValueError::new_err(error.to_string()))
-            }
+            PartsError::DoesNotFit { .. }
+            | PartsError::DoesNotFitTail { .. }
+            | PartsError::MassGiven(_)
+            | PartsError::NoAircraft => Self(PyValueError::new_err(error.to_string())),
         }
     }
 }

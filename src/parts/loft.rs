@@ -189,6 +189,15 @@ impl Frame {
         axes: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
     };
 
+    /// Turned about x by `angle`, which takes y towards z, and then raised by `height`.
+    pub fn rolled(height: f64, angle: f64) -> Self {
+        let (sin, cos) = angle.sin_cos();
+        Self {
+            origin: [0.0, 0.0, height],
+            axes: [[1.0, 0.0, 0.0], [0.0, cos, sin], [0.0, -sin, cos]],
+        }
+    }
+
     pub fn point(&self, at: [f64; 3]) -> [f64; 3] {
         // Sums would lose the sign of a zero, which a CAD file shows.
         if *self == Self::LEVEL {

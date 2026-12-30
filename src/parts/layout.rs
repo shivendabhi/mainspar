@@ -5,7 +5,7 @@ use super::profile::{Profile, Side, bisect};
 use super::surfaces::LiftingSurface;
 use super::{CapSize, Part, PartsError, ROUNDING, STRETCHES, SurfaceParts};
 use crate::sizing::{Brief, SizingError};
-use crate::structure::{Core, FOAM_CORE, RIBS, Ribs, SPAR, SkinSupport, SparSection};
+use crate::structure::{Core, FOAM_CORE, RIBS, Ribs, SHEETING, SPAR, SkinSupport, SparSection};
 
 /// A sheet that a part is cut from or laid up with.
 struct Sheet {
@@ -56,9 +56,11 @@ type Loops = Vec<Vec<Edge>>;
 impl Layout {
     pub fn new(brief: &Brief, surface: LiftingSurface) -> Result<Self, PartsError> {
         let construction = &surface.construction;
-        let (Some(spar), Some(skin)) = (&construction.spar, construction.sized_skin) else {
-            unreachable!("every wing has a spar and a sized skin")
-        };
+        let property = |name| brief.properties.get(name).map_err(SizingError::from);
+        let spar = construction
+            .spar
+            .as_ref()
+            .expect("every surface has a spar");
         // Half of a laminate lies on each side of its core.
         let layers = |laminate: f64, density: f64, core: Option<Core>| match core {
             None => vec![sheet("", laminate, density)],
@@ -68,9 +70,24 @@ impl Layout {
                 sheet(" inner face", 0.5 * laminate, density),
             ],
         };
-        let skin_core = match skin.support {
-            SkinSupport::SandwichOnRibs { core, .. } => Some(core),
-            SkinSupport::Foam { .. } | SkinSupport::RibsOnly => None,
+        let (skin_name, coverage, skin) = match construction.sized_skin {
+            Some(sized) => {
+                let core = match sized.support {
+                    SkinSupport::SandwichOnRibs { core, .. } => Some(core),
+                    SkinSupport::Foam { .. } | SkinSupport::RibsOnly => None,
+                };
+                let skin = layers(surface.skin, sized.laminate.density, core);
+                (sized.name, sized.coverage, skin)
+            }
+            // Sheeting that carries no load, of a tail under film.
+            None => {
+                let sheeting = construction.skins.iter().find(|own| own.name == SHEETING);
+                let sheeting = sheeting.expect("a surface without a sized skin has sheeting");
+                let thickness = property("practice.wood_sheeting")?;
+                let density = sheeting.layup.areal_mass / thickness;
+                let skin = layers(thickness, density, None);
+                (sheeting.name, sheeting.coverage, skin)
+            }
         };
         // One thickness from each place to the next, enough for the thickest web between them.
         let stations = &surface.spar;
@@ -91,20 +108,17 @@ impl Layout {
         };
         let along_chord = (1..100).map(|i| f64::from(i) / 100.0);
         Ok(Self {
-            rib_thickness: brief
-                .properties
-                .get("practice.rib_thickness")
-                .map_err(SizingError::from)?,
-            skin: layers(surface.skin, skin.laminate.density, skin_core),
+            rib_thickness: property("practice.rib_thickness")?,
+            skin,
             webs,
-            skin_end: (skin.coverage < 1.0).then_some(skin.coverage),
+            skin_end: (coverage < 1.0).then_some(coverage),
             thickest: along_chord
                 .max_by(|a, b| height(a).total_cmp(&height(b)))
                 .expect("there are places along the chord"),
             cap_density: spar.caps.density,
             ribs: construction.ribs,
             foam_core: construction.foam_core,
-            skin_name: skin.name,
+            skin_name,
             surface,
         })
     }
@@ -213,7 +227,7 @@ impl Layout {
             for _ in 0..ROUNDS {
                 let reserve = self.cap_reserve(&cap, needed);
                 if reserve <= 0.0 {
-                    return Err(misfit("spar", distance));
+                    return Err(self.misfit("spar", distance));
                 }
                 let area = (cap.width * cap.height / reserve).max(needed.cap_area);
                 cap = with_area(distance, area);
@@ -234,7 +248,7 @@ impl Layout {
                 .min_by(|a, b| a.0.total_cmp(&b.0))
                 .expect("the spar has stations");
             if least <= 0.0 {
-                return Err(misfit("spar", distance));
+                return Err(self.misfit("spar", distance));
             }
             if least > 1.0 - ROUNDING {
                 break;
@@ -278,7 +292,7 @@ impl Layout {
             for (end, name) in [(End::Front, "front core"), (End::Rear, "rear core")] {
                 let core = self.along(&self.places(), |distance| {
                     let core = self.filling(end, &cut(distance));
-                    Ok(vec![core.ok_or(misfit("core", distance))?])
+                    Ok(vec![core.ok_or(self.misfit("core", distance))?])
                 })?;
                 parts.extend(self.copies(name, &self.line(FOAM_CORE), density, core));
             }
@@ -338,6 +352,17 @@ impl Layout {
     /// Both halves lie in one plane, so one rib at the root serves them.
     fn one_piece(&self) -> bool {
         matches!(&self.surface.halves[..], [right, left] if right.frame == left.frame)
+    }
+
+    fn misfit(&self, part: &'static str, distance: f64) -> PartsError {
+        match self.surface.name {
+            "wing" => PartsError::DoesNotFit { part, distance },
+            surface => PartsError::DoesNotFitTail {
+                surface,
+                part,
+                distance,
+            },
+        }
     }
 
     /// A line of the mass list.
@@ -419,7 +444,7 @@ impl Layout {
         let profile = self.profile(distance);
         let inside = |inset| {
             let space = profile.inside(inset, LEAST_CORE);
-            space.ok_or(misfit("skin", distance))
+            space.ok_or(self.misfit("skin", distance))
         };
         let [front, rear] = inside(inner)?;
         let end = self.skin_end.map(|end| end * profile.chord);
@@ -499,7 +524,7 @@ impl Layout {
         let profile = &cut.profile;
         let front = self.filling(End::Front, cut);
         let rear = self.filling(End::Rear, cut);
-        let rear = rear.ok_or(misfit("rib", cut.cap.distance))?;
+        let rear = rear.ok_or(self.misfit("rib", cut.cap.distance))?;
         let front = front.map(|outline| ("front", End::Front, outline));
         let rear = ("rear", End::Rear, rear);
         let pieces: Vec<_> = front.into_iter().chain([rear]).collect();
@@ -554,10 +579,6 @@ fn cap_between(caps: &[CapSize], distance: f64) -> CapSize {
 
 /// Least height inside a skin that foam still fills.
 const LEAST_CORE: f64 = 0.0005;
-
-fn misfit(part: &'static str, distance: f64) -> PartsError {
-    PartsError::DoesNotFit { part, distance }
-}
 
 fn sheet(name: &'static str, thickness: f64, density: f64) -> Sheet {
     Sheet {

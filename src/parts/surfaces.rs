@@ -1,5 +1,6 @@
 //! The surfaces of an aircraft that have parts, as sizing left them.
 
+use std::f64::consts::FRAC_PI_2;
 use std::sync::Arc;
 
 use super::PartsError;
@@ -7,7 +8,9 @@ use super::loft::Frame;
 use crate::aero::Airfoil;
 use crate::design::Surface;
 use crate::sizing::{Aircraft, Brief, SizingError};
-use crate::structure::{Construction, SparSection, SurfaceConstruction, WingStyle};
+use crate::structure::{
+    Construction, SparSection, SurfaceConstruction, TailStyle, WingStyle, tail_spar,
+};
 
 /// One lifting surface to lay out, in its own coordinates: x aft, y from the root to the tip,
 /// and z up.
@@ -68,6 +71,53 @@ impl LiftingSurface {
             as_built: construction.allowances.as_built,
             halves: halves([Frame::LEVEL; 2]),
         })
+    }
+
+    /// The horizontal tail and the fin, or the V tail. They have the generic airfoil, no camber,
+    /// and the stock skin, as in the mass list.
+    pub fn tail(brief: &Brief, aircraft: &Aircraft) -> Result<Vec<Self>, PartsError> {
+        let construction = construction(brief)?;
+        let (wing, tail) = (&aircraft.design.wing, &aircraft.design.tail);
+        let loads = brief.rules.loads(&brief.mission, aircraft.flown.airspeed);
+        let pressure = loads
+            .limit_loads(&wing.surface, aircraft.flown.takeoff_mass)
+            .tail_pressure;
+        let own = |name, surface: Surface<f64>, halves| Self {
+            name,
+            surface,
+            airfoil: Airfoil::generic(),
+            camber: 0.0,
+            washout: 0.0,
+            droop: 0.0,
+            x: wing.x + tail.arm,
+            skin: construction.tail.stock_skin(),
+            spar: tail_spar(&surface, &construction.tail, pressure, loads.safety_factor),
+            construction: construction.tail.clone(),
+            cap_shape: match brief.style.tail {
+                TailStyle::Film => 1.0,
+                TailStyle::Shell => 12.5,
+            },
+            as_built: construction.allowances.as_built,
+            halves,
+        };
+        let raised = [1.0, -1.0].map(|side| Frame::rolled(tail.height, side * tail.dihedral));
+        let Some(fin) = tail.fin else {
+            return Ok(vec![own("tail", tail.surface, halves(raised))]);
+        };
+        // A fin is one half of a surface that has twice its span. It stands on the body.
+        let doubled = Surface {
+            span: 2.0 * fin.span,
+            ..fin
+        };
+        let upright = Half {
+            name: "fin",
+            mirrored: false,
+            frame: Frame::rolled(0.0, FRAC_PI_2),
+        };
+        Ok(vec![
+            own("horizontal tail", tail.surface, halves(raised)),
+            own("vertical tail", doubled, vec![upright]),
+        ])
     }
 }
 
