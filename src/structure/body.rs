@@ -84,8 +84,8 @@ pub struct Plate {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PlateSize {
-    /// This many plates that fill the largest section, from the end of the nose to the start of
-    /// the cone. The first is a firewall.
+    /// This many plates that fill the largest section, spread evenly from the end of the nose to
+    /// the start of the cone.
     Section(f64),
     /// As wide as the body, over this share of its length, from the end of the nose.
     Floor(f64),
@@ -120,7 +120,11 @@ pub(super) fn body_items<T: Scalar>(
         let side = perimeter * 0.25;
         let diagonal = (side * side + truss.bay * truss.bay).sqrt();
         let webs = ((bays + 1.0) * side + bays * diagonal) * 4.0 * truss.web_area;
-        items.push(item("longerons", longerons * truss.density));
+        items.push(item_at(
+            "longerons",
+            longerons * truss.density,
+            body.length * 0.5,
+        ));
         items.push(item("posts and diagonals", webs * truss.density));
     }
     if let Some(formers) = &construction.formers {
