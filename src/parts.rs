@@ -4,6 +4,7 @@
 //! whole parts with a shape, from the same numbers. Every solid gives its own mass.
 
 mod layout;
+#[cfg_attr(not(test), expect(dead_code))]
 mod loft;
 mod profile;
 mod step;
