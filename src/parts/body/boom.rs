@@ -72,7 +72,7 @@ impl Fuselage<'_> {
         if wall >= radius(quarter) {
             return Err(misfit("body", "boom", quarter));
         }
-        for x in hull.cuts(front, hull.length()) {
+        for x in hull.cuts([front, hull.length()]) {
             if !hull.holds(x, &circle([0.0, axis.height(x)], radius(x))) {
                 return Err(misfit("body", "boom", x));
             }

@@ -13,36 +13,33 @@ const STEP: f64 = 0.001;
 impl Fuselage<'_> {
     /// The plate above the payload, which holds the wing, and the plate below it.
     pub(super) fn shell_mounts(&self) -> Result<Vec<Part>, PartsError> {
-        let name = "wing and gear mounts";
-        let density = self.plate(name).density;
-        let (hull, design) = (&self.hull, &self.aircraft.design);
+        let (hull, wing_x) = (&self.hull, self.aircraft.design.wing.x);
         let [_, _, payload_height] = self.brief.mission.payload.size;
-        let half_length = 0.5 * design.body.width;
-        let [front, rear] = [-1.0, 1.0].map(|side| design.wing.x + side * half_length);
-        if front < 0.0 || rear > hull.length() {
-            return Err(misfit("body", "mount", design.wing.x));
-        }
-        let middle = hull.middle(design.wing.x);
+        let middle = hull.middle(wing_x);
         let near = 0.5 * payload_height + MOUNT_SPACE;
         let [wing, gear] = self.sizes.mounts;
         let mounts = [("wing", 1.0, wing), ("gear", -1.0, gear)].map(|(mount, side, thickness)| {
             let far = near + thickness;
             // As wide as fits where the outer face meets the shell.
             let outer = middle + side * far;
-            let half_width = hull.cuts(front, rear).into_iter().map(|x| {
+            let half_width = hull.cuts(self.wing_mount).into_iter().map(|x| {
                 let ([width, height], wall) = (hull.half(x), hull.walls.top());
                 let share = (outer - hull.middle(x)) / (height - wall);
                 (width - wall) * (1.0 - share * share).max(0.0).sqrt()
             });
             let half_width = half_width.fold(f64::MAX, f64::min);
             if half_width <= TOUCHING {
-                return Err(misfit("body", "mount", design.wing.x));
+                return Err(misfit("body", "mount", wing_x));
             }
             let at = [0.0, middle + side * 0.5 * (near + far)];
-            let solid = along_x(&[front, rear], |_| {
+            let solid = along_x(&self.wing_mount, |_| {
                 vec![rectangle(at, [half_width - TOUCHING, 0.5 * thickness])]
             });
-            Ok(self.part(format!("body {mount} mount"), name, density, solid))
+            Ok(self.cut_from(
+                "wing and gear mounts",
+                &format!("body {mount} mount"),
+                solid,
+            ))
         });
         mounts.into_iter().collect()
     }
@@ -51,10 +48,10 @@ impl Fuselage<'_> {
     pub(super) fn shell(&self, wall: f64, solids: &[Part]) -> Result<Vec<Part>, PartsError> {
         let hull = &self.hull;
         let density = self.property("carbon_laminate.density")?;
-        let solid = along_x(&hull.cuts(0.0, hull.length()), |x| {
-            let ([width, height], at) = (hull.half(x), [0.0, hull.middle(x)]);
-            let inside = ellipse(at, [width - wall, height - wall]);
-            vec![ellipse(at, [width, height]), hole(inside)]
+        let solid = hull.solid([0.0, hull.length()], |half, middle| {
+            let inside = half.map(|half| half - wall);
+            let at = [0.0, middle];
+            vec![ellipse(at, half), hole(ellipse(at, inside))]
         });
         let mut parts = vec![self.part("body shell".to_owned(), "shell", density, solid)];
         parts.extend(self.formers(wall, solids)?);
@@ -104,7 +101,7 @@ impl Fuselage<'_> {
                 .ok_or(misfit("body", "former", wanted))?;
             let [front, rear] = [-0.5, 0.5].map(|side| middle + side * thickness);
             taken.push([front, rear]);
-            let places = hull.cuts(front, rear);
+            let places = hull.cuts([front, rear]);
             for &x in &places {
                 let [across, up] = opening(x);
                 let at = hull.middle(x);

@@ -49,6 +49,8 @@ struct Fuselage<'a> {
     /// What the loads ask of the body.
     sizes: BodySizes<f64>,
     boom: Option<Axis>,
+    /// The front and rear end of the mount of the wing.
+    wing_mount: [f64; 2],
 }
 
 impl BodyParts {
@@ -68,6 +70,10 @@ impl BodyParts {
         let walls = Walls::new(brief, &construction.body, &sizes)?;
         let top = under_wing(wing, 0.5 * design.body.width);
         let boom = Axis::of_boom(design, top - walls.top());
+        let wing_mount = [-0.5, 0.5].map(|side| design.wing.x + side * design.body.width);
+        if wing_mount[0] < 0.0 || wing_mount[1] > design.body.length {
+            return Err(misfit("body", "mount", design.wing.x));
+        }
         let fuselage = Fuselage {
             brief,
             aircraft,
@@ -76,6 +82,7 @@ impl BodyParts {
             sizes,
             construction,
             boom,
+            wing_mount,
         };
         // Parts that fill their place, so that no other part may reach into it.
         let mut solids = Vec::new();
@@ -126,6 +133,11 @@ impl Fuselage<'_> {
     fn part(&self, name: String, line: &str, density: f64, (solid, frame): Shape) -> Part {
         let density = density * self.construction.allowances.as_built;
         Part::new(name, format!("body {line}"), density, solid, frame)
+    }
+
+    /// A part from the material of a plate.
+    fn cut_from(&self, plate: &str, name: &str, solid: Shape) -> Part {
+        self.part(name.to_owned(), plate, self.plate(plate).density, solid)
     }
 }
 
