@@ -19,17 +19,22 @@ impl Fuselage<'_> {
     pub(super) fn equipment(&self, models: &Models) -> Result<Vec<Part>, PartsError> {
         let design = &self.aircraft.design;
         let size @ [length, width, height] = self.brief.mission.payload.size;
-        let middle = -0.5 * design.body.height;
+        // In the middle of the body, or on the floor where that reaches higher.
+        let floor = match self.hull.walls {
+            Walls::Truss { level, .. } => self.floor_top(level),
+            Walls::Shell(_) => -design.body.height,
+        };
+        let z = (-0.5 * design.body.height).max(floor + 0.5 * height);
 
         let (mass, x) = self.listed(BATTERY);
         let volume = models.power.battery_volume(&design.power.battery);
         let half = 0.5 * battery_length(volume, size);
         let ends = [x - half, x + half];
-        let battery = self.boxed("battery", mass, ends, [width, height], middle)?;
+        let battery = self.boxed("battery", mass, ends, [width, height], z)?;
 
         let (mass, x) = self.listed("payload");
         let ends = [x - 0.5 * length, x + 0.5 * length];
-        let payload = self.boxed("payload", mass, ends, [width, height], middle)?;
+        let payload = self.boxed("payload", mass, ends, [width, height], z)?;
 
         // The avionics end early where the bulkhead or the boom starts.
         let (mass, x) = self.listed("avionics");
@@ -58,9 +63,11 @@ impl Fuselage<'_> {
         if scale <= 0.0 {
             return Err(misfit("equipment", "avionics", rear));
         }
-        let section = [scale * width, scale * height];
-        let ends = [front, rear];
-        let avionics = self.boxed("avionics", mass, ends, section, self.hull.middle(rear))?;
+        // Lower than the payload where the cone lifts the middle, to stay under the wing mount.
+        let middle = self.hull.middle(rear);
+        let tall = (scale * height).min(2.0 * (z + 0.5 * height - middle));
+        let section = [scale * width, tall];
+        let avionics = self.boxed("avionics", mass, [front, rear], section, middle)?;
 
         let mut parts = vec![battery, payload, avionics];
         parts.extend(self.motors()?);

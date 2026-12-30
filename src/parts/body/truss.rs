@@ -45,6 +45,12 @@ impl Fuselage<'_> {
         [-0.5, 0.5].map(|side| design.wing.x + side * design.body.width)
     }
 
+    /// Height of the top of the floor under the straight part of a wood body.
+    pub(super) fn floor_top(&self, level: f64) -> f64 {
+        let [floor, _] = self.plate("floor");
+        floor + level - self.aircraft.design.body.height
+    }
+
     /// The firewall, the bulkhead, the mounts of the wing and of the gear, and the floor.
     pub(super) fn plates(
         &self,
@@ -118,7 +124,8 @@ impl Fuselage<'_> {
         });
         let nose = hull.stations[1];
         let end = nose + share.expect("a truss body has a floor") * hull.length();
-        let end = end.min(rears[1] - thickness);
+        // A sheet stays flat, so it ends where the bottom starts to rise.
+        let end = end.min(hull.stations[2]).min(rears[1] - thickness);
         let places = hull.cuts(nose, end);
         if end <= nose || places.iter().any(|&x| hull.half(x)[0] <= beside) {
             return Err(misfit("body", "floor", nose));
