@@ -198,8 +198,8 @@ class Rules:
     safety_factor: float | None = None
     """Ultimate load divided by limit load. The default is 1.5."""
     landing_factor: float | None = None
-    """Load that a hard landing puts on the tail, divided by the weight of the tail. The
-    default is 4."""
+    """Load of a hard landing on the tail and on the mount of the landing gear, divided by the
+    weight that they carry. The default is 4."""
     stall_margin: float | None = None
     """Lowest cruise airspeed, divided by the stall speed of the mission. The default is
     1.3."""
