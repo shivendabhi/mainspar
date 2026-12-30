@@ -5,6 +5,7 @@ mod hull;
 mod shell;
 #[cfg(test)]
 mod tests;
+mod truss;
 
 use std::collections::BTreeMap;
 
@@ -55,13 +56,14 @@ impl BodyParts {
         if let Some(height) = boom {
             solids.push(fuselage.boom(height)?);
         }
-        if let Walls::Shell(_) = walls {
-            solids.extend(fuselage.shell_mounts()?);
-        }
+        solids.extend(match walls {
+            Walls::Shell(_) => fuselage.shell_mounts()?,
+            Walls::Truss { longeron, web } => fuselage.plates(longeron, web)?,
+        });
         apart(&solids)?;
         let mut parts = match walls {
             Walls::Shell(wall) => fuselage.shell(wall, &solids)?,
-            Walls::Truss { .. } => Vec::new(),
+            Walls::Truss { longeron, web } => fuselage.truss(longeron, web)?,
         };
         parts.extend(solids);
         Ok(Self { parts })

@@ -189,6 +189,33 @@ pub(super) fn bar(from: [f64; 3], to: [f64; 3], loops: Vec<Vec<Edge>>) -> (Loft,
     (Loft(ends.to_vec()), Frame::along(from, to))
 }
 
+/// A flat piece with straight edges. `corners` lie in one plane, and the piece is moved from
+/// there by `depth`, which leads out of that plane.
+pub(super) fn slab(corners: &[[f64; 3]], depth: [f64; 3]) -> (Loft, Frame) {
+    let origin = corners[0];
+    let along = unit(minus(corners[1], origin));
+    let normal = unit(cross(along, minus(corners[corners.len() - 1], origin)));
+    let out = if dot(normal, depth) > 0.0 { 1.0 } else { -1.0 };
+    let normal = normal.map(|value| out * value);
+    let across = cross(along, normal);
+    let section = |moved: [f64; 3]| {
+        let own = |corner: &[f64; 3]| {
+            let from = std::array::from_fn(|i| corner[i] + moved[i] - origin[i]);
+            [dot(from, along), dot(from, across)]
+        };
+        let corners: Vec<_> = corners.iter().map(own).collect();
+        Section {
+            y: dot(moved, normal),
+            loops: vec![polygon(&corners)],
+        }
+    };
+    let frame = Frame {
+        origin,
+        axes: [along, normal, across],
+    };
+    (Loft(vec![section([0.0; 3]), section(depth)]), frame)
+}
+
 pub(super) fn minus(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     std::array::from_fn(|i| a[i] - b[i])
 }
@@ -408,6 +435,24 @@ mod tests {
         let level = Frame::along([0.0; 3], [1.0, 0.0, 0.0]);
         assert_eq!(level.turn([0.0, 0.0, 1.0]), [0.0, 0.0, 1.0]);
         assert_eq!(level.turn([1.0, 0.0, 0.0]), [0.0, -1.0, 0.0]);
+    }
+
+    /// A wall that leans, pushed in along y.
+    #[test]
+    fn a_slab_goes_from_its_corners_by_its_depth() {
+        let corners = [
+            [0.0, 0.1, 0.0],
+            [1.0, 0.3, 0.0],
+            [1.0, 0.3, 0.5],
+            [0.0, 0.1, 0.5],
+        ];
+        let (solid, frame) = slab(&corners, [0.0, -0.01, 0.0]);
+        let (volume, centre) = solid.volume();
+        assert!((volume - 1.0 * 0.5 * 0.01).abs() < 1e-12, "{volume}");
+        let [x, y, z] = frame.point(centre);
+        assert!((x - 0.5).abs() < 1e-12 && (y - 0.195).abs() < 1e-12 && (z - 0.25).abs() < 1e-12);
+        let axes = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]].map(|e| frame.turn(e));
+        assert!(norm(minus(cross(axes[0], axes[1]), axes[2])) < 1e-12);
     }
 
     #[test]

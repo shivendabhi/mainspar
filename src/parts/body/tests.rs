@@ -158,6 +158,142 @@ fn a_vee_tail_keeps_the_front_of_the_boom_inside_the_body() {
     }
 }
 
+/// Whether a point lies inside a part.
+fn inside(part: &Part, point: [f64; 3]) -> bool {
+    let origin = part.frame.point([0.0; 3]);
+    let [x, y, z] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]].map(|axis| {
+        let axis = part.frame.turn(axis);
+        (0..3)
+            .map(|i| axis[i] * (point[i] - origin[i]))
+            .sum::<f64>()
+    });
+    let pair = part
+        .solid
+        .0
+        .windows(2)
+        .find(|pair| pair[0].y <= y && y <= pair[1].y);
+    let Some(pair) = pair else {
+        return false;
+    };
+    let section = pair[0].between(&pair[1], (y - pair[0].y) / (pair[1].y - pair[0].y));
+    let mut crossings = 0;
+    for edge in section.loops.iter().flatten() {
+        let steps = if edge.is_line() { 1 } else { 16 };
+        let mut from = edge.start();
+        for i in 1..=edge.pieces() * steps {
+            let (to, _) = edge.at((i - 1) / steps, ((i - 1) % steps + 1) as f64 / steps as f64);
+            if (from[1] > z) != (to[1] > z)
+                && from[0] + (z - from[1]) / (to[1] - from[1]) * (to[0] - from[0]) > x
+            {
+                crossings += 1;
+            }
+            from = to;
+        }
+    }
+    crossings % 2 == 1
+}
+
+/// Looks for a point that two parts share, on a grid over where their boxes overlap.
+fn assert_apart(parts: &[&Part]) {
+    const STEPS: usize = 9;
+    // Different on each axis, so that the points do not line up with a shared face.
+    const OFFSETS: [f64; 3] = [0.47, 0.31, 0.71];
+    let boxes: Vec<_> = parts.iter().map(|part| bounds(part)).collect();
+    for i in 0..parts.len() {
+        for j in 0..i {
+            let low: [f64; 3] = std::array::from_fn(|k| boxes[i][0][k].max(boxes[j][0][k]));
+            let high: [f64; 3] = std::array::from_fn(|k| boxes[i][1][k].min(boxes[j][1][k]));
+            if (0..3).any(|k| high[k] - low[k] < 1e-6) {
+                continue;
+            }
+            for n in 0..STEPS.pow(3) {
+                let point = std::array::from_fn(|k| {
+                    let step = n / STEPS.pow(k as u32) % STEPS;
+                    low[k] + (high[k] - low[k]) * (step as f64 + OFFSETS[k]) / STEPS as f64
+                });
+                assert!(
+                    !(inside(parts[i], point) && inside(parts[j], point)),
+                    "{} and {} share {point:?}",
+                    parts[i].name,
+                    parts[j].name
+                );
+            }
+        }
+    }
+}
+
+const WOOD: Kind = Kind {
+    body: BodyStyle::WoodFrame,
+    ..PLAIN
+};
+
+#[test]
+fn a_wood_body_has_longerons_at_its_corners_and_its_plates_in_place() {
+    let (_, aircraft, parts) = built(WOOD, 0);
+    let body = aircraft.design.body;
+    let longeron = 4e-5_f64.sqrt();
+    let longerons = only(&parts, "body longerons");
+    assert_eq!(longerons.len(), 4);
+    for part in &longerons {
+        assert_near(part.volume, 4e-5 * body.length, 1e-12);
+        assert_near(part.mass, part.volume * 0.5 * (448.0 + 140.0), 1e-12);
+        let [low, high] = bounds(part);
+        assert_near(low[0], 0.0, 1e-9);
+        assert_near(high[0], body.length, 1e-9);
+        assert_near(high[1].max(-low[1]), 0.5 * body.width, 1e-9);
+    }
+    // The upper ones are flush with the top, and the lower ones with the bottom.
+    assert_near(bounds(longerons[0])[1][2], 0.0, 1e-9);
+    assert_near(bounds(longerons[2])[0][2], -body.height, 1e-9);
+    let walls = only(&parts, "body firewall and bulkhead");
+    let thickness = 0.0032;
+    assert_near(bounds(walls[0])[1][0], body.nose.length, 1e-9);
+    let quarter = aircraft.design.wing.x + aircraft.design.tail.arm;
+    let boom = quarter - body.boom.unwrap().length;
+    assert_near(bounds(walls[1])[1][0], boom, 1e-9);
+    assert_near(bounds(walls[1])[0][0], boom - thickness, 1e-9);
+    // Its front face has the whole outline less four corners.
+    let section = &walls[0].solid.0[1];
+    let [area, _, _] = section.moments();
+    assert_near(
+        area,
+        body.width * body.height - 4.0 * longeron * longeron,
+        1e-9,
+    );
+    let web = 1.5e-5_f64.sqrt();
+    let mounts = only(&parts, "body wing and gear mounts");
+    assert_near(bounds(mounts[0])[1][2], -web, 1e-9);
+    assert_near(bounds(mounts[1])[1][2], -body.height, 1e-9);
+    for mount in mounts {
+        let [low, high] = bounds(mount);
+        assert_near(0.5 * (low[0] + high[0]), aircraft.design.wing.x, 1e-9);
+        assert_near(high[0] - low[0], body.width, 1e-9);
+    }
+    let floor = bounds(only(&parts, "body floor")[0]);
+    assert_near(floor[0][0], body.nose.length, 1e-9);
+    assert_near(
+        floor[1][0],
+        (body.nose.length + 0.5 * body.length).min(boom - thickness),
+        1e-9,
+    );
+    assert_near(floor[0][2], -body.height + web, 1e-9);
+}
+
+#[test]
+fn the_parts_of_a_wood_body_only_touch() {
+    for index in 0..6 {
+        let (_, aircraft, parts) = built(WOOD, index);
+        let posts = only(&parts, "body posts and diagonals");
+        let count = |word: &str| posts.iter().filter(|part| part.name.contains(word)).count();
+        // A bay is at most 0.1 m long, and every bay has a diagonal on each side.
+        let bays = (aircraft.design.body.length / 0.1) as usize;
+        assert!(count("diagonal") >= 4 * bays, "{}", count("diagonal"));
+        assert!(count("post") >= 4 * (bays - 1), "{}", count("post"));
+        let all: Vec<_> = parts.parts.iter().collect();
+        assert_apart(&all);
+    }
+}
+
 /// Skin of two layers on an ellipse that shrinks in the nose and the cone.
 #[test]
 fn a_shell_has_its_wall_and_its_outline() {
