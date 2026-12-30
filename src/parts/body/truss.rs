@@ -114,54 +114,51 @@ impl Fuselage<'_> {
         Ok(parts)
     }
 
-    /// Longerons at the corners, bent where the nose and the cone start. Posts at the end of
-    /// every bay, and a diagonal in every bay, on all four sides.
+    /// Longerons at the corners, bent where the nose and the cone start, and the posts and
+    /// diagonals of all four sides.
     pub(super) fn truss(&self, sticks: Sticks) -> Vec<Part> {
         let hull = &self.hull;
-        let Sticks {
-            longeron, density, ..
-        } = sticks;
         let mut parts = Vec::new();
         for (height, up) in [("upper", 1.0), ("lower", -1.0)] {
             for (hand, left) in [("right", -1.0), ("left", 1.0)] {
-                let half = 0.5 * longeron;
+                let half = 0.5 * sticks.longeron;
                 let solid = hull.solid([0.0, hull.length()], |[width, tall], middle| {
                     let at = [left * (width - half), middle + up * (tall - half)];
                     vec![rectangle(at, [half; 2])]
                 });
                 let name = format!("body {hand} {height} longeron");
-                parts.push(self.part(name, "longerons", density, solid));
+                parts.push(self.part(name, "longerons", sticks.density, solid));
             }
         }
-        let line = "posts and diagonals";
-        for side in SIDES {
-            let web = [sticks.upright, sticks.level][side.axis - 1];
-            // Places along the body and across the side.
-            let across = |x: f64| self.between_longerons(side, x, longeron);
-            // The free length of a bay runs from the farthest point that a station has reached.
-            let mut reached: f64 = 0.0;
-            for (index, station) in self.stations(side, web, sticks.bay).iter().enumerate() {
-                let bay = [reached, station.from];
-                let [[low, _], [_, high]] = bay.map(across);
-                if let Some(corners) = diagonal(bay, [low, high], web) {
-                    let solid = self.on_side(side, &corners, web);
-                    let name = format!("body {} diagonal {index}", side.name);
-                    parts.push(self.part(name, line, density, solid));
-                }
-                if station.posts {
-                    let [[low, high], [far_low, far_high]] = [station.from, station.to].map(across);
-                    let corners = [
-                        [station.from, low],
-                        [station.to, far_low],
-                        [station.to, far_high],
-                        [station.from, high],
-                    ];
-                    let solid = self.on_side(side, &corners, web);
-                    let name = format!("body {} post {index}", side.name);
-                    parts.push(self.part(name, line, density, solid));
-                }
-                reached = reached.max(station.to);
+        parts.extend(SIDES.iter().flat_map(|&side| self.webs(side, sticks)));
+        parts
+    }
+
+    /// Posts at the end of every bay of a side, and a diagonal in every bay.
+    fn webs(&self, side: Side, sticks: Sticks) -> Vec<Part> {
+        let web = [sticks.upright, sticks.level][side.axis - 1];
+        // Places along the body and across the side.
+        let across = |x: f64| self.between_longerons(side, x, sticks.longeron);
+        let mut parts = Vec::new();
+        let mut add = |kind: &str, index: usize, corners: [Point; 4]| {
+            let solid = self.on_side(side, &corners, web);
+            let name = format!("body {} {kind} {index}", side.name);
+            parts.push(self.part(name, "posts and diagonals", sticks.density, solid));
+        };
+        // The free length of a bay runs from the farthest point that a station has reached.
+        let mut reached: f64 = 0.0;
+        for (index, station) in self.stations(side, web, sticks.bay).iter().enumerate() {
+            let &Station { from, to, posts } = station;
+            let [[low, _], [_, high]] = [reached, from].map(across);
+            if let Some(corners) = diagonal([reached, from], [low, high], web) {
+                add("diagonal", index, corners);
             }
+            if posts {
+                let [[low, high], [far_low, far_high]] = [from, to].map(across);
+                let corners = [[from, low], [to, far_low], [to, far_high], [from, high]];
+                add("post", index, corners);
+            }
+            reached = reached.max(to);
         }
         parts
     }

@@ -63,62 +63,75 @@ impl Fuselage<'_> {
         let Some(formers) = self.construction.body.formers else {
             return Ok(Vec::new());
         };
-        let (hull, length) = (&self.hull, self.hull.length());
+        let (hull, body) = (&self.hull, &self.aircraft.design.body);
         let density = property(self.brief, "plywood.density")?;
         let thickness = formers.layup.areal_mass / density;
-        let [_, width, height] = self.brief.mission.payload.size;
-        // Half of the width and of the height of the opening at `x`.
-        let opening =
-            |x: f64| [width, height].map(|size| hull.scale(x) * (0.5 * size + OPENING_SPACE));
-        let passes = |part: &Part, x: f64| {
-            let [low, high] = bounds(part);
-            let ([across, up], middle) = (opening(x), hull.middle(x));
-            low[1] > -across && high[1] < across && low[2] > middle - up && high[2] < middle + up
-        };
-        let mut taken: Vec<f64> = Vec::new();
-        let mut parts = Vec::new();
         // As many as the mass list counts, from one end to the other.
-        let count = (length / formers.spacing).round() as usize + 1;
-        for index in 0..count {
-            let wanted = length * index as f64 / (count - 1).max(1) as f64;
-            let room = [0.5 * thickness, length - 0.5 * thickness];
-            let free = |middle: f64| {
-                let [front, rear] = [-0.5, 0.5].map(|side| middle + side * thickness);
-                (room[0]..=room[1]).contains(&middle)
-                    && taken
-                        .iter()
-                        .all(|other| (middle - other).abs() >= thickness - TOUCHING)
-                    && solids.iter().all(|part| {
-                        let [low, high] = bounds(part);
-                        let meets = front < high[0] - TOUCHING && low[0] < rear - TOUCHING;
-                        !meets || (passes(part, front) && passes(part, rear))
-                    })
-            };
-            let start = wanted.clamp(room[0], room[1]);
-            let steps = (length / STEP) as u32;
-            let middle = (0..=steps)
-                .flat_map(|step| [-1.0, 1.0].map(|side| start + side * STEP * f64::from(step)))
-                .find(|&middle| free(middle))
-                .ok_or(misfit("body", "former", wanted))?;
-            taken.push(middle);
-            let [front, rear] = [-0.5, 0.5].map(|side| middle + side * thickness);
-            let places = hull.cuts([front, rear]);
-            for &x in &places {
-                let [across, up] = opening(x);
-                let at = hull.middle(x);
-                let corners = [[across, at - up], [across, at + up]];
-                if !hull.holds(x, &corners) {
+        let last = (hull.length() / formers.spacing).round();
+        let [_, width, height] = self.brief.mission.payload.size;
+        // The opening shrinks with the body.
+        let shares = [
+            (width + 2.0 * OPENING_SPACE) / body.width,
+            (height + 2.0 * OPENING_SPACE) / body.height,
+        ];
+        let opening = |half: [f64; 2]| [half[0] * shares[0], half[1] * shares[1]];
+
+        let mut taken = Vec::new();
+        let mut parts = Vec::new();
+        for index in 0..=last as usize {
+            let wanted = hull.length() * index as f64 / last.max(1.0);
+            let place = self.free_place(wanted, thickness, &taken, solids, opening);
+            let place = place.ok_or(misfit("body", "former", wanted))?;
+            taken.push(place);
+            let ends = [place - 0.5 * thickness, place + 0.5 * thickness];
+            for x in hull.cuts(ends) {
+                let ([across, up], at) = (opening(hull.half(x)), hull.middle(x));
+                if !hull.holds(x, &[[across, at - up], [across, at + up]]) {
                     return Err(misfit("body", "former", x));
                 }
             }
-            let solid = along_x(&places, |x| {
-                let ([width, height], at) = (hull.half(x), [0.0, hull.middle(x)]);
-                let outline = ellipse(at, [width - wall, height - wall]);
-                vec![outline, hole(rectangle(at, opening(x)))]
+            let solid = hull.solid(ends, |half, middle| {
+                let at = [0.0, middle];
+                let outline = ellipse(at, half.map(|half| half - wall));
+                vec![outline, hole(rectangle(at, opening(half)))]
             });
             let name = format!("body former {}", index + 1);
             parts.push(self.part(name, "formers", density, solid));
         }
         Ok(parts)
+    }
+
+    /// The middle of a former, as near to `wanted` as it can be. It stays clear of the formers at
+    /// the places `taken`, and `solids` that it meets pass through its opening.
+    fn free_place(
+        &self,
+        wanted: f64,
+        thickness: f64,
+        taken: &[f64],
+        solids: &[Part],
+        opening: impl Fn([f64; 2]) -> [f64; 2],
+    ) -> Option<f64> {
+        let (hull, length) = (&self.hull, self.hull.length());
+        let passes = |[low, high]: [[f64; 3]; 2], x: f64| {
+            let ([across, up], middle) = (opening(hull.half(x)), hull.middle(x));
+            low[1] > -across && high[1] < across && low[2] > middle - up && high[2] < middle + up
+        };
+        let clear = |part: &Part, [front, rear]: [f64; 2]| {
+            let [low, high] = bounds(part);
+            let meets = front < high[0] - TOUCHING && low[0] < rear - TOUCHING;
+            !meets || [front, rear].iter().all(|&x| passes([low, high], x))
+        };
+        let apart = |a: f64, b: f64| (a - b).abs() >= thickness - TOUCHING;
+        let room = 0.5 * thickness..=length - 0.5 * thickness;
+        let start = wanted.clamp(*room.start(), *room.end());
+        let steps = 0..=(length / STEP) as u32;
+        let mut places =
+            steps.flat_map(|step| [-1.0, 1.0].map(|side| start + side * STEP * f64::from(step)));
+        places.find(|&place| {
+            let ends = [place - 0.5 * thickness, place + 0.5 * thickness];
+            room.contains(&place)
+                && taken.iter().all(|&other| apart(place, other))
+                && solids.iter().all(|part| clear(part, ends))
+        })
     }
 }
