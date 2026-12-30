@@ -78,7 +78,7 @@
 "tail behind the body" = -0.8161399513383493
 "tail behind the wing" = -1.043955175402183
 "tail span" = -0.7727431345571111
-"boom diameter" = -0.45451019452752095
+"boom diameter" = -0.7436197914279348
 "takeoff mass adds up" = 9.9658286956128e-8
 "static margin" = -0.15688381848863636
 "tail size" = 4.4044157210265666e-10
@@ -180,7 +180,7 @@
 "tail behind the body" = -0.8557453764577364
 "tail behind the wing" = -1.0797281386054933
 "tail span" = -0.7774394200848428
-"boom diameter" = -0.43387060466092686
+"boom diameter" = -0.7339191841906356
 "takeoff mass adds up" = 9.131297629139112e-8
 "static margin" = -0.15891034879695504
 "tail size" = 3.3639757646142243e-14
@@ -281,7 +281,7 @@
 "tail behind the body" = -0.7584974012214798
 "tail behind the wing" = -1.0579226971479851
 "tail span" = -0.8054650470427793
-"boom diameter" = -0.5201543422567907
+"boom diameter" = -0.7744725408606916
 "takeoff mass adds up" = 9.805731338019541e-8
 "static margin" = -0.2006611765992405
 "tail size" = 1.3525180975193507e-11
@@ -384,7 +384,7 @@
 "tail behind the body" = -0.7884786802542411
 "tail behind the wing" = -1.0841307526735757
 "tail span" = -0.8082586480148394
-"boom diameter" = -0.5049595883123624
+"boom diameter" = -0.7673310065068103
 "takeoff mass adds up" = 7.245379252118767e-8
 "static margin" = -0.19693564560065308
 "tail size" = 7.67249358490929e-8
@@ -478,7 +478,7 @@
 "tail behind the body" = -0.7755186172639581
 "tail behind the wing" = -1.0011769078506076
 "tail span" = -0.7012517790640317
-"boom diameter" = -0.41695527860463133
+"boom diameter" = -0.7259689809441767
 "takeoff mass adds up" = 9.659678945617145e-8
 "static margin" = -0.17805284476602506
 "tail size" = 1.1636985819407641e-9

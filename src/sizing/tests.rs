@@ -172,9 +172,11 @@ fn demands_and_balance_match_a_hand_calculation() {
         );
         near("tail behind the body", body.length - wing.x - front);
         near("tail span", tail.surface.span / wing.surface.span - 1.0);
-        let rear_end = 0.47 * body.width.min(body.height);
         let boom = body.boom.unwrap().front_diameter;
-        near("boom diameter", boom / (0.7 * rear_end) - 1.0);
+        near(
+            "boom diameter",
+            boom / (0.7 * body.width.min(body.height)) - 1.0,
+        );
         // Half of the 0.3 m payload, and half of the 0.12 m avionics.
         assert!((place("avionics") - place("payload") - 0.21).abs() < 1e-9);
     }

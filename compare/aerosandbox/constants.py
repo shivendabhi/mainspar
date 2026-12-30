@@ -57,6 +57,7 @@ TAIL_MAX_LIFT = 0.8
 WING_MAX_LIFT = 1.5
 MAX_TIP_DEFLECTION = 0.15
 PROPELLER_TO_BODY = 2.0
+# The mainspar body has a wider rear end where the boom needs it. In these designs it does not.
 BOOM_SHARE = 0.7
 TAIL_CONE = 2.0
 TIP_SPEED = 170.0

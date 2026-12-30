@@ -17,6 +17,9 @@ pub(super) const NOSE_LENGTH: f64 = 0.08;
 /// the middle of the weighed bodies in `data/aircraft/`.
 const FRONT_END: f64 = 0.44;
 const REAR_END: f64 = 0.47;
+/// Greatest diameter of the boom, divided by the smaller side of the body around it. The walls of
+/// the body take the rest.
+pub(super) const BOOM_SHARE: f64 = 0.7;
 /// Length that the avionics take, behind the payload.
 pub(crate) const AVIONICS_LENGTH: f64 = 0.12;
 
@@ -50,7 +53,10 @@ impl Problem<'_> {
             thickness_ratio: unknowns.wing_thickness,
         };
         let fin_area = wing.area() * wing.span * self.brief.rules.fin_volume / tail_arm;
-        let [width, height] = self.section.map(T::from);
+        let [width, height] = self.section;
+        // The body is wide enough at its rear end to hold the boom.
+        let boom_end = unknowns.boom_diameter / (width.min(height) * BOOM_SHARE);
+        let [width, height] = [width, height].map(T::from);
         Design {
             wing: Wing {
                 surface: wing,
@@ -71,7 +77,7 @@ impl Problem<'_> {
                 },
                 cone: Taper {
                     length: T::from(self.cone_length()),
-                    end: T::from(REAR_END),
+                    end: larger(T::from(REAR_END), boom_end),
                 },
                 boom: Some(Boom {
                     count: 1,

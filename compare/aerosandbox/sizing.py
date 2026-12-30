@@ -216,7 +216,6 @@ def model(opti, concept, x):
     if plane.fin is not None:
         chord = np.maximum(chord, plane.fin.root_chord)
     tail_front = plane.tail_arm - chord / 4
-    rear_end = min(c.BODY_WIDTH, c.BODY_HEIGHT) * c.CONE_END
     excesses = {
         "stall speed": at_least(stall.lift, cruise.lift),
         "arrival in time": at_least(airspeed, slowest),
@@ -228,7 +227,7 @@ def model(opti, concept, x):
         "tail behind the body": plane.body_length - plane.wing_x - tail_front,
         "tail behind the wing": 0.75 * plane.wing.root_chord - tail_front,
         "tail span": at_most(plane.tail.span, plane.wing.span),
-        "boom diameter": at_most(plane.boom_front, c.BOOM_SHARE * rear_end),
+        "boom diameter": at_most(plane.boom_front, c.BOOM_SHARE * min(c.BODY_WIDTH, c.BODY_HEIGHT)),
         "takeoff mass adds up": at_most(total, takeoff_mass),
         "static margin": c.STATIC_MARGIN - static_margin,
         "tail size": at_least(volume, c.TAIL_VOLUME),

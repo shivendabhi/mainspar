@@ -4,7 +4,7 @@ use crate::Scalar;
 use crate::design::{Design, Motors};
 use crate::loads::{GRAVITY, LoadRequirements, larger, smaller};
 use crate::power::OperatingPoint;
-use crate::sizing::geometry::NOSE_LENGTH;
+use crate::sizing::geometry::{BOOM_SHARE, NOSE_LENGTH};
 use crate::sizing::problem::Problem;
 use crate::sizing::{Performance, Unknowns};
 use crate::structure::{WingFlex, boom_slope};
@@ -102,10 +102,6 @@ fn at_least_in<T: Scalar>(
         measure,
     }
 }
-
-/// Greatest diameter of the boom, divided by the size of the rear end of the body around it. The
-/// walls of the body take the rest.
-const BOOM_SHARE: f64 = 0.7;
 
 const CRUISE_LIMITS: [&str; 4] = [
     "motor voltage in cruise",
@@ -239,7 +235,6 @@ impl Problem<'_> {
         // From the quarter chord of the wing.
         let tail_front = tail.arm - chord * 0.25;
         let boom = body.boom.map_or(T::from(0.0), |boom| boom.front_diameter);
-        let rear_end = smaller(body.width, body.height) * body.cone.end;
         let metres = |name, value, limit| at_least_in(Measure::Metres, name, value, limit);
         [
             metres(
@@ -266,7 +261,11 @@ impl Problem<'_> {
                 design.wing.surface.root_chord * 0.75,
             ),
             at_most("tail span", tail.surface.span, design.wing.surface.span),
-            at_most("boom diameter", boom, rear_end * BOOM_SHARE),
+            at_most(
+                "boom diameter",
+                boom,
+                smaller(body.width, body.height) * BOOM_SHARE,
+            ),
         ]
     }
 

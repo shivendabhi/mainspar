@@ -399,7 +399,7 @@ In Rust, the function is `parts::build`, and the types are `Built`, `SurfacePart
 | `tail behind the body` | The tail is behind the end of the body |
 | `tail behind the wing` | The tail is behind the rear edge of the wing |
 | `tail span` | The tail is no wider than the wing |
-| `boom diameter` | The boom fits into the rear end of the body |
+| `boom diameter` | The boom fits into the body |
 | `static margin` | The aircraft is stable by at least the static margin in the rules |
 | `tail size` | The tail volume is at least that in the rules |
 | `tail lift at the stall`, `tail download at the stall` | The tail can hold the aircraft in trim at the stall |
