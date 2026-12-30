@@ -123,6 +123,7 @@ fn design<T: Scalar>(x: &[T], sample: &Sample) -> Design<T> {
                 rear_diameter: x[9] * 0.6,
             }),
         },
+        landing_gear: None,
         power: Power {
             motor: Motor {
                 mass: zero,

@@ -158,6 +158,7 @@ impl Airframe {
                     rear_diameter: boom.diameter,
                 }),
             },
+            landing_gear: None,
             power: Power {
                 motor: Motor {
                     mass: 0.0,

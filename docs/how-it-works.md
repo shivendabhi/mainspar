@@ -54,6 +54,7 @@ A search works out thousands of aircraft, so each model has to be fast. The meth
 | Airfoil drag and greatest lift | [Bora](https://github.com/chrislupp/Bora), a port of [NeuralFoil](https://github.com/peterdsharpe/NeuralFoil). It is a neural network trained on the airfoil program XFoil. A fit to wind tunnel tests corrects the greatest lift |
 | Stall | The wing stalls when the first section along its span reaches its greatest lift |
 | Body drag | Handbook formulas for a streamlined body, plus a share of drag for fittings |
+| Landing gear drag | The front areas of the wheels and struts, with drag coefficients from wind tunnel tests. The struts are long enough to hold the propeller clear of the ground |
 | Mass | A sum of parts. The flight loads size [the wing](#the-wing), and the tail loads size the boom. Most other parts use stock sizes. Glue and landing gear are shares of the mass |
 | Bend and twist of the wing | A beam for bending, and a closed tube for twist |
 | Propeller | Blade strips, with the chord of the APC Thin Electric propellers |

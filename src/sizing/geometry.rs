@@ -2,8 +2,10 @@
 
 use crate::Scalar;
 use crate::design::{
-    Battery, Body, Boom, Design, Motor, Power, Propeller, Surface, Tail, TailShape, Wing,
+    Battery, Body, Boom, Design, LandingGear, Motor, Motors, Power, Propeller, Surface, Tail,
+    TailShape, Wing,
 };
+use crate::loads::larger;
 use crate::sizing::problem::Problem;
 use crate::sizing::unknowns::Unknowns;
 
@@ -26,6 +28,11 @@ const WASHOUT: f64 = 0.035;
 const BOOM_OVERLAP: f64 = 0.15;
 /// Rear diameter of the boom divided by its front diameter.
 const BOOM_TAPER: f64 = 0.6;
+
+/// Space between the propeller and the ground, with the body level.
+const PROPELLER_CLEARANCE: f64 = 0.03;
+/// Least space between the body and the ground.
+const BODY_CLEARANCE: f64 = 0.08;
 
 impl Problem<'_> {
     pub(super) fn design<T: Scalar>(&self, unknowns: &Unknowns<T>) -> Design<T> {
@@ -61,6 +68,8 @@ impl Problem<'_> {
                     rear_diameter: unknowns.boom_diameter * BOOM_TAPER,
                 }),
             },
+            landing_gear: (self.brief.style.landing_gear)
+                .then(|| self.landing_gear(unknowns.propeller_diameter)),
             power: Power {
                 motor: Motor {
                     mass: unknowns.motor_mass,
@@ -75,6 +84,19 @@ impl Problem<'_> {
                     voltage: T::from(self.brief.battery_voltage),
                 },
             },
+        }
+    }
+
+    fn landing_gear<T: Scalar>(&self, propeller_diameter: T) -> LandingGear<T> {
+        let body_height = self.section[1];
+        // Above the bottom of the body. The wing sits on top of the body.
+        let shaft_height = match self.concept.motors {
+            Motors::One => body_height * 0.5,
+            Motors::Two => body_height,
+        };
+        let height = propeller_diameter * 0.5 + (PROPELLER_CLEARANCE - shaft_height);
+        LandingGear {
+            height: larger(height, T::from(BODY_CLEARANCE)),
         }
     }
 

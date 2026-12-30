@@ -3,7 +3,8 @@
 use mainspar::Scalar;
 use mainspar::aero::{Aerodynamics, Air, Airfoil, Flap, Flight, Forces, Grid};
 use mainspar::design::{
-    Battery, Body, Boom, Concept, Design, Lift, Motor, Power, Propeller, Surface, Tail, Wing,
+    Battery, Body, Boom, Concept, Design, LandingGear, Lift, Motor, Power, Propeller, Surface,
+    Tail, Wing,
 };
 use nalgebra::SVector;
 use num_dual::gradient;
@@ -64,6 +65,7 @@ fn aircraft<T: Scalar>(x: &[T]) -> (Design<T>, Flight<T>) {
                 rear_diameter: T::from(0.02),
             }),
         },
+        landing_gear: Some(LandingGear { height: x[7] * 0.2 }),
         power: Power {
             motor: Motor {
                 mass: zero,
@@ -428,6 +430,7 @@ fn drag_of_an_aircraft_in_a_wind_tunnel() {
         height: 0.18,
         boom: None,
     };
+    design.landing_gear = None;
     flight.airspeed = 20.0;
     flight.angle = 0.0;
     flight.tail_angle = 0.0;

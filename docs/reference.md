@@ -99,7 +99,7 @@ The style is how you build. Every concept of a study has the same style.
 | | `"shell"` | Composite skin over a foam core |
 | `body` | `"wood-frame"` | Wood truss under film, with plywood where loads enter |
 | | `"shell"` | Moulded composite shell with plywood frames |
-| `landing_gear` | `True`, `False` | Whether the aircraft has landing gear. Its mass is a share of the takeoff mass |
+| `landing_gear` | `True`, `False` | Whether the aircraft has a landing gear, with two main wheels and a small tail wheel. It adds drag, and its mass is a share of the takeoff mass |
 
 ## Airfoil
 

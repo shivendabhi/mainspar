@@ -240,6 +240,7 @@ mod tests {
                     rear_diameter: 0.04,
                 }),
             },
+            landing_gear: None,
             power: Power {
                 motor: Motor {
                     mass: 0.0,

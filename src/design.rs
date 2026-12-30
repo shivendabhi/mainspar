@@ -62,6 +62,7 @@ pub struct Design<T> {
     pub wing: Wing<T>,
     pub tail: Tail<T>,
     pub body: Body<T>,
+    pub landing_gear: Option<LandingGear<T>>,
     pub power: Power<T>,
 }
 
@@ -160,6 +161,48 @@ pub struct Boom<T> {
     pub length: T,
     pub front_diameter: T,
     pub rear_diameter: T,
+}
+
+/// Width of a wheel divided by its diameter.
+const WHEEL_WIDTH: f64 = 0.3;
+/// Diameter of the tail wheel divided by that of a main wheel.
+const TAIL_WHEEL: f64 = 0.5;
+
+/// Two wheels on flat struts under the wing, and a small wheel under the tail. The wheels and
+/// the struts grow with the mass that they carry.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct LandingGear<T> {
+    /// From the ground to the bottom of the body.
+    pub height: T,
+}
+
+impl<T: Scalar> LandingGear<T> {
+    /// Of a main wheel. Common model wheels are 65 mm at 2 kg and 100 mm at 8 kg.
+    pub fn wheel_diameter(&self, takeoff_mass: T) -> T {
+        takeoff_mass.powf(1.0 / 3.0) * 0.05
+    }
+
+    /// Of a strut, across the flow.
+    pub fn strut_thickness(&self, takeoff_mass: T) -> T {
+        self.wheel_diameter(takeoff_mass) / 16.0
+    }
+
+    /// From the body to the middle of a main wheel.
+    pub fn strut_length(&self, takeoff_mass: T) -> T {
+        /// Angle between a strut and the vertical, in radians.
+        const LEAN: f64 = 0.7;
+        (self.height - self.wheel_diameter(takeoff_mass) * 0.5) / LEAN.cos()
+    }
+
+    /// Of the three wheels, from the front.
+    pub fn wheel_area(&self, takeoff_mass: T) -> T {
+        self.wheel_diameter(takeoff_mass).powi(2) * WHEEL_WIDTH * (2.0 + TAIL_WHEEL.powi(2))
+    }
+
+    /// Of both struts, from the front.
+    pub fn strut_area(&self, takeoff_mass: T) -> T {
+        self.strut_length(takeoff_mass) * self.strut_thickness(takeoff_mass) * 2.0
+    }
 }
 
 /// One battery drives every motor. All motors are the same, and so are all

@@ -583,6 +583,41 @@ fn a_sweep_finds_the_aircraft_that_a_fresh_search_finds() {
     assert!((ratio - 1.0).abs() < 1e-3, "{ratio}");
 }
 
+/// The wheels, the struts, and their drag worked out by hand.
+#[test]
+fn a_landing_gear_adds_drag_and_holds_the_propeller_clear() {
+    let (models, plain) = (models(), brief());
+    let mut geared = plain.clone();
+    geared.style.landing_gear = true;
+    for motors in [Motors::One, Motors::Two] {
+        let concept = Concept {
+            motors,
+            ..Concept::default()
+        };
+        let problem = Problem::new(&plain, concept, &models).unwrap();
+        let unknowns = problem.unknowns(&problem.starting_points(1).unwrap()[0]);
+        let without = evaluate(&plain, concept, &models, &unknowns).unwrap();
+        let with = evaluate(&geared, concept, &models, &unknowns).unwrap();
+
+        let (design, drag) = (&with.design, with.performance.drag);
+        let shaft = match motors {
+            Motors::One => 0.5 * design.body.height,
+            Motors::Two => design.body.height,
+        };
+        let height = (0.5 * design.power.propeller.diameter + 0.03 - shaft).max(0.08);
+        let wheel = 0.05 * with.performance.takeoff_mass().cbrt();
+        let strut = (height - 0.5 * wheel) / 0.7_f64.cos();
+        let area = 0.5 * 2.25 * 0.3 * wheel.powi(2) + 2.0 * strut * wheel / 16.0;
+        let pressure = 0.5 * with.cruise.air.density * with.cruise.airspeed.powi(2);
+        println!("{height:.3} m high, wheels of {wheel:.3} m");
+        assert!((drag.landing_gear / (area * pressure) - 1.0).abs() < 1e-9);
+
+        let before = without.performance.drag;
+        assert_eq!(before.landing_gear, 0.0);
+        assert!((drag.total() / (before.total() + drag.landing_gear) - 1.0).abs() < 1e-12);
+    }
+}
+
 /// The numbers that sizing gives back describe the whole aircraft.
 #[test]
 fn an_aircraft_can_be_made_again_from_its_unknowns() {
