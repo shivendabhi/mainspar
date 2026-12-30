@@ -115,15 +115,16 @@ for failure in result.failed:
         print(f"  flies with {change}")
 ```
 
-The same study over 165 km in two hours prints this for the plain wing:
+The same study over 160 km in two hours prints this for the plain wing:
 
 ```
 Plain wing does not fly the mission
-  misses arrival in time by 3.4%
+  misses arrival in time by 2.6%
   flies with allowance.as_built at its low end
   flies with fittings.share at its low end
   flies with max_lift.section at its high end
   flies with surface.section_drag at its low end
+  flies with battery.energy_per_mass at its high end
   flies with propeller.torque at its low end
 ```
 
