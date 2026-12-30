@@ -57,6 +57,10 @@ boom_count = { value = 2, unit = "1", page = 76 }
 boom_spacing = { value = 914, unit = "mm", page = 17 }
 boom_ends = { value = "from the wing spar to the tail spar, held by plastic clamps", page = 146, note = "Page 11 states the spars." }
 build_style = { value = "balsa truss pod with a balsa floor and mylar film, carbon tube booms", page = 147 }
+nose_length = { value = 0, unit = "mm", page = 17, note = "Measured in the drawing. The pod keeps the same width to both ends." }
+front_width = { value = 85, unit = "mm", page = 17, note = "Measured in the drawing. The pod keeps the same width to both ends." }
+tail_cone_length = { value = 0, unit = "mm", page = 17, note = "Measured in the drawing. The pod keeps the same width to both ends." }
+rear_width = { value = 85, unit = "mm", page = 17, note = "Measured in the drawing. The pod keeps the same width to both ends." }
 not_stated = ["pod height", "boom length", "boom diameter", "boom wall thickness"]
 
 [body.structure]
@@ -64,6 +68,10 @@ longerons = { value = "four, balsa 1/4 x 1/4 in", page = 147, note = "The text g
 diagonals = { value = "balsa, 3/16 x 3/16 in, at about 45 deg", page = 147 }
 floor = { value = "balsa sheet, 1/8 in thick", page = 147 }
 nose = { value = "solid balsa block", page = 147 }
+motor_mount = { value = "the motor sits in the solid balsa nose block", page = 147 }
+wing_mount = { value = "joints at the leading edge, the main spar and the trailing edge", page = 147, note = "Page 148 continues." }
+hatch = { value = "balsa trap door in the top", page = 147 }
+not_stated = ["hatch size", "frames", "firewall", "lightening holes"]
 
 [landing_gear]
 layout = { value = "one fixed wheel near the centre of gravity, balsa and hardwood frame, 3.3 mm carbon axle", page = 148 }

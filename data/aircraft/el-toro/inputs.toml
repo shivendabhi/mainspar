@@ -45,12 +45,22 @@ nose_length = { value = 5, unit = "in", page = 88 }
 wing_section_length = { value = 14, unit = "in", page = 91 }
 passenger_section_length = { value = 17, unit = "in", page = 92 }
 tapered_tail_length = { value = 14, unit = "in", page = 89 }
+front_width = { value = 5.3, unit = "in", page = 5, note = "Measured in the drawing (1 in to 15 in)." }
+front_height = { value = 2.25, unit = "in", page = 5, note = "Measured in the drawing." }
+tail_cone_length = { value = 14, unit = "in", page = 89, note = "Same as tapered_tail_length." }
+rear_width = { value = 3.7, unit = "in", page = 5, note = "Measured in the drawing." }
+rear_height = { value = 2.5, unit = "in", page = 5, note = "Measured in the drawing." }
 
 [body.structure]
 main_beams = { value = "four, 0.25 x 0.2 in", page = 92, note = "Spruce under the wing. Balsa of the same size behind it on page 93." }
 posts = { value = "0.2 x 0.2 in", page = 92, note = "Four sets of two under the wing. Five sets of four in the passenger section on page 93." }
 diagonals = { value = "0.125 x 0.2 in, twelve on each side of the passenger section", page = 93, note = "The text can also mean twelve in all. Page 89 gives 0.125 x 0.25 in in the tapered tail." }
 platform = { value = "plywood, 0.125 in", page = 92 }
+firewall = { value = "plywood, one at the front and a second bulkhead behind the engine section", page = 57, note = "Also pages 88, 89 and 99." }
+motor_mount = { value = "engine section 5 in long with spruce beams", page = 88 }
+gear_mount = { value = "front gear on the forward firewall, rear gear on a plywood plate", page = 99 }
+battery_access = { value = "two top cross beams are left out", page = 92 }
+not_stated = ["firewall thickness", "large lightening holes", "hatch size"]
 
 [landing_gear]
 layout = { value = "tricycle", page = 5, note = "From the drawing. Page 99 states a front gear on the firewall and a rear gear on a plywood plate." }

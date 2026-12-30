@@ -42,11 +42,22 @@ central_length = { value = 973, unit = "mm", page = 32 }
 aft_length = { value = 787, unit = "mm", page = 32 }
 width = { value = 146, unit = "mm", page = 32, note = "Scaled from the drawing, not stated. Allow 10%." }
 height = { value = 88, unit = "mm", page = 32, note = "Scaled from the drawing, not stated. Allow 10%. It reaches 101 mm at the wing root." }
+front_width = { value = 34, unit = "mm", page = 34, note = "Measured in the drawing, at the motor mount." }
+front_height = { value = 39, unit = "mm", page = 34, note = "Measured in the drawing, at the motor mount." }
+tail_cone_length = { value = 787, unit = "mm", page = 32, note = "Same as aft_length." }
+rear_width = { value = 0, unit = "mm", page = 32, note = "Measured in the drawing. The body ends in a point under the tail." }
+rear_height = { value = 0, unit = "mm", page = 32, note = "Measured in the drawing." }
 
 [body.structure]
 nose_skin = { value = "48 g/m2 glass and 200 g/m2 carbon", page = 19 }
 central_skin = { value = "48 g/m2 glass, two layers of 90 g/m2 carbon, and 200 g/m2 carbon", page = 19 }
 aft_skin = { value = "48 g/m2 glass and 200 g/m2 carbon, with one stiffener and unidirectional carbon strips", page = 21 }
+frames = { value = "two in the nose, plywood at the motor and foam core at the rear, three in the central section, none in the aft section", page = 19, note = "Page 20 states the three central frames and the aft section." }
+motor_mount = { value = "plywood front frame", page = 19 }
+module_joints = { value = "three M3 bolts, with plywood inserts in the nose frame", page = 19 }
+lightening_holes = { value = "cutouts in the avionics tray", page = 19 }
+hatch = { value = "top hatch over the central section", page = 19 }
+not_stated = ["hatch size", "frame thickness"]
 
 [loads]
 flight_load_factor = { value = 3.0, unit = "1", page = 17 }

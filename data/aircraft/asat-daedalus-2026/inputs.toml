@@ -56,6 +56,11 @@ cargo_bay_length = { value = 848, unit = "mm", page = 31 }
 tail_boom_length = { value = 835, unit = "mm", page = 31, note = "Tapered shell section, not a tube." }
 max_width = { value = 125, unit = "mm", page = 33 }
 max_height = { value = 90, unit = "mm", page = 33 }
+front_width = { value = 42, unit = "mm", page = 33, note = "Measured in the drawing (scale 1:10)." }
+front_height = { value = 42, unit = "mm", page = 33, note = "Measured in the drawing." }
+tail_cone_length = { value = 835, unit = "mm", page = 31, note = "Same as tail_boom_length." }
+rear_width = { value = 48, unit = "mm", page = 33, note = "Measured in the drawing." }
+rear_height = { value = 46, unit = "mm", page = 33, note = "Measured in the drawing." }
 not_stated = ["boom end width and height"]
 
 [body.structure]
@@ -64,6 +69,10 @@ cargo_and_boom_skin = { value = "200 g/m2 0/90 carbon twill, number of layers no
 bulkheads = { value = "2 mm honeycomb core with one layer of 90 g/m2 carbon on each side, lightening holes, fibreglass faces in the nose", page = 22 }
 module_joints = { value = "four 4 x 5 mm carbon tubes through the bulkheads", page = 22 }
 resin = { value = "SR1700/SD7820 epoxy, hand layup in MDF moulds", page = 23 }
+wing_mount = { value = "lower part of the cargo bay with extra carbon layers", page = 22 }
+hatches = { value = "one main hatch for the cans and two smaller ones for avionics and system access", page = 23 }
+gear_mount = { value = "the main gear sits in the wing, the tail wheel at the rear of the body", page = 26, note = "Page 25 states the tail wheel." }
+not_stated = ["hatch size"]
 
 [landing_gear]
 layout = { value = "retractable tail dragger, four-bar linkage, one servo per leg implied", page = 25 }

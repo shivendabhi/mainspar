@@ -48,7 +48,16 @@ width = { value = 3.5, unit = "in", page = 8 }
 height = { value = 6.0, unit = "in", page = 64 }
 tail_truss_length = { value = 28.25, unit = "in", page = 63 }
 structure = { value = "truss with four main balsa beams, three plywood panels at the front", page = 71, note = "Page 5 states the four beams, and that they are balsa." }
-not_stated = ["truss member sizes", "plywood thickness"]
+nose_length = { value = 5.0, unit = "in", page = 63, note = "From the dimensioned truss drawing, front mount plate to the box front." }
+front_width = { value = 1.6, unit = "in", page = 63, note = "Measured in the drawing." }
+front_height = { value = 1.5, unit = "in", page = 64 }
+tail_cone_length = { value = 28.25, unit = "in", page = 63, note = "Same as tail_truss_length." }
+rear_width = { value = 1.2, unit = "in", page = 63, note = "Measured in the drawing." }
+rear_height = { value = 2.1, unit = "in", page = 64, note = "Measured in the drawing." }
+firewall = { value = "plywood, at the end mount", page = 72 }
+frames = { value = "at 0, 3 and 5 in from the front mount plate, and three plywood panels at the front", page = 63, note = "Page 71 states the panels." }
+wing_mount = { value = "wing box with a plywood panel at each end, wing held by rubber bands on pins", page = 72 }
+not_stated = ["truss member sizes", "plywood thickness", "large lightening holes", "hatch size"]
 
 [landing_gear]
 strut_radius = { value = 0.09375, unit = "in", page = 68, note = "Printed as 3/32 in." }

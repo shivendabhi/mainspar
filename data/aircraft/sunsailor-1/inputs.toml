@@ -32,6 +32,15 @@ length = { value = 944, unit = "mm", page = 5 }
 diameter = { value = 90, unit = "mm", page = 5 }
 overall_length = { value = 2279, unit = "mm", page = 5, note = "The text on the same page gives 2.2 m." }
 structure = { value = "two-part molded shell, carbon, balsa, and carbon laminate", page = 12 }
+nose_length = { value = 175, unit = "mm", page = 5, note = "Measured in the drawing, about 10 % uncertain." }
+front_width = { value = 38, unit = "mm", page = 5, note = "Measured in the drawing. The front face is the spinner base." }
+front_height = { value = 38, unit = "mm", page = 5, note = "Measured in the drawing. The front face is the spinner base." }
+tail_cone_length = { value = 160, unit = "mm", page = 5, note = "Measured in the drawing, about 10 % uncertain." }
+rear_width = { value = 42, unit = "mm", page = 5, note = "The boom front diameter." }
+rear_height = { value = 42, unit = "mm", page = 5, note = "The boom front diameter." }
+motor_mount = { value = "motor at the forward end of the fuselage", page = 16 }
+wing_mount = { value = "moulded mounting extension with two more carbon layers and unidirectional stringers", page = 12 }
+not_stated = ["firewall", "frames", "lightening holes", "hatch size"]
 
 [boom]
 length = { value = 1085, unit = "mm", page = 5 }

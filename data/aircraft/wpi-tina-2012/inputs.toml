@@ -42,12 +42,23 @@ pod_length = { value = 15.544, unit = "in", page = 51, note = "Includes the moto
 max_width = { value = 3.0, unit = "in", page = 51, note = "Not printed. Scaled from the front view, about 10 % uncertain." }
 max_height = { value = 3.5, unit = "in", page = 51, note = "Not printed. Scaled from the side view with the payload bay, about 10 % uncertain." }
 tail_boom_exposed_length = { value = "14.2 in, from the end of the pod to the end of the tail", page = 51, note = "A difference between two printed lengths. The boom ends under the tail." }
+nose_length = { value = 5.5, unit = "in", page = 51, note = "Measured in the drawing (scale 1:8), about 10 % uncertain. The nose runs from the front former to the full section." }
+front_width = { value = 1.25, unit = "in", page = 51, note = "Measured in the drawing (scale 1:8), about 10 % uncertain. The nose runs from the front former to the full section." }
+front_height = { value = 1.6, unit = "in", page = 51, note = "Measured in the drawing (scale 1:8), about 10 % uncertain. The nose runs from the front former to the full section." }
+tail_cone_length = { value = 2.5, unit = "in", page = 51, note = "Measured in the drawing (scale 1:8), about 10 % uncertain. The nose runs from the front former to the full section." }
+rear_width = { value = 1.5, unit = "in", page = 51, note = "Measured in the drawing (scale 1:8), about 10 % uncertain. The nose runs from the front former to the full section." }
+rear_height = { value = 1.7, unit = "in", page = 51, note = "Measured in the drawing (scale 1:8), about 10 % uncertain. The nose runs from the front former to the full section." }
 not_stated = ["tail boom diameter"]
 
 [body.structure]
 formers_and_longerons = { value = "balsa", page = 31 }
 payload_bay = { value = "balsa basket held by the wing spars. It is also the landing skid", page = 34 }
 tail_boom = { value = "carbon tube", page = 39 }
+frames = { value = "balsa formers at about 0, 1.9 and 3.6 in from the front, and one behind the payload bay", page = 51, note = "Measured in the drawing." }
+motor_mount = { value = "on the strengthened first former, with blast plates on the nose", page = 22 }
+boom_mount = { value = "the tail boom locks to the back former, with a plate at the rear of the payload bay", page = 32 }
+wing_mount = { value = "two carbon spars through the body, which also hold the payload bay", page = 37 }
+not_stated = ["former thickness", "lightening holes", "hatch size"]
 
 [landing_gear]
 layout = { value = "none, belly landing", page = 27 }

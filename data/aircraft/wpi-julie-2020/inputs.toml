@@ -45,13 +45,21 @@ pod_length = { value = 0.59, unit = "m", page = 26, note = "From the propeller h
 max_height = { value = 0.08, unit = "m", page = 26 }
 max_width = { value = 0.08, unit = "m", page = 141, note = "Not printed. Scaled from the top view against the span." }
 tail_boom_exposed_length = { value = "0.34 m, from 0.59 m to 0.93 m", page = 26, note = "A difference between two printed dimensions. The rod also runs into the pod." }
+nose_length = { value = 0, unit = "m", page = 26, note = "Measured in the drawing against its printed dimensions. The front is a flat face with the motor ahead of it." }
+front_width = { value = 0.08, unit = "m", page = 26, note = "Measured in the drawing against its printed dimensions. The front is a flat face with the motor ahead of it." }
+front_height = { value = 0.08, unit = "m", page = 26, note = "Measured in the drawing against its printed dimensions. The front is a flat face with the motor ahead of it." }
+tail_cone_length = { value = 0.075, unit = "m", page = 26, note = "Measured in the drawing against its printed dimensions. The front is a flat face with the motor ahead of it." }
+rear_width = { value = 0.06, unit = "m", page = 26, note = "Measured in the drawing against its printed dimensions. The front is a flat face with the motor ahead of it." }
+rear_height = { value = 0.047, unit = "m", page = 26, note = "Measured in the drawing against its printed dimensions. The front is a flat face with the motor ahead of it." }
 not_stated = ["tail boom diameter", "tail boom total length"]
 
 [body.structure]
 plates = { value = "polystyrene foam between two layers of carbon", page = 100, note = "Page 103 says the body uses the same plates as the tail." }
 tail_boom = { value = "carbon rod", page = 125 }
 glue = { value = "polyurethane glue and a silicone based glue", page = 104 }
-not_stated = ["plate thickness"]
+frames = { value = "plate bulkheads of the same sandwich, slotted for the tail boom", page = 104 }
+motor_mount = { value = "3D printed", page = 94 }
+not_stated = ["plate thickness", "firewall", "large lightening holes", "hatch size", "wing mount"]
 
 [landing_gear]
 layout = { value = "none on the weighed build", page = 125, note = "A landing ski was added to the design after the flight test." }

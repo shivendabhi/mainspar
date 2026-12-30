@@ -46,6 +46,12 @@ max_width = { value = 4.000, unit = "in", page = 86 }
 max_height = { value = 5.2, unit = "in", page = 86, note = "Not printed. Scaled from the side view against the 11.334 in dimension, about 10 % uncertain." }
 tail_boom_exposed_length = { value = "16.5 in, from the end of the pod to the end of the tail", page = 86, note = "A difference between two printed lengths." }
 tail_booms = { value = "two carbon tubes that run into the body", page = 98 }
+nose_length = { value = 6.3, unit = "in", page = 86, note = "Measured in the drawing (1:12, printed dimensions), about 15 % uncertain. Nose from the front face of the body, without the motor." }
+front_width = { value = 4.0, unit = "in", page = 86, note = "Measured in the drawing (1:12, printed dimensions), about 15 % uncertain. Nose from the front face of the body, without the motor." }
+front_height = { value = 2.4, unit = "in", page = 86, note = "Measured in the drawing (1:12, printed dimensions), about 15 % uncertain. Nose from the front face of the body, without the motor." }
+tail_cone_length = { value = 10, unit = "in", page = 86, note = "Measured in the drawing (1:12, printed dimensions), about 15 % uncertain. Nose from the front face of the body, without the motor." }
+rear_width = { value = 4.0, unit = "in", page = 86, note = "Measured in the drawing (1:12, printed dimensions), about 15 % uncertain. Nose from the front face of the body, without the motor." }
+rear_height = { value = 1.2, unit = "in", page = 86, note = "Measured in the drawing (1:12, printed dimensions), about 15 % uncertain. Nose from the front face of the body, without the motor." }
 not_stated = ["tail boom diameter"]
 
 [body.structure]
@@ -55,6 +61,10 @@ belly = { value = "thin plywood", page = 96, note = "Page 112 gives 1/8 in plywo
 tail_reinforcement = { value = "1/8 in plywood at the rear body and 1/16 in aluminium at the tail mount", page = 113, note = "The aluminium is on page 69." }
 printed_parts = { value = "two PLA wing clamps and the tail mount", page = 96 }
 motor_mount = { value = "1/16 in aluminium", page = 94 }
+gear_mount = { value = "L sections across four inside bulkheads, 3.5 in ahead of and 4 in behind the gear", page = 98 }
+motor_mount_size = { value = "aluminium nose cap cut 2.95 x 11.00 in", page = 94 }
+hatches = { value = "large access door in the top, and a 0.125 in balsa payload hatch", page = 65, note = "Page 91 states the payload hatch." }
+not_stated = ["hatch size"]
 
 [landing_gear]
 layout = { value = "fixed tail dragger", page = 86 }
