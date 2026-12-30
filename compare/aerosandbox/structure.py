@@ -194,18 +194,26 @@ def _surface_items(name, surface, skin, load, quarter_chord, max_deflection=None
     return _finish(name, parts, lambda x: quarter_chord + x * surface.mean_chord)
 
 
-def _body_items(plane):
+def _body_items(plane, lift):
+    """For the limit load on the wing. No design has a landing gear."""
     a, b = c.BODY_WIDTH / 2, c.BODY_HEIGHT / 2
     mean_perimeter, mean_section, centre = c.body_shape(plane.body_length)
     perimeter = np.pi * (3 * (a + b) - np.sqrt((3 * a + b) * (a + 3 * b))) * mean_perimeter
     shell = perimeter * plane.body_length * _fabric("practice.shell_body_fabric")
-    plate = M["plywood.density"] * M["practice.shell_body_plate"]
+    stock = M["practice.shell_body_plate"]
+    plate = M["plywood.density"] * stock
+    # A plate that rests on both sides of the body and takes the load along its centre line.
+    bent = np.sqrt(1.5 * lift * c.SAFETY_FACTOR / M["plywood.strength"])
+    mounts = np.maximum(bent, stock) + stock
     formers = plane.body_length / M["practice.frame_spacing"] + 1
     parts = {
         "body shell": (shell, centre),
         "body joints": (shell * M["practice.shell_joints"], centre),
         "body formers": (np.pi * a * b * mean_section * formers * plate * 0.6, centre),
-        "body wing and gear mounts": (2 * c.BODY_WIDTH**2 * plate, plane.wing_x),
+        "body wing and gear mounts": (
+            c.BODY_WIDTH**2 * mounts * M["plywood.density"],
+            plane.wing_x,
+        ),
     }
     return _finish("body", parts, lambda x: x)
 
@@ -253,6 +261,6 @@ def items(plane, takeoff_mass, airspeed):
             "wing", plane.wing, plane.wing_skin, lift, plane.wing_x, c.MAX_TIP_DEFLECTION
         ),
         **tail,
-        **_body_items(plane),
+        **_body_items(plane, lift),
         "boom": (boom, tail_x - plane.boom_length / 2),
     }
