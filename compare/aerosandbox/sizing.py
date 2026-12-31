@@ -290,7 +290,12 @@ def size(concept, start):
         solution = opti.solve(
             verbose=False,
             max_iter=150,
-            options={"ipopt.hessian_approximation": "limited-memory"},
+            options={
+                "ipopt.hessian_approximation": "limited-memory",
+                # With the usual tolerance, it circles around some answers and never stops.
+                "ipopt.tol": 1e-4,
+                "ipopt.constr_viol_tol": 1e-6,
+            },
         )
     except RuntimeError:
         return None
