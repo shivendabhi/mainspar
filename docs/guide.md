@@ -495,12 +495,12 @@ A thrust stand cannot replace this test. Its propeller stands in still air, wher
 
 ### Discharge the battery
 
-Discharge the battery at the current of the cruise, and note its energy in joules for each kilogram of battery. The example has a battery that gives 600 kJ/kg:
+Discharge the battery at the current of the cruise, and note its energy in joules for each kilogram of battery. The example has a battery that gives 850 kJ/kg:
 
 ```python
 power = best.performance.cruise_power
 share = power.battery_power / (power.battery_power + power.losses.battery)
-battery = best.performance.stored_energy * share / 600e3
+battery = best.performance.stored_energy * share / 850e3
 flown = flown.corrected(concept, best, {"battery": battery}, source="discharge test")
 ```
 
