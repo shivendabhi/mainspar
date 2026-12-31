@@ -188,6 +188,18 @@ fn a_boom_at_its_greatest_diameter_fits() {
     body_of(&brief, &models, &aircraft, PLAIN.motors).unwrap();
 }
 
+/// The boom of a tail below the body descends from inside the body to the tail.
+#[test]
+fn the_boom_of_a_low_tail_leaves_the_body_above_its_floor() {
+    let models = models();
+    for body in STYLES {
+        let kind = Kind { body, ..PLAIN };
+        let (brief, mut aircraft) = varied(&models, kind, 0);
+        aircraft.design.tail.height = -1.2 * aircraft.design.body.height;
+        body_of(&brief, &models, &aircraft, kind.motors).unwrap();
+    }
+}
+
 /// The boom of a V tail climbs from inside the body to the tail.
 #[test]
 fn the_wing_touches_the_body_and_the_tail_touches_the_boom() {
