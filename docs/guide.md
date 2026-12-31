@@ -10,6 +10,8 @@ This guide builds one study in Python and then puts questions to it. Read the fi
 - [What if the lightest aircraft is not what I want?](#size-for-a-score)
 - [Which inputs matter most?](#find-out-what-matters)
 - [What if I have a measurement?](#use-better-numbers)
+- [Can a slower program check the aircraft?](#check-with-a-slower-program)
+- [What can a test flight tell?](#test-the-real-aircraft)
 
 [Install the Python package](../python/README.md) first. To work in Rust instead, see [Use mainspar from Rust](#use-mainspar-from-rust).
 
@@ -391,10 +393,12 @@ The numbers belong to the aircraft that you pass, here `best`. You can correct t
 | Name | Quantity |
 |---|---|
 | `"drag"` | Drag of the whole aircraft in cruise, in newtons |
+| `"body drag"` | Drag of the body in cruise without its booms, in newtons. Give this or `"drag"`, not both |
 | `"stall lift"` | Most lift that the aircraft makes at the stall speed, in newtons |
 | `"energy"` | Energy that the flight takes out of the battery, in joules, in level flight at the cruise airspeed |
 | `"wing bending stiffness"` | How stiff the wing is in bending, as a multiple of what mainspar calculates for the same parts without corrections |
 | `"wing twist stiffness"` | How stiff the wing is in twist, as a multiple of what mainspar calculates for the same parts without corrections |
+| `"wing strength"` | The lift at which the first part of the wing fails, as a multiple of what the formulas give for the same parts |
 | `"wing skin"`, `"wing"`, or another name from `best.masses` | Mass of one part, or of all parts whose names start with that word, in kilograms |
 
 `second` is a slightly different aircraft, so its true numbers differ a little too. Measure or calculate them again, and correct again, until the aircraft stops changing.
@@ -402,15 +406,103 @@ The numbers belong to the aircraft that you pass, here `best`. You can correct t
 When a program can work out the numbers, `refine` does the rounds for you:
 
 ```python
-def better(design):
-    return {"drag": my_drag_program(design)}
+def better(study, aircraft):
+    return [{"drag": my_drag_program(own)} for own in aircraft]
 
 rounds, corrected = study.refine(concept, better, source="my program")
 ```
 
-`design` is a dictionary like `best.unknowns`. In each round, `refine` also asks for the numbers of a few neighbours with a slightly different wing span, chord, thickness, and airspeed. It leaves out a dimension that you or the airfoil already set. The neighbours show how the correction changes with each dimension, and without them the rounds can settle on the wrong aircraft. Use `along` to choose other dimensions.
+In each round, `better` gets a list of aircraft and returns numbers for each of them, so your program can work on them side by side. The last aircraft in the list is the best one of that round. The others are neighbours with a slightly different wing span, chord, thickness, and airspeed. `refine` leaves out a dimension that you or the airfoil already set. The neighbours show how the correction changes with each dimension, and without them the rounds can settle on the wrong aircraft. Use `along` to choose other dimensions.
 
-[`compare/calculix/refine.py`](../compare/calculix/README.md) is an example that you can run. It corrects the stiffness of a wing with a finite element program.
+If the aircraft still changes after the last round, `refine` raises a `RuntimeError`. Allow more `rounds` then.
+
+## Check with a slower program
+
+mainspar can run two programs that take minutes for what its formulas do in a moment. Install only the one that you want to use:
+
+| Check | Program | What it corrects |
+|---|---|---|
+| `checks.calculix` | [CalculiX](https://www.calculix.de), a finite element program | Stiffness and strength of the wing |
+| `checks.su2` | [SU2](https://su2code.github.io), a flow solver | Drag of the body |
+
+Pass a check to `refine`:
+
+```python
+from mainspar import checks
+
+rounds, corrected = study.refine(concept, checks.calculix, source="CalculiX")
+checked = rounds[-1]
+```
+
+If the command that starts a program is not `ccx` or `SU2_CFD`, put it in the environment variable `CALCULIX` or `SU2`. On Windows, you can run either one inside Linux with a command that starts with `wsl.exe`.
+
+The body hardly changes with the wing, so one neighbour is enough for its drag:
+
+```python
+rounds, corrected = corrected.refine(concept, checks.su2, along=["airspeed"], source="SU2")
+```
+
+Know what each check leaves out:
+
+- **CalculiX** takes the materials and the loads from mainspar. It checks the formulas, not your material or your workmanship.
+- **SU2** sees a round body with the same section area, alone in the air. It leaves out the wing, the propeller, and the fittings. The edge behind the nose is rounded to a quarter of the body width. Round it on the real body too. A sharp edge there lets the air leave the body, and its drag can triple.
+
+`checks.buckling(corrected, checked)` tells at how many times its ultimate lift the wing buckles. It corrects nothing. It does not see how a skin wrinkles on foam, because the waves are shorter than its elements.
+
+## Test the real aircraft
+
+A test flight tells more than a program, because it includes everything that sticks out of the aircraft. Correct the study with what you find, and size again.
+
+### Measure the drag in a glide
+
+In a steady glide with the motor off, the drag is the weight times the sink speed, divided by the airspeed.
+
+1. Weigh the aircraft as it flies.
+2. Fold the propeller or take it off, because a turning one adds drag.
+3. Choose a calm morning. Rising air changes the sink speed.
+4. Hold the cruise airspeed for at least 30 seconds. Note the height that you lose, the time, and the true airspeed.
+5. Fly back the opposite way and do the same. Without an airspeed sensor, take the mean of the two speeds over ground, and the mean of the two heights and times, as one glide.
+6. Repeat this until you have about ten glides.
+
+`glide_drag` gives the drag and its 90% range:
+
+```python
+from mainspar.checks import Glide, glide_drag
+
+glides = [Glide(84, 40, 18.7), Glide(87, 40, 18.9), Glide(82, 40, 18.6), Glide(86, 40, 19.0)]
+drag = glide_drag(2.47, glides)
+flown = study.corrected(concept, best, {"drag": drag.value}, source="glide test")
+```
+
+Each `Glide` holds the height lost in metres, the time in seconds, and the true airspeed. If the range is too wide for your decision, fly more glides. The range does not cover an error in all of them, such as an airspeed sensor that reads too low.
+
+### Weigh the parts
+
+Weigh each part when it is finished, with its glue, and give its mass under its name in `best.masses`. Weigh the whole wing if you cannot weigh its parts apart.
+
+### Measure the power in level flight
+
+Fly level at the cruise airspeed, and note the power that leaves the battery in watts. Compare it with what mainspar expects:
+
+```python
+measured = 98.0
+expected = best.performance.cruise_power.battery_power + study.avionics.power
+energy = best.performance.energy_used * measured / expected
+flown = flown.corrected(concept, best, {"energy": energy}, source="power test")
+```
+
+A thrust stand cannot replace this test. Its propeller stands in still air, where it does not work as it does in cruise.
+
+### Discharge the battery
+
+Discharge the battery at the current of the cruise, and note its energy in joules for each kilogram of battery. The example has a battery that gives 600 kJ/kg:
+
+```python
+battery = best.performance.stored_energy / 600e3
+flown = flown.corrected(concept, best, {"battery": battery}, source="discharge test")
+```
+
+This makes the battery 1% to 2% too heavy, because mainspar also counts the energy that turns into heat inside the battery.
 
 ## Use mainspar from Rust
 

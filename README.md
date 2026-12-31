@@ -14,6 +14,7 @@ With mainspar you can:
 - hold any dimension at a value you choose, and size the rest around it
 - find out which inputs matter most, before you spend time on a test
 - replace a calculated number with one that you measured, and size again
+- check the wing in a finite element program and the body in a flow solver, and size again with what they find
 
 ## Example
 

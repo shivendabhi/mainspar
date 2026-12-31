@@ -109,6 +109,14 @@ The corrected study leads to a slightly different aircraft, with slightly differ
 
 A single ratio has a weakness. It puts the model right at one point, but not the way that the model changes around it. If the model understates how the wing mass grows with span, the rounds settle on a wing that is too long. Numbers for a few neighbouring designs, such as one with a shorter wing, correct the slope as well. Far from the designs that you checked, even a good slope is a guess, so a correction changes by a factor of 1.5 at most.
 
+### Checks with other programs
+
+Two checks run a program and hand its answer back as better numbers.
+
+The first builds the wing that mainspar sized out of small elements, with its skin, its web, its spar caps, and its foam or ribs. CalculiX bends it with the ultimate lift and twists it. The strain in each part, divided by the most that mainspar allows there, tells which part fails first. The tenth of the half span next to the root is left out, because the rigid clamp disturbs it. If CalculiX finds the wing weaker than the formulas do, mainspar makes the caps, the web, and the skin stronger by that much.
+
+The second puts the body into a flow of air in SU2. A round body needs only a flat slice of mesh, so a run takes about a minute. A box has more outside surface than a round body with the same section area, and its drag is taken to grow with its perimeter.
+
 ## Compare concepts
 
 Early in a design you do not know how much glue the builder will use, or how much energy the battery really holds. Each uncertain input of the models has a best estimate and a 90% range. mainspar moves each input to both ends of its range, lets the design adapt, and records the change. Together, the changes give the 90% range of the takeoff mass or the score.
