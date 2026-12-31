@@ -214,6 +214,9 @@ fn the_parts_fit_into_the_body() {
         (2.0, flat, 150e3, BodyStyle::Shell),
         // Thick longerons reach into the corners beside this payload.
         (8.5, [0.3, 0.12, 0.12], 100e3, BodyStyle::WoodFrame),
+        // The avionics lie between these narrow payloads and the boom.
+        (0.3, [0.12, 0.05, 0.05], 50e3, BodyStyle::WoodFrame),
+        (0.3, [0.1, 0.03, 0.03], 50e3, BodyStyle::Shell),
     ];
     let mut cases = Vec::new();
     for mission in missions {

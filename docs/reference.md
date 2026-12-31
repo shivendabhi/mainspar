@@ -147,7 +147,7 @@ The rules are the margins of the design. The defaults are assumptions for small 
 | `boom_slope` | rad | 0.02 | Largest angle that the tail boom bends through under load |
 | `tail_max_lift` | | 0.8 | Largest lift coefficient of the tail, up or down |
 | `propeller_to_body` | | 2 | Lowest diameter of a propeller on the nose, divided by the mean of the width and height of the body |
-| `tail_cone` | | 2 | Lowest length of the body behind the payload, divided by its width or height, whichever is larger |
+| `tail_cone` | | 2 | Lowest length of the body behind the payload, divided by its width or height, whichever is larger. The avionics and the front of the boom need at least 0.27 m |
 | `tip_speed` | m/s | 170 | Highest speed of the propeller tips |
 
 The tail arm is the distance from the quarter chord of the wing to that of the tail. For a V tail, both volumes are those of the horizontal tail and the fin that it replaces, and the fin volume must be at least 0.004 times the tail volume.

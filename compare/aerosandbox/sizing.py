@@ -12,7 +12,6 @@ import power
 import structure
 from surface import Surface
 
-BOOM_OVERLAP = 0.15
 BOOM_TAPER = 0.6
 WASHOUT = 0.035
 
@@ -120,7 +119,7 @@ def make_plane(concept, x):
         fin=fin,
         tail_arm=x["tail_arm"],
         body_length=x["body_length"],
-        boom_length=x["wing_x"] + x["tail_arm"] - x["body_length"] + BOOM_OVERLAP,
+        boom_length=x["wing_x"] + x["tail_arm"] - x["body_length"] + c.BOOM_OVERLAP,
         boom_front=x["boom_diameter"],
         boom_rear=x["boom_diameter"] * BOOM_TAPER,
         motor_mass=x["motor_mass"],

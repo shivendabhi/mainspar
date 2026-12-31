@@ -148,9 +148,10 @@ impl Problem<'_> {
         }
     }
 
-    /// The cone starts behind the payload and holds the avionics.
+    /// The cone starts behind the payload and holds the avionics in front of the boom.
     fn cone_length<T: Scalar>(&self, side: T) -> T {
-        larger(side * self.brief.rules.tail_cone, T::from(AVIONICS_LENGTH))
+        let contents = T::from(AVIONICS_LENGTH + BOOM_OVERLAP);
+        larger(side * self.brief.rules.tail_cone, contents)
     }
 
     fn landing_gear<T: Scalar>(&self, propeller_diameter: T, body_height: T) -> LandingGear<T> {
