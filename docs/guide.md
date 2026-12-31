@@ -80,9 +80,9 @@ for contender in result.ranked:
 
 ```
 Winner: None
-Flaps and V tail  2.47 kg, 2.05 to 3.53  span 1.70 m  battery 0.45 kg
-Flaps             2.47 kg, 2.05 to 3.58  span 1.75 m  battery 0.45 kg
-Plain wing        2.49 kg, 2.03 to 3.78  span 1.84 m  battery 0.46 kg
+Flaps and V tail  2.47 kg, 2.05 to 3.54  span 1.70 m  battery 0.45 kg
+Flaps             2.48 kg, 2.05 to 3.59  span 1.75 m  battery 0.45 kg
+Plain wing        2.49 kg, 2.03 to 3.79  span 1.85 m  battery 0.47 kg
 ```
 
 The three masses differ by 15 g, while the range of each is more than a kilogram wide. The range covers what nobody knows at this stage, such as how much glue you will use and how much drag the fittings add. A `winner` of `None` with several concepts in `ranked` means a tie. Choose between them for another reason, such as which one you can build best.
@@ -95,9 +95,9 @@ for driver in result.ranked[-1].drivers[:3]:
 ```
 
 ```
-allowance.as_built                           -0.037 to +0.218 kg
+allowance.as_built                           -0.037 to +0.217 kg
 max_lift.section of plain wings              +0.138 to -0.100 kg
-max_lift.section of wings with flaps         -0.102 to +0.079 kg
+max_lift.section of wings with flaps         -0.102 to +0.078 kg
 ```
 
 The two numbers say how far the plain wing falls behind, or catches up, when the input is at the low and the high end of its range. `allowance.as_built` is how much heavier parts come out than calculated. If you know that you build light, the plain wing closes the gap. An input at the top of this list is the one to measure first.
@@ -115,12 +115,13 @@ for failure in result.failed:
         print(f"  flies with {change}")
 ```
 
-The same study over 160 km in two hours prints this for the plain wing:
+The same study over 162 km in two hours prints this for the plain wing:
 
 ```
 Plain wing does not fly the mission
-  misses arrival in time by 2.8%
+  misses arrival in time by 2.5%
   flies with allowance.as_built at its low end
+  flies with body.drag at its low end
   flies with fittings.share at its low end
   flies with max_lift.section at its high end
   flies with surface.section_drag at its low end
@@ -128,7 +129,7 @@ Plain wing does not fly the mission
   flies with propeller.torque at its low end
 ```
 
-No aircraft with a plain wing can be fast enough with the battery that it can carry. The closest one is 3% too slow, so a longer time limit is the first thing to ask for. The last lines list the inputs that would be enough on their own. For example, the concept would fly if its fittings had as little drag as the low end of their range.
+No aircraft with a plain wing can be fast enough with the battery that it can carry. The closest one is 2.5% too slow, so a longer time limit is the first thing to ask for. The last lines list the inputs that would be enough on their own. For example, the concept would fly if its fittings had as little drag as the low end of their range.
 
 ## Size one concept
 
@@ -211,10 +212,10 @@ for span, one in zip(spans, aircraft):
 ```
 
 ```
-1.4 m  2.493 kg
-1.6 m  2.477 kg
-1.8 m  2.475 kg
-2.0 m  2.481 kg
+1.4 m  2.496 kg
+1.6 m  2.480 kg
+1.8 m  2.477 kg
+2.0 m  2.484 kg
 ```
 
 You can fix any name in `best.unknowns` except `payload_mass` and `distance`, which belong to the mission. The studies can also differ in the mission, the style, or the rules, which gives you a trade study over distance or stall speed. `sweep` starts each search from the aircraft before it, so put similar studies next to each other.
@@ -301,24 +302,24 @@ print(f"{built.wing.ribs} ribs, {built.wing.rib_spacing * 1000:.1f} mm apart")
 ```
 
 ```
-2.474 kg before, 2.452 kg with real parts
+2.477 kg before, 2.450 kg with real parts
 wing spar                    30.1 g
-wing nose box               190.3 g
-wing ribs                    18.0 g
+wing nose box               190.1 g
+wing ribs                    18.1 g
 horizontal tail spar          4.5 g
-horizontal tail sheeting      5.9 g
+horizontal tail sheeting      5.8 g
 horizontal tail ribs          1.3 g
 vertical tail spar            2.4 g
 vertical tail sheeting        4.0 g
 vertical tail ribs            1.1 g
-body longerons               27.8 g
-body posts and diagonals     26.0 g
-boom                         45.8 g
-body firewall and bulkhead   41.7 g
+body longerons               29.2 g
+body posts and diagonals     26.6 g
+boom                         43.0 g
+body firewall and bulkhead   40.2 g
 body wing and gear mounts    59.4 g
 body floor                   13.0 g
-landing gear                158.9 g
-25 ribs, 72.8 mm apart
+landing gear                158.8 g
+25 ribs, 72.6 mm apart
 ```
 
 `built.aircraft` meets every requirement of the study with these parts. Its span and chord can differ a little from those of `best`, so work with `built.aircraft` from here on.
@@ -367,11 +368,11 @@ for sensitivity in study.sensitivities(concept, best)[:5]:
 ```
 
 ```
--17.8 g for 1% more stall speed
+-17.7 g for 1% more stall speed
 +12.5 g for 1% more payload mass
 +11.1 g for 1% more distance
  +9.6 g for 1% more allowance.as_built
- -9.0 g for 1% more max_lift.wing
+ -8.9 g for 1% more max_lift.wing
 ```
 
 The list covers the mission, the avionics, the rules, and the uncertain inputs of the models. Use it to decide which requirement to argue about, and which part or measurement to spend time on. The numbers hold for small changes. For a large one, size the aircraft again.

@@ -198,14 +198,54 @@ fn demands_and_balance_match_a_hand_calculation() {
         );
         near("tail behind the body", body.length - wing.x - front);
         near("tail span", tail.surface.span / wing.surface.span - 1.0);
-        let boom = body.boom.unwrap().front_diameter;
-        near(
-            "boom diameter",
-            boom / (0.7 * body.width.min(body.height)) - 1.0,
-        );
         // Half of the 0.3 m payload, and half of the 0.12 m avionics.
         assert!((place("avionics") - place("payload") - 0.21).abs() < 1e-9);
     }
+}
+
+/// The body grows where the motor, the boom, or the longerons need more room than the payload.
+#[test]
+#[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
+fn the_parts_fit_into_the_body() {
+    let flat = [0.3, 0.15, 0.03];
+    let missions = [
+        (2.0, flat, 100e3, BodyStyle::WoodFrame),
+        (2.0, flat, 150e3, BodyStyle::WoodFrame),
+        (2.0, flat, 150e3, BodyStyle::Shell),
+        // Thick longerons reach into the corners beside this payload.
+        (8.5, [0.3, 0.12, 0.12], 100e3, BodyStyle::WoodFrame),
+        // The avionics lie between these narrow payloads and the boom.
+        (0.3, [0.12, 0.05, 0.05], 50e3, BodyStyle::WoodFrame),
+        (0.3, [0.1, 0.03, 0.03], 50e3, BodyStyle::Shell),
+    ];
+    let mut cases = Vec::new();
+    for mission in missions {
+        for motors in [Motors::One, Motors::Two] {
+            for tail in [TailShape::Conventional, TailShape::Vee] {
+                cases.push((mission, motors, tail));
+            }
+        }
+    }
+    let models = models();
+    in_parallel(&cases, |case| {
+        let &((mass, size, distance, body), motors, tail) = case;
+        let mut brief = brief();
+        brief.mission.payload = Payload { mass, size };
+        brief.mission.distance = distance;
+        brief.mission.time_limit = distance / 100e3 * 3600.0;
+        brief.style.body = body;
+        let concept = Concept {
+            motors,
+            tail,
+            ..Concept::default()
+        };
+        let Outcome::Solved(aircraft) = super::size(&brief, concept, &models, 2).unwrap() else {
+            panic!("no aircraft for {case:?}");
+        };
+        if let Err(error) = crate::parts::build(&brief, concept, &models, &aircraft) {
+            panic!("{case:?}: {error}");
+        }
+    });
 }
 
 /// This mission needs more energy than the aircraft can carry. The body is flat, so the tail sits
@@ -247,6 +287,25 @@ fn no_aircraft_flies_on_a_false_thrust() {
     if let Outcome::Solved(aircraft) = size(&far, Concept::default(), &models(), 16).unwrap() {
         let induced = aircraft.performance.drag.induced;
         panic!("{induced} N of induced drag");
+    }
+}
+
+/// The nose tapers, so the motor has the least room at its front. The first payload is lower than
+/// the motor.
+#[test]
+fn the_nose_holds_the_motor() {
+    let (models, mut brief) = (models(), brief());
+    for payload_height in [0.03, 0.06] {
+        brief.mission.payload.size[2] = payload_height;
+        let problem = Problem::new(&brief, Concept::default(), &models).unwrap();
+        let mut unknowns = problem.unknowns(&problem.starting_points(1).unwrap()[0]);
+        unknowns.motor_mass = 1.0;
+        let [diameter, length] = super::motor_size(unknowns.motor_mass);
+        let body = problem.design(&unknowns).body;
+        let front = 0.5 - 0.5 * length / body.nose.length;
+        let width = body.height * (body.nose.end + (1.0 - body.nose.end) * front);
+        assert!((width - diameter - 0.02).abs() < 1e-9, "{width}");
+        assert!(body.nose.end <= 1.0, "{}", body.nose.end);
     }
 }
 

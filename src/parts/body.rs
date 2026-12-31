@@ -65,7 +65,8 @@ impl BodyParts {
         let (sizes, boom_wall) = sized_body(design, &construction, &loads, flown.takeoff_mass);
         let walls = Walls::new(brief, &construction.body, &sizes)?;
         let top = under_wing(wing, 0.5 * design.body.width);
-        let boom = Axis::of_boom(design, top - walls.top());
+        let inside = [top - design.body.height + walls.top(), top - walls.top()];
+        let boom = Axis::of_boom(design, inside);
         let wing_mount = [-0.5, 0.5].map(|side| design.wing.x + side * design.body.width);
         if wing_mount[0] < 0.0 || wing_mount[1] > design.body.length {
             return Err(misfit("body", "mount", design.wing.x));

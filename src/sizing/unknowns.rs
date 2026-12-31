@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::Scalar;
 use crate::design::Lift;
 use crate::sizing::Brief;
+use crate::sizing::geometry::CLEARANCE;
 
 /// Defines [`Unknowns`] and its order in one list.
 macro_rules! unknowns {
@@ -92,6 +93,8 @@ unknowns! {
     /// Pitch divided by diameter.
     propeller_pitch,
     battery_mass,
+    /// Least space between the payload and the outside of the body, on each side.
+    payload_clearance,
     /// The mission gives this and the distance, unless a score leaves them open.
     payload_mass,
     distance,
@@ -207,6 +210,7 @@ impl Unknowns<Variable> {
             propeller_diameter: ratio((0.15, 1.0), (0.3, 0.5)),
             propeller_pitch: ratio((0.4, 1.4), (0.6, 1.1)),
             battery_mass: ratio((0.2, 60.0), (2.0, 7.0)),
+            payload_clearance: ratio((CLEARANCE, 0.1), (CLEARANCE, CLEARANCE)),
             payload_mass: linear(payload_mass, payload_mass, 1.0),
             distance: ratio(distance, distance),
         }

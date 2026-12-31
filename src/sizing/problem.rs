@@ -10,7 +10,6 @@ use crate::design::Concept;
 use crate::goal::Flown;
 use crate::loads::{LoadRequirements, WingStiffness};
 use crate::optimize::Values;
-use crate::sizing::geometry::CLEARANCE;
 use crate::sizing::unknowns::{COUNT, NAMES, Unknowns, Variable};
 use crate::sizing::{Aircraft, Brief, Models, Performance, SizingError};
 use crate::structure::{Construction, WingFlex};
@@ -26,8 +25,6 @@ pub(crate) struct Problem<'a> {
     pub(super) pod_share: f64,
     /// Mass of the flap servos once built in, divided by their mass before.
     pub(super) flap_hardware: f64,
-    /// Width and height of the body, around the payload.
-    pub(super) section: [f64; 2],
     pub(super) corrections: Vec<Correction>,
     pub(super) variables: [Variable; COUNT],
     /// The unknowns that the brief gives.
@@ -48,11 +45,6 @@ impl<'a> Problem<'a> {
         brief.check(concept)?;
         let properties = &brief.properties;
         let construction = brief.style.construction(properties)?;
-        let [_, width, height] = brief
-            .mission
-            .payload
-            .size
-            .map(|size| size + 2.0 * CLEARANCE);
         let variables = Unknowns::of(brief, concept.lift).into_array();
         let given = brief.given().into_array();
         for (index, value) in given.into_iter().enumerate() {
@@ -82,7 +74,6 @@ impl<'a> Problem<'a> {
             corrections: brief.corrections.fit(properties, models)?,
             pod_share: properties.get("allowance.motor_pods")?,
             flap_hardware: properties.get("allowance.flap_hardware")?,
-            section: construction.body.cross_section.around(width, height),
             construction,
             bounds: free
                 .iter()
@@ -271,11 +262,12 @@ impl<'a> Problem<'a> {
     }
 
     /// The unknowns that touch an end of their range. The ones that the mission gives have no
-    /// range.
+    /// range, and the least clearance is a rule and no edge of the models.
     fn at_model_limit<T: Scalar>(&self, unknowns: &Unknowns<T>) -> Vec<&'static str> {
         const TOUCHING: f64 = 1e-6;
         let unknowns = unknowns.into_array();
         (0..COUNT)
+            .filter(|&index| NAMES[index] != "payload_clearance")
             .filter(|&index| {
                 let variable = &self.variables[index];
                 let (low, high) = variable.bounds();

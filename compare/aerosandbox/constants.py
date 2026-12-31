@@ -57,8 +57,6 @@ TAIL_MAX_LIFT = 0.8
 WING_MAX_LIFT = 1.5
 MAX_TIP_DEFLECTION = 0.15
 PROPELLER_TO_BODY = 2.0
-# The mainspar body has a wider rear end where the boom needs it. In these designs it does not.
-BOOM_SHARE = 0.7
 TAIL_CONE = 2.0
 TIP_SPEED = 170.0
 
@@ -67,12 +65,14 @@ _TEMPERATURE = 288.15
 DENSITY = 101_325.0 / (287.053 * _TEMPERATURE)
 VISCOSITY = 1.458e-6 * _TEMPERATURE**1.5 / (_TEMPERATURE + 110.4)
 
-# The body is an ellipse around the payload, with 1 cm to spare on every side.
+# The body is an ellipse around the payload, with 1 cm to spare on every side. The mainspar body
+# grows where the motor or the boom needs more room. In these designs neither does.
 BODY_WIDTH, BODY_HEIGHT = (math.sqrt(2) * (size + 0.02) for size in PAYLOAD_SIZE[1:])
 # Lengths of its nose and tail cone, and the width at their ends for a full width of one.
 NOSE_LENGTH, NOSE_END = 0.08, 0.44
-AVIONICS_LENGTH = 0.12
-CONE_LENGTH, CONE_END = max(max(BODY_WIDTH, BODY_HEIGHT) * TAIL_CONE, AVIONICS_LENGTH), 0.47
+AVIONICS_LENGTH, BOOM_OVERLAP = 0.12, 0.15
+CONE_LENGTH = max(max(BODY_WIDTH, BODY_HEIGHT) * TAIL_CONE, AVIONICS_LENGTH + BOOM_OVERLAP)
+CONE_END = 0.47
 
 
 def body_shape(length):

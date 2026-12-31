@@ -147,7 +147,7 @@ The rules are the margins of the design. The defaults are assumptions for small 
 | `boom_slope` | rad | 0.02 | Largest angle that the tail boom bends through under load |
 | `tail_max_lift` | | 0.8 | Largest lift coefficient of the tail, up or down |
 | `propeller_to_body` | | 2 | Lowest diameter of a propeller on the nose, divided by the mean of the width and height of the body |
-| `tail_cone` | | 2 | Lowest length of the body behind the payload, divided by its width or height, whichever is larger |
+| `tail_cone` | | 2 | Lowest length of the body behind the payload, divided by its width or height, whichever is larger. The avionics and the front of the boom need at least 0.27 m |
 | `tip_speed` | m/s | 170 | Highest speed of the propeller tips |
 
 The tail arm is the distance from the quarter chord of the wing to that of the tail. For a V tail, both volumes are those of the horizontal tail and the fin that it replaces, and the fin volume must be at least 0.004 times the tail volume.
@@ -326,6 +326,7 @@ Sizing finds these numbers, and every other dimension follows from them. You can
 | `propeller_diameter` | m | Diameter of a propeller |
 | `propeller_pitch` | | Pitch divided by diameter |
 | `battery_mass` | kg | Mass of the battery |
+| `payload_clearance` | m | Least space between the payload and the outside of the body on each side, at least 10 mm. It grows when thick longerons need more room. The body can be larger around a wide motor or a thick boom, and a shell is an oval around the corners of this space |
 | `payload_mass`, `distance` | kg, m | Those of the mission, unless a score opens a range |
 
 ### NoAircraft
@@ -399,7 +400,7 @@ In Rust, the function is `parts::build`, and the types are `Built`, `SurfacePart
 | `tail behind the body` | The tail is behind the end of the body |
 | `tail behind the wing` | The tail is behind the rear edge of the wing |
 | `tail span` | The tail is no wider than the wing |
-| `boom diameter` | The boom fits into the body |
+| `longerons in the body` | The longerons of a wood frame fit beside the payload and into both ends of the body |
 | `static margin` | The aircraft is stable by at least the static margin in the rules |
 | `tail size` | The tail volume is at least that in the rules |
 | `tail lift at the stall`, `tail download at the stall` | The tail can hold the aircraft in trim at the stall |

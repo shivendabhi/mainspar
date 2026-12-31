@@ -3,7 +3,7 @@
 use std::f64::consts::TAU;
 
 use super::boom::Axis;
-use super::{PartsError, Shape, along_x, misfit};
+use super::{PartsError, Shape, TOUCHING, along_x, misfit};
 use crate::design::Body;
 use crate::parts::loft::{Edge, Point};
 use crate::parts::property;
@@ -163,7 +163,6 @@ impl Hull {
     /// Whether points of y and z lie inside the walls at `x`. In a truss, that is clear of the
     /// posts and diagonals on the sides and of the longerons at the corners.
     pub fn holds(&self, x: f64, points: &[Point]) -> bool {
-        const TOUCHING: f64 = 1e-9;
         let ([width, height], middle) = (self.half(x), self.middle(x));
         points.iter().all(|&[y, z]| {
             let [y, z] = [y.abs(), (z - middle).abs()];

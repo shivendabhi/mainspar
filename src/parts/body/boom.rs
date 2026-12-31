@@ -19,15 +19,16 @@ pub(super) struct Axis {
 }
 
 impl Axis {
-    /// The tail sits on the rear end. The boom leaves the body below `ceiling`, so that of a
-    /// high tail climbs. `None` without a boom.
-    pub fn of_boom(design: &Design<f64>, ceiling: f64) -> Option<Self> {
+    /// The tail sits on the rear end. The boom leaves the body between `floor` and `ceiling`, so
+    /// that of a high tail climbs and that of a low one descends. `None` without a boom.
+    pub fn of_boom(design: &Design<f64>, [floor, ceiling]: [f64; 2]) -> Option<Self> {
         let boom = design.body.boom?;
         let tail = &design.tail.surface;
         let quarter = design.wing.x + design.tail.arm;
         let half_root = 0.5 * tail.thickness_ratio * tail.root_chord;
         let under_tail = design.tail.height - 0.5 * boom.rear_diameter - half_root;
-        let leaving = under_tail.min(ceiling - 0.5 * boom.front_diameter);
+        let radius = 0.5 * boom.front_diameter;
+        let leaving = under_tail.max(floor + radius).min(ceiling - radius);
         let mut axis = Self {
             front: [design.body.length, leaving],
             rear: [quarter + UNDER_TAIL * tail.root_chord, under_tail],
