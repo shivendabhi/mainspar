@@ -5,7 +5,7 @@ use std::f64::consts::SQRT_2;
 use super::hull::Walls;
 use super::{Fuselage, Part, PartsError, Shape, misfit};
 use crate::design::{TAIL_WHEEL, WHEEL_WIDTH};
-use crate::parts::loft::{bar, ellipse, rectangle, slab};
+use crate::parts::loft::{Frame, Loft, Section, ellipse, slab};
 use crate::structure::LANDING_GEAR;
 
 /// Width of a strut along the flow, divided by its thickness across it.
@@ -48,8 +48,8 @@ impl Fuselage<'_> {
             let corners = corners.map(|[y, z]| [start[0] - half_chord, y, z]);
             let strut = slab(&corners, [2.0 * half_chord, 0.0, 0.0]);
             pieces.push((format!("{hand} gear strut"), strut));
-            let out = [axle[0], axle[1] + side * WHEEL_WIDTH * diameter, axle[2]];
-            pieces.push((format!("{hand} wheel"), wheel(axle, out, diameter)));
+            let middle = [axle[0], axle[1] + side * half_width(diameter), axle[2]];
+            pieces.push((format!("{hand} wheel"), wheel(middle, diameter)));
         }
         pieces.extend(self.tail_wheel(ground, TAIL_WHEEL * diameter, thickness)?);
 
@@ -57,10 +57,9 @@ impl Fuselage<'_> {
         let listed = items.iter().filter(|item| item.name.0 == LANDING_GEAR);
         let mass: f64 = listed.map(|item| item.mass).sum();
         let total: f64 = pieces.iter().map(|(_, (solid, _))| solid.volume().0).sum();
-        let pieces = pieces.into_iter().map(|(name, (solid, frame))| {
-            let line = LANDING_GEAR.to_owned();
-            Part::new(name, line, mass / total, solid, frame)
-        });
+        let pieces = pieces
+            .into_iter()
+            .map(|(name, solid)| Part::new(name, LANDING_GEAR, mass / total, solid));
         Ok(pieces.collect())
     }
 
@@ -90,11 +89,10 @@ impl Fuselage<'_> {
         if ground + diameter >= top {
             return Err(misfit(LANDING_GEAR, "tail strut", x));
         }
-        let loops = vec![rectangle([0.0; 2], [0.5 * thickness; 2])];
-        let strut = bar([x, 0.0, top], [x, 0.0, ground + diameter], loops);
-        let half = 0.5 * WHEEL_WIDTH * diameter;
-        let axle = ground + 0.5 * diameter;
-        let wheel = wheel([x, -half, axle], [x, half, axle], diameter);
+        let corners = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]];
+        let corners = corners.map(|[aft, right]| [x + aft * thickness, right * thickness, top]);
+        let strut = slab(&corners, [0.0, 0.0, ground + diameter - top]);
+        let wheel = wheel([x, 0.0, ground + 0.5 * diameter], diameter);
         Ok(vec![
             ("tail gear strut".to_owned(), strut),
             ("tail wheel".to_owned(), wheel),
@@ -102,7 +100,15 @@ impl Fuselage<'_> {
     }
 }
 
-/// A cylinder from one face of a wheel to the other.
-fn wheel(from: [f64; 3], to: [f64; 3], diameter: f64) -> Shape {
-    bar(from, to, vec![ellipse([0.0; 2], [0.5 * diameter; 2])])
+fn half_width(diameter: f64) -> f64 {
+    0.5 * WHEEL_WIDTH * diameter
+}
+
+/// A cylinder around the axle.
+fn wheel([x, y, z]: [f64; 3], diameter: f64) -> Shape {
+    let faces = [-1.0, 1.0].map(|side| Section {
+        y: y + side * half_width(diameter),
+        loops: vec![ellipse([x, z], [0.5 * diameter; 2])],
+    });
+    (Loft(faces.to_vec()), Frame::LEVEL)
 }

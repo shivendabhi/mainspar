@@ -26,17 +26,22 @@ impl Fuselage<'_> {
         };
         let z = (self.hull.top - 0.5 * design.body.height).max(floor + 0.5 * height);
 
-        let (mass, x) = self.listed(BATTERY);
         let volume = models.power.battery_volume(&design.power.battery);
-        let half = 0.5 * battery_length(volume, size);
-        let ends = [x - half, x + half];
-        let battery = self.boxed("battery", mass, ends, [width, height], z)?;
+        let mut parts = Vec::new();
+        for (line, length) in [(BATTERY, battery_length(volume, size)), ("payload", length)] {
+            let (mass, x) = self.listed(line);
+            let ends = [x - 0.5 * length, x + 0.5 * length];
+            parts.push(self.boxed(line, mass, ends, [width, height], z)?);
+        }
 
-        let (mass, x) = self.listed("payload");
-        let ends = [x - 0.5 * length, x + 0.5 * length];
-        let payload = self.boxed("payload", mass, ends, [width, height], z)?;
+        parts.push(self.avionics([width, height], z)?);
+        parts.extend(self.motors()?);
+        Ok(parts)
+    }
 
-        // The avionics end early where the bulkhead or the boom starts.
+    /// A box as wide and as high as the payload at height `z`, or as the walls leave room for.
+    fn avionics(&self, [width, height]: [f64; 2], z: f64) -> Result<Part, PartsError> {
+        // They end early where the bulkhead or the boom starts.
         let (mass, x) = self.listed("avionics");
         let front = x - 0.5 * AVIONICS_LENGTH;
         let mut stop = self.boom_start();
@@ -47,7 +52,7 @@ impl Fuselage<'_> {
         if rear <= front {
             return Err(misfit("body", "avionics", front));
         }
-        // As large as the walls leave room for where the box ends.
+        // The walls leave the least room where the box ends.
         let scale = match self.hull.walls {
             Walls::Shell(_) => self.hull.scale(rear),
             Walls::Truss(sticks) => {
@@ -68,11 +73,7 @@ impl Fuselage<'_> {
             return Err(misfit("body", "avionics", rear));
         }
         let section = [scale * width, high - low];
-        let avionics = self.boxed("avionics", mass, [front, rear], section, 0.5 * (low + high))?;
-
-        let mut parts = vec![battery, payload, avionics];
-        parts.extend(self.motors()?);
-        Ok(parts)
+        self.boxed("avionics", mass, [front, rear], section, 0.5 * (low + high))
     }
 
     /// Mass of a line of the mass list, and where it lies along the body.
@@ -108,7 +109,7 @@ impl Fuselage<'_> {
         points: &[[f64; 2]],
     ) -> Result<(), PartsError> {
         let length = self.hull.length();
-        let places = self.hull.cuts(front, rear).into_iter();
+        let places = self.hull.cuts([front, rear]).into_iter();
         let mut wrong = places.filter(|&x| x < 0.0 || x > length || !self.hull.holds(x, points));
         if let Some(x) = wrong.next() {
             return Err(misfit("body", name, x));
@@ -145,7 +146,7 @@ impl Fuselage<'_> {
     }
 }
 
-fn carried(name: String, line: &str, mass: f64, (solid, frame): Shape) -> Part {
-    let density = mass / solid.volume().0;
-    Part::new(name, line.to_owned(), density, solid, frame)
+fn carried(name: String, line: &str, mass: f64, solid: Shape) -> Part {
+    let density = mass / solid.0.volume().0;
+    Part::new(name, line, density, solid)
 }

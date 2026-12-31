@@ -14,9 +14,9 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use super::loft::{Edge, Frame, Loft, Section};
-use super::{Part, PartsError, SurfaceParts, masses, step_of};
+use super::{Part, PartsError, Shape, SurfaceParts, construction, masses, step_of};
 use crate::design::Motors;
-use crate::sizing::{Aircraft, Brief, Models, SizingError};
+use crate::sizing::{Aircraft, Brief, Models};
 use crate::structure::{BodySizes, Construction, Plate, sized_body};
 use boom::Axis;
 use hull::{Hull, Walls};
@@ -36,9 +36,6 @@ pub struct BodyParts {
     pub equipment: Vec<Part>,
 }
 
-/// A solid, and where it lies.
-type Shape = (Loft, Frame);
-
 /// What the parts of a body are made from.
 struct Fuselage<'a> {
     brief: &'a Brief,
@@ -49,6 +46,8 @@ struct Fuselage<'a> {
     /// What the loads ask of the body.
     sizes: BodySizes<f64>,
     boom: Option<Axis>,
+    /// The front and rear end of the mount of the wing.
+    wing_mount: [f64; 2],
 }
 
 impl BodyParts {
@@ -60,14 +59,17 @@ impl BodyParts {
         motors: Motors,
         wing: &SurfaceParts,
     ) -> Result<Self, PartsError> {
-        let construction = brief.style.construction(&brief.properties);
-        let construction = construction.map_err(SizingError::from)?;
+        let construction = construction(brief)?;
         let (design, flown) = (&aircraft.design, &aircraft.flown);
         let loads = brief.rules.loads(&brief.mission, flown.airspeed);
         let (sizes, boom_wall) = sized_body(design, &construction, &loads, flown.takeoff_mass);
         let walls = Walls::new(brief, &construction.body, &sizes)?;
         let top = under_wing(wing, 0.5 * design.body.width);
         let boom = Axis::of_boom(design, top - walls.top());
+        let wing_mount = [-0.5, 0.5].map(|side| design.wing.x + side * design.body.width);
+        if wing_mount[0] < 0.0 || wing_mount[1] > design.body.length {
+            return Err(misfit("body", "mount", design.wing.x));
+        }
         let fuselage = Fuselage {
             brief,
             aircraft,
@@ -76,6 +78,7 @@ impl BodyParts {
             sizes,
             construction,
             boom,
+            wing_mount,
         };
         // Parts that fill their place, so that no other part may reach into it.
         let mut solids = Vec::new();
@@ -111,11 +114,6 @@ impl BodyParts {
 }
 
 impl Fuselage<'_> {
-    fn property(&self, name: &str) -> Result<f64, PartsError> {
-        let value = self.brief.properties.get(name);
-        Ok(value.map_err(SizingError::from)?)
-    }
-
     fn plate(&self, name: &str) -> &Plate {
         let mut plates = self.construction.body.plates.iter();
         let plate = plates.find(|plate| plate.name == name);
@@ -123,9 +121,14 @@ impl Fuselage<'_> {
     }
 
     /// A part of the body, at the mass that it has when finished.
-    fn part(&self, name: String, line: &str, density: f64, (solid, frame): Shape) -> Part {
+    fn part(&self, name: String, line: &str, density: f64, solid: Shape) -> Part {
         let density = density * self.construction.allowances.as_built;
-        Part::new(name, format!("body {line}"), density, solid, frame)
+        Part::new(name, format!("body {line}"), density, solid)
+    }
+
+    /// A part from the material of a plate.
+    fn cut_from(&self, plate: &str, name: &str, solid: Shape) -> Part {
+        self.part(name.to_owned(), plate, self.plate(plate).density, solid)
     }
 }
 
@@ -147,8 +150,7 @@ fn along_x(places: &[f64], loops: impl Fn(f64) -> Vec<Vec<Edge>>) -> Shape {
         y: x,
         loops: loops(x),
     });
-    let frame = Frame::along([0.0; 3], [1.0, 0.0, 0.0]);
-    (Loft(sections.collect()), frame)
+    (Loft(sections.collect()), Frame::AFT)
 }
 
 /// Lowest and highest x, y, and z that a part reaches.

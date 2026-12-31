@@ -3,10 +3,11 @@
 use std::f64::consts::TAU;
 
 use super::boom::Axis;
-use super::{PartsError, misfit};
+use super::{PartsError, Shape, along_x, misfit};
 use crate::design::Body;
-use crate::parts::loft::Point;
-use crate::sizing::{Brief, SizingError};
+use crate::parts::loft::{Edge, Point};
+use crate::parts::property;
+use crate::sizing::Brief;
 use crate::structure::{BodyConstruction, BodySizes};
 
 /// What the walls take from the inside of the body.
@@ -52,8 +53,7 @@ impl Walls {
                 bay: truss.bay,
             }));
         }
-        let density = brief.properties.get("carbon_laminate.density");
-        let density = density.map_err(SizingError::from)?;
+        let density = property(brief, "carbon_laminate.density")?;
         Ok(Self::Shell(construction.shell.areal_mass / density))
     }
 
@@ -73,8 +73,6 @@ pub(super) struct Hull {
     pub top: f64,
     /// The front end, the end of the nose, the start of the cone, and the rear end.
     pub stations: [f64; 4],
-    /// Half of the width and of the height of the straight part.
-    half: [f64; 2],
     body: Body<f64>,
     /// Height of the middle of the section at the rear end. The boom can lift or lower it.
     rear: f64,
@@ -109,13 +107,12 @@ impl Hull {
         let rear = boom.map_or(middle, |boom| {
             let reach = 0.5 * body.cone.end * body.height;
             let height = boom.height(body.length);
-            height.clamp(top - body.height + reach, top - reach)
+            height.max(top - body.height + reach).min(top - reach)
         });
         Ok(Self {
             walls,
             top,
             stations,
-            half: [0.5 * body.width, 0.5 * body.height],
             body: *body,
             rear,
         })
@@ -137,19 +134,30 @@ impl Hull {
 
     /// Half of the width and of the height at `x`.
     pub fn half(&self, x: f64) -> [f64; 2] {
-        self.half.map(|half| half * self.scale(x))
+        [self.body.width, self.body.height].map(|size| 0.5 * size * self.scale(x))
     }
 
     pub fn middle(&self, x: f64) -> f64 {
         let [.., cone, end] = self.stations;
-        let middle = self.top - self.half[1];
+        let middle = self.top - 0.5 * self.body.height;
         middle + ((x - cone) / (end - cone)).max(0.0) * (self.rear - middle)
     }
 
-    /// `from`, `to`, and the stations between them. The outside is straight from each to the next.
-    pub fn cuts(&self, from: f64, to: f64) -> Vec<f64> {
+    /// The middle of the section at `x`.
+    pub fn centre(&self, x: f64) -> [f64; 3] {
+        [x, 0.0, self.middle(x)]
+    }
+
+    /// Both ends and the stations between them. The outside is straight from each to the next.
+    pub fn cuts(&self, [from, to]: [f64; 2]) -> Vec<f64> {
         let between = self.stations.into_iter().filter(|&x| x > from && x < to);
         [from].into_iter().chain(between).chain([to]).collect()
+    }
+
+    /// A solid that follows the outside from one end to the other. `loops` takes half of the
+    /// width and of the height, and the height of the middle.
+    pub fn solid(&self, ends: [f64; 2], loops: impl Fn([f64; 2], f64) -> Vec<Vec<Edge>>) -> Shape {
+        along_x(&self.cuts(ends), |x| loops(self.half(x), self.middle(x)))
     }
 
     /// Whether points of y and z lie inside the walls at `x`. In a truss, that is clear of the

@@ -172,16 +172,6 @@ pub(super) fn hole(edges: Vec<Edge>) -> Vec<Edge> {
     edges.into_iter().rev().map(Edge::reversed).collect()
 }
 
-/// A solid with the same section from `from` to `to`, in the frame of [`Frame::along`].
-pub(super) fn bar(from: [f64; 3], to: [f64; 3], loops: Vec<Vec<Edge>>) -> (Loft, Frame) {
-    let length = norm(minus(to, from));
-    let ends = [0.0, length].map(|y| Section {
-        y,
-        loops: loops.clone(),
-    });
-    (Loft(ends.to_vec()), Frame::along(from, to))
-}
-
 /// A flat piece with straight edges. `corners` lie in one plane, and the piece is moved from
 /// there by `depth`, which leads out of that plane.
 pub(super) fn slab(corners: &[[f64; 3]], depth: [f64; 3]) -> (Loft, Frame) {
@@ -225,12 +215,8 @@ fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     std::array::from_fn(|i| a[(i + 1) % 3] * b[(i + 2) % 3] - a[(i + 2) % 3] * b[(i + 1) % 3])
 }
 
-fn norm(a: [f64; 3]) -> f64 {
-    dot(a, a).sqrt()
-}
-
 fn unit(a: [f64; 3]) -> [f64; 3] {
-    let length = norm(a);
+    let length = dot(a, a).sqrt();
     a.map(|value| value / length)
 }
 
@@ -287,6 +273,11 @@ impl Frame {
         origin: [0.0; 3],
         axes: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
     };
+    /// Own y points aft, own x to the left, and own z up.
+    pub const AFT: Self = Self {
+        origin: [0.0; 3],
+        axes: [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
+    };
 
     /// Moved by `out` along y, turned about x by `angle`, which takes y towards z, and then
     /// raised by `height`.
@@ -295,23 +286,6 @@ impl Frame {
         Self {
             origin: [0.0, out * cos, out * sin + height],
             axes: [[1.0, 0.0, 0.0], [0.0, cos, sin], [0.0, -sin, cos]],
-        }
-    }
-
-    /// Own y points from `from` to `to`, and own z as near to z as it can be, or to x for an
-    /// upright line.
-    pub fn along(from: [f64; 3], to: [f64; 3]) -> Self {
-        let y = unit(minus(to, from));
-        let up = if y[2].abs() < 1.0 - 1e-9 {
-            [0.0, 0.0, 1.0]
-        } else {
-            [1.0, 0.0, 0.0]
-        };
-        let lean = dot(up, y);
-        let z = unit(std::array::from_fn(|i| up[i] - lean * y[i]));
-        Self {
-            origin: from,
-            axes: [cross(y, z), y, z],
         }
     }
 
@@ -417,30 +391,6 @@ mod tests {
         assert!((up - 0.3 - 0.2 * 0.6_f64.sin()).abs() < 1e-12);
     }
 
-    /// Along the body, upright, and at a slant.
-    #[test]
-    fn a_bar_lies_on_its_line_without_a_mirror_image() {
-        let from = [1.0, 2.0, 3.0];
-        for to in [[2.0, 2.0, 3.0], [1.0, 2.0, 1.0], [1.5, 2.4, 3.3]] {
-            let (solid, frame) = bar(from, to, vec![rectangle([0.01, 0.02], [0.03, 0.04])]);
-            let axes = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]].map(|e| frame.turn(e));
-            assert!(
-                norm(minus(cross(axes[0], axes[1]), axes[2])) < 1e-12,
-                "{to:?}"
-            );
-            assert!(axes.iter().all(|axis| (norm(*axis) - 1.0).abs() < 1e-12));
-            let length = norm(minus(to, from));
-            assert!(norm(minus(frame.point([0.0, length, 0.0]), to)) < 1e-12);
-            let (volume, centre) = solid.volume();
-            assert!((volume - 0.06 * 0.08 * length).abs() < 1e-12, "{volume}");
-            assert!((centre[0] - 0.01).abs() < 1e-12 && (centre[2] - 0.02).abs() < 1e-12);
-        }
-        // For a level bar, z stays up, and own x points left of the way along it.
-        let level = Frame::along([0.0; 3], [1.0, 0.0, 0.0]);
-        assert_eq!(level.turn([0.0, 0.0, 1.0]), [0.0, 0.0, 1.0]);
-        assert_eq!(level.turn([1.0, 0.0, 0.0]), [0.0, -1.0, 0.0]);
-    }
-
     /// A wall that leans, pushed in along y.
     #[test]
     fn a_slab_goes_from_its_corners_by_its_depth() {
@@ -456,7 +406,8 @@ mod tests {
         let [x, y, z] = frame.point(centre);
         assert!((x - 0.5).abs() < 1e-12 && (y - 0.195).abs() < 1e-12 && (z - 0.25).abs() < 1e-12);
         let axes = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]].map(|e| frame.turn(e));
-        assert!(norm(minus(cross(axes[0], axes[1]), axes[2])) < 1e-12);
+        let mirrored = minus(cross(axes[0], axes[1]), axes[2]);
+        assert!(dot(mirrored, mirrored) < 1e-24);
     }
 
     #[test]

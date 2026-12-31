@@ -68,6 +68,32 @@ fn the_induced_drag_of_a_v_tail_does_not_depend_on_the_grid() {
     }
 }
 
+/// A level tail that turns can come close to a wake line at its rear edge.
+#[test]
+fn the_induced_drag_of_a_low_tail_does_not_depend_on_the_grid() {
+    let (models, brief) = (models(), brief());
+    let concept = Concept::default();
+    let fine = Aerodynamics::new(Grid::FINE).unwrap();
+    let problem = Problem::new(&brief, concept, &models).unwrap();
+    let mut aircraft = problem
+        .aircraft(&problem.starting_points(1).unwrap()[0])
+        .unwrap();
+    aircraft.cruise.tail_angle = -0.1;
+    let mut design = aircraft.design.clone();
+    let mut worst = 0.0_f64;
+    for (step, height) in (0..60).flat_map(|step| [(step, 0.01), (step, 0.03)]) {
+        design.tail.surface.span = design.wing.surface.span * (0.2 + 0.01 * f64::from(step));
+        design.tail.height = -height;
+        let [coarse, fine] = [&models.aerodynamics, &fine].map(|model| {
+            let forces = model.forces(&design, concept, &aircraft.cruise);
+            forces.unwrap().drag.induced
+        });
+        worst = worst.max((coarse / fine - 1.0).abs());
+    }
+    println!("{worst:.4}");
+    assert!(worst < 0.1, "the grids differ by {worst}");
+}
+
 /// A higher stall speed only makes the mission easier.
 #[test]
 #[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
@@ -182,8 +208,8 @@ fn demands_and_balance_match_a_hand_calculation() {
     }
 }
 
-/// A wide tail has a false thrust under the wing, and behind a smaller wing. Aircraft flew both
-/// missions with it.
+/// This mission needs more energy than the aircraft can carry. The body is flat, so the tail sits
+/// close to the wake of the wing. An aircraft flew the mission with a false thrust on its tail.
 #[test]
 #[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
 fn no_aircraft_flies_on_a_false_thrust() {
@@ -191,7 +217,7 @@ fn no_aircraft_flies_on_a_false_thrust() {
     far.mission = Mission {
         payload: Payload {
             mass: 0.8,
-            size: [0.2, 0.1, 0.08],
+            size: [0.2, 0.1, 0.04],
         },
         distance: 180e3,
         time_limit: 7200.0,
@@ -218,28 +244,23 @@ fn no_aircraft_flies_on_a_false_thrust() {
     far.battery_voltage = 16.8;
     far.rules.static_margin = 0.08;
     far.rules.gust_speed = 7.5;
-    let concept = Concept {
-        lift: Lift::Flapped,
-        ..Concept::default()
-    };
-    let mut farther = far.clone();
-    farther.mission.payload = Payload {
-        mass: 0.143,
-        size: [0.347, 0.0779, 0.0689],
-    };
-    farther.mission.distance = 400e3;
-    farther.mission.time_limit = 400e3 / 11.168;
-    farther.mission.headwind = 3.69;
-    farther.mission.stall_speed = 16.15;
-    farther.mission.climb_rate = 2.958;
-    farther.rules.tail_volume = 0.306;
-    farther.style.tail = TailStyle::Shell;
-    farther.style.body = BodyStyle::Shell;
-    for (brief, concept) in [(far, concept), (farther, Concept::default())] {
-        if let Outcome::Solved(aircraft) = size(&brief, concept, &models(), 16).unwrap() {
-            let induced = aircraft.performance.drag.induced;
-            panic!("{induced} N of induced drag");
-        }
+    if let Outcome::Solved(aircraft) = size(&far, Concept::default(), &models(), 16).unwrap() {
+        let induced = aircraft.performance.drag.induced;
+        panic!("{induced} N of induced drag");
+    }
+}
+
+/// The rear end is 0.47 of the body, or as wide as the boom and its walls need.
+#[test]
+fn the_rear_end_of_the_body_holds_the_boom() {
+    let (models, brief) = (models(), brief());
+    let problem = Problem::new(&brief, Concept::default(), &models).unwrap();
+    let mut unknowns = problem.unknowns(&problem.starting_points(1).unwrap()[0]);
+    for (share, end) in [(0.2, 0.47), (0.35, 0.5), (0.7, 1.0)] {
+        let body = problem.design(&unknowns).body;
+        unknowns.boom_diameter = share * body.width.min(body.height);
+        let body = problem.design(&unknowns).body;
+        assert!((body.cone.end - end).abs() < 1e-9, "{}", body.cone.end);
     }
 }
 

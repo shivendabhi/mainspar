@@ -21,7 +21,7 @@ use crate::corrections::{BetterNumber, Quantity, refine};
 use crate::design::Concept;
 use crate::mass::SourceId;
 use crate::sizing::{Aircraft, Brief, Models, Outcome, SizingError, Unknowns, evaluate};
-use crate::structure::LANDING_GEAR;
+use crate::structure::{Construction, LANDING_GEAR};
 use layout::Layout;
 use loft::{Frame, Loft};
 use surfaces::LiftingSurface;
@@ -179,6 +179,9 @@ fn build_with_skin(
     Built::new(&found.brief, concept, models, *aircraft)
 }
 
+/// A solid, and where it lies.
+type Shape = (Loft, Frame);
+
 /// Share of a layer that counts as none.
 const ROUNDING: f64 = 1e-6;
 
@@ -220,11 +223,16 @@ pub struct Part {
 }
 
 impl Part {
-    fn new(name: String, line: String, density: f64, solid: Loft, frame: Frame) -> Self {
+    fn new(
+        name: impl Into<String>,
+        line: impl Into<String>,
+        density: f64,
+        (solid, frame): Shape,
+    ) -> Self {
         let (volume, centre) = solid.volume();
         Self {
-            name,
-            line,
+            name: name.into(),
+            line: line.into(),
             mass: volume * density,
             volume,
             centre: frame.point(centre),
@@ -232,6 +240,15 @@ impl Part {
             frame,
         }
     }
+}
+
+fn construction(brief: &Brief) -> Result<Construction, PartsError> {
+    let construction = brief.style.construction(&brief.properties);
+    Ok(construction.map_err(SizingError::from)?)
+}
+
+fn property(brief: &Brief, name: &str) -> Result<f64, PartsError> {
+    Ok(brief.properties.get(name).map_err(SizingError::from)?)
 }
 
 /// Mass of each line of the mass list that the parts have.

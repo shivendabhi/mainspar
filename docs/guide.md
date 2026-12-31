@@ -82,7 +82,7 @@ for contender in result.ranked:
 Winner: None
 Flaps and V tail  2.47 kg, 2.05 to 3.53  span 1.70 m  battery 0.45 kg
 Flaps             2.47 kg, 2.05 to 3.58  span 1.75 m  battery 0.45 kg
-Plain wing        2.49 kg, 2.03 to 3.79  span 1.85 m  battery 0.46 kg
+Plain wing        2.49 kg, 2.03 to 3.78  span 1.84 m  battery 0.46 kg
 ```
 
 The three masses differ by 15 g, while the range of each is more than a kilogram wide. The range covers what nobody knows at this stage, such as how much glue you will use and how much drag the fittings add. A `winner` of `None` with several concepts in `ranked` means a tie. Choose between them for another reason, such as which one you can build best.
@@ -95,8 +95,8 @@ for driver in result.ranked[-1].drivers[:3]:
 ```
 
 ```
-allowance.as_built                           -0.037 to +0.224 kg
-max_lift.section of plain wings              +0.139 to -0.100 kg
+allowance.as_built                           -0.037 to +0.218 kg
+max_lift.section of plain wings              +0.138 to -0.100 kg
 max_lift.section of wings with flaps         -0.102 to +0.079 kg
 ```
 
@@ -119,7 +119,7 @@ The same study over 160 km in two hours prints this for the plain wing:
 
 ```
 Plain wing does not fly the mission
-  misses arrival in time by 2.6%
+  misses arrival in time by 2.8%
   flies with allowance.as_built at its low end
   flies with fittings.share at its low end
   flies with max_lift.section at its high end
@@ -166,7 +166,7 @@ print(f"twists off at {flex.twist_off_airspeed:.0f} m/s")
 
 ```
 washout 1.96 degrees
-tips 1.6 mm lower
+tips 1.5 mm lower
 twists off at 161 m/s
 ```
 
@@ -304,16 +304,16 @@ print(f"{built.wing.ribs} ribs, {built.wing.rib_spacing * 1000:.1f} mm apart")
 2.474 kg before, 2.452 kg with real parts
 wing spar                    30.1 g
 wing nose box               190.3 g
-wing ribs                    18.1 g
+wing ribs                    18.0 g
 horizontal tail spar          4.5 g
 horizontal tail sheeting      5.9 g
-horizontal tail ribs          1.4 g
+horizontal tail ribs          1.3 g
 vertical tail spar            2.4 g
 vertical tail sheeting        4.0 g
 vertical tail ribs            1.1 g
 body longerons               27.8 g
 body posts and diagonals     26.0 g
-boom                         45.6 g
+boom                         45.8 g
 body firewall and bulkhead   41.7 g
 body wing and gear mounts    59.4 g
 body floor                   13.0 g
@@ -369,9 +369,9 @@ for sensitivity in study.sensitivities(concept, best)[:5]:
 ```
 -17.8 g for 1% more stall speed
 +12.5 g for 1% more payload mass
-+11.0 g for 1% more distance
++11.1 g for 1% more distance
  +9.6 g for 1% more allowance.as_built
- -8.9 g for 1% more max_lift.wing
+ -9.0 g for 1% more max_lift.wing
 ```
 
 The list covers the mission, the avionics, the rules, and the uncertain inputs of the models. Use it to decide which requirement to argue about, and which part or measurement to spend time on. The numbers hold for small changes. For a large one, size the aircraft again.

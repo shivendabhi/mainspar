@@ -3,7 +3,7 @@
 use super::hull::Sticks;
 use super::{Fuselage, Part, PartsError, Shape, along_x, misfit};
 use crate::parts::loft::{Point, polygon, rectangle, slab};
-use crate::structure::{Plate, PlateSize};
+use crate::structure::PlateSize;
 
 /// A length of the body that a post or a plate takes. Bays lie between them.
 struct Station {
@@ -16,21 +16,21 @@ struct Station {
 #[derive(Clone, Copy)]
 struct Side {
     name: &'static str,
-    /// The side is upright, and the distance across it is z. Otherwise it is y.
-    upright: bool,
-    /// From the middle of the body to the side, along y or z.
+    /// The axis that points out of the side, 1 for y and 2 for z. The other one runs across it.
+    axis: usize,
+    /// Whether the side lies up or down that axis.
     out: f64,
 }
 
 const SIDES: [Side; 4] = [
-    side("right", true, 1.0),
-    side("left", true, -1.0),
-    side("upper", false, 1.0),
-    side("lower", false, -1.0),
+    side("right", 1, 1.0),
+    side("left", 1, -1.0),
+    side("upper", 2, 1.0),
+    side("lower", 2, -1.0),
 ];
 
-const fn side(name: &'static str, upright: bool, out: f64) -> Side {
-    Side { name, upright, out }
+const fn side(name: &'static str, axis: usize, out: f64) -> Side {
+    Side { name, axis, out }
 }
 
 impl Fuselage<'_> {
@@ -40,12 +40,6 @@ impl Fuselage<'_> {
         [self.hull.stations[1], self.boom_start()]
     }
 
-    /// The front and rear end of the wing mount.
-    fn wing_mount(&self) -> [f64; 2] {
-        let design = &self.aircraft.design;
-        [-0.5, 0.5].map(|side| design.wing.x + side * design.body.width)
-    }
-
     /// Height of the top of the floor under the straight part of a wood body.
     pub(super) fn floor_top(&self, level: f64) -> f64 {
         self.plate("floor").thickness + level + self.hull.bottom()
@@ -53,19 +47,16 @@ impl Fuselage<'_> {
 
     /// The firewall, the bulkhead, the mounts of the wing and of the gear, and the floor.
     pub(super) fn plates(&self, sticks: Sticks) -> Result<Vec<Part>, PartsError> {
-        let (hull, design) = (&self.hull, &self.aircraft.design);
+        let hull = &self.hull;
         let mut parts = Vec::new();
-        let &Plate {
-            thickness, density, ..
-        } = self.plate("firewall and bulkhead");
-        let step = sticks.longeron;
+        let line = "firewall and bulkhead";
+        let thickness = self.plate(line).thickness;
         let rears = self.rears();
-        for (name, rear) in ["firewall", "bulkhead"].into_iter().zip(rears) {
-            let places = hull.cuts(rear - thickness, rear);
+        for (name, rear) in ["body firewall", "body bulkhead"].into_iter().zip(rears) {
             // The whole outline, less the corners where the longerons pass.
-            let solid = along_x(&places, |x| {
-                let ([width, height], at) = (hull.half(x), hull.middle(x));
-                let (inner, low, high) = (width - step, at - height, at + height);
+            let solid = hull.solid([rear - thickness, rear], |[width, height], at| {
+                let (step, low, high) = (sticks.longeron, at - height, at + height);
+                let inner = width - step;
                 vec![polygon(&[
                     [-inner, low],
                     [inner, low],
@@ -81,39 +72,32 @@ impl Fuselage<'_> {
                     [-inner, low + step],
                 ])]
             });
-            let line = "firewall and bulkhead";
-            parts.push(self.part(format!("body {name}"), line, density, solid));
+            parts.push(self.cut_from(line, name, solid));
         }
 
-        let beside = sticks.beside();
         // Flush in the top wall between the upper longerons, and outside under the body.
         let line = "wing and gear mounts";
-        let mount_density = self.plate(line).density;
+        let beside = sticks.beside();
         let [wing, gear] = self.sizes.mounts;
-        let [front, rear] = self.wing_mount();
-        if front < 0.0 || rear > hull.length() {
-            return Err(misfit("body", "mount", design.wing.x));
-        }
-        let places = hull.cuts(front, rear);
-        let above = along_x(&places, |x| {
-            let [width, height] = hull.half(x);
-            let z = hull.middle(x) + height - 0.5 * wing;
+        let above = hull.solid(self.wing_mount, |[width, height], at| {
+            let z = at + height - 0.5 * wing;
             vec![rectangle([0.0, z], [width - beside, 0.5 * wing])]
         });
-        parts.push(self.part("body wing mount".to_owned(), line, mount_density, above));
-        let bottom = places.iter().map(|&x| hull.middle(x) - hull.half(x)[1]);
+        parts.push(self.cut_from(line, "body wing mount", above));
+        let bottom = hull.cuts(self.wing_mount).into_iter();
+        let bottom = bottom.map(|x| hull.middle(x) - hull.half(x)[1]);
         let z = bottom.fold(f64::MAX, f64::min) - 0.5 * gear;
-        let below = along_x(&[front, rear], |_| {
-            vec![rectangle([0.0, z], [0.5 * design.body.width, 0.5 * gear])]
+        let half_width = 0.5 * self.aircraft.design.body.width;
+        let below = along_x(&self.wing_mount, |_| {
+            vec![rectangle([0.0, z], [half_width, 0.5 * gear])]
         });
-        parts.push(self.part("body gear mount".to_owned(), line, mount_density, below));
+        parts.push(self.cut_from(line, "body gear mount", below));
 
         // On the bottom posts, between the bottom longerons.
         let plate = self.plate("floor");
         let PlateSize::Floor(share) = plate.size else {
             unreachable!("the floor has the size of a floor");
         };
-        let floor = plate.thickness;
         let nose = hull.stations[1];
         let end = nose + share * hull.length();
         // A sheet stays flat, so it ends where the bottom starts to rise.
@@ -121,70 +105,60 @@ impl Fuselage<'_> {
         if end <= nose {
             return Err(misfit("body", "floor", nose));
         }
-        let places = hull.cuts(nose, end);
-        let solid = along_x(&places, |x| {
-            let [width, height] = hull.half(x);
-            let z = hull.middle(x) - height + sticks.level + 0.5 * floor;
-            vec![rectangle([0.0, z], [width - beside, 0.5 * floor])]
+        let half = 0.5 * plate.thickness;
+        let floor = hull.solid([nose, end], |[width, height], at| {
+            let z = at - height + sticks.level + half;
+            vec![rectangle([0.0, z], [width - beside, half])]
         });
-        parts.push(self.part("body floor".to_owned(), "floor", plate.density, solid));
+        parts.push(self.cut_from("floor", "body floor", floor));
         Ok(parts)
     }
 
-    /// Longerons at the corners, bent where the nose and the cone start. Posts at the end of
-    /// every bay, and a diagonal in every bay, on all four sides.
+    /// Longerons at the corners, bent where the nose and the cone start, and the posts and
+    /// diagonals of all four sides.
     pub(super) fn truss(&self, sticks: Sticks) -> Vec<Part> {
         let hull = &self.hull;
-        let Sticks {
-            longeron, density, ..
-        } = sticks;
-        let places = hull.cuts(0.0, hull.length());
         let mut parts = Vec::new();
         for (height, up) in [("upper", 1.0), ("lower", -1.0)] {
             for (hand, left) in [("right", -1.0), ("left", 1.0)] {
-                let half = 0.5 * longeron;
-                let solid = along_x(&places, |x| {
-                    let [width, tall] = hull.half(x);
-                    let at = [left * (width - half), hull.middle(x) + up * (tall - half)];
+                let half = 0.5 * sticks.longeron;
+                let solid = hull.solid([0.0, hull.length()], |[width, tall], middle| {
+                    let at = [left * (width - half), middle + up * (tall - half)];
                     vec![rectangle(at, [half; 2])]
                 });
                 let name = format!("body {hand} {height} longeron");
-                parts.push(self.part(name, "longerons", density, solid));
+                parts.push(self.part(name, "longerons", sticks.density, solid));
             }
         }
-        let line = "posts and diagonals";
-        for side in SIDES {
-            let web = if side.upright {
-                sticks.upright
-            } else {
-                sticks.level
-            };
-            // Places along the body and across the side.
-            let across = |x: f64| self.between_longerons(side, x, longeron);
-            // The free length of a bay runs from the farthest point that a station has reached.
-            let mut reached: f64 = 0.0;
-            for (index, station) in self.stations(side, web, sticks.bay).iter().enumerate() {
-                let bay = [reached, station.from];
-                let [[low, _], [_, high]] = bay.map(across);
-                if let Some(corners) = diagonal(bay, [low, high], web) {
-                    let solid = self.on_side(side, &corners, web);
-                    let name = format!("body {} diagonal {index}", side.name);
-                    parts.push(self.part(name, line, density, solid));
-                }
-                if station.posts {
-                    let [[low, high], [far_low, far_high]] = [station.from, station.to].map(across);
-                    let corners = [
-                        [station.from, low],
-                        [station.to, far_low],
-                        [station.to, far_high],
-                        [station.from, high],
-                    ];
-                    let solid = self.on_side(side, &corners, web);
-                    let name = format!("body {} post {index}", side.name);
-                    parts.push(self.part(name, line, density, solid));
-                }
-                reached = reached.max(station.to);
+        parts.extend(SIDES.iter().flat_map(|&side| self.webs(side, sticks)));
+        parts
+    }
+
+    /// Posts at the end of every bay of a side, and a diagonal in every bay.
+    fn webs(&self, side: Side, sticks: Sticks) -> Vec<Part> {
+        let web = [sticks.upright, sticks.level][side.axis - 1];
+        // Places along the body and across the side.
+        let across = |x: f64| self.between_longerons(side, x, sticks.longeron);
+        let mut parts = Vec::new();
+        let mut add = |kind: &str, index: usize, corners: [Point; 4]| {
+            let solid = self.on_side(side, &corners, web);
+            let name = format!("body {} {kind} {index}", side.name);
+            parts.push(self.part(name, "posts and diagonals", sticks.density, solid));
+        };
+        // The free length of a bay runs from the farthest point that a station has reached.
+        let mut reached: f64 = 0.0;
+        for (index, station) in self.stations(side, web, sticks.bay).iter().enumerate() {
+            let &Station { from, to, posts } = station;
+            let [[low, _], [_, high]] = [reached, from].map(across);
+            if let Some(corners) = diagonal([reached, from], [low, high], web) {
+                add("diagonal", index, corners);
             }
+            if posts {
+                let [[low, high], [far_low, far_high]] = [from, to].map(across);
+                let corners = [[from, low], [to, far_low], [to, far_high], [from, high]];
+                add("post", index, corners);
+            }
+            reached = reached.max(to);
         }
         parts
     }
@@ -195,14 +169,9 @@ impl Fuselage<'_> {
         let thickness = self.plate("firewall and bulkhead").thickness;
         let across = self.rears().map(|rear| [rear - thickness, rear]);
         // The wing mount is part of the upper wall.
-        let upper = !side.upright && side.out > 0.0;
-        let mount = upper.then(|| self.wing_mount());
-        let plates = across.into_iter().chain(mount).map(|[from, to]| Station {
-            from,
-            to,
-            posts: false,
-        });
-        let plates: Vec<_> = plates.collect();
+        let upper = side.axis == 2 && side.out > 0.0;
+        let mount = upper.then_some(self.wing_mount);
+        let plates: Vec<_> = across.into_iter().chain(mount).collect();
         // Each stretch has posts at both of its ends, so no diagonal crosses a bend.
         let posts = self.hull.stations.windows(2).flat_map(|stretch| {
             let span = stretch[1] - stretch[0];
@@ -218,44 +187,38 @@ impl Fuselage<'_> {
         });
         let mut stations: Vec<_> = posts
             .filter(|post| {
-                let meets = |plate: &Station| post.from < plate.to && plate.from < post.to;
+                let meets = |&[from, to]: &[f64; 2]| post.from < to && from < post.to;
                 !plates.iter().any(meets)
             })
             .collect();
-        stations.extend(plates);
+        stations.extend(plates.iter().map(|&[from, to]| Station {
+            from,
+            to,
+            posts: false,
+        }));
         stations.sort_by(|a, b| a.from.total_cmp(&b.from));
         stations
     }
 
     /// The free space across a side at `x`, from the longeron to the longeron.
     fn between_longerons(&self, side: Side, x: f64, longeron: f64) -> Point {
-        let ([width, height], middle) = (self.hull.half(x), self.hull.middle(x));
-        let (centre, half) = if side.upright {
-            (middle, height)
-        } else {
-            (0.0, width)
-        };
-        [centre - (half - longeron), centre + (half - longeron)]
+        let across = 3 - side.axis;
+        let reach = self.hull.half(x)[across - 1] - longeron;
+        [-reach, reach].map(|own| self.hull.centre(x)[across] + own)
     }
 
     /// A flat piece of a side, flush with the outside.
     fn on_side(&self, side: Side, corners: &[Point], thickness: f64) -> Shape {
-        let place = |&[x, v]: &Point| {
-            let ([width, height], middle) = (self.hull.half(x), self.hull.middle(x));
-            if side.upright {
-                [x, side.out * width, v]
-            } else {
-                [x, v, middle + side.out * height]
-            }
+        let place = |&[x, across]: &Point| {
+            let mut point = self.hull.centre(x);
+            point[side.axis] += side.out * self.hull.half(x)[side.axis - 1];
+            point[3 - side.axis] = across;
+            point
         };
         let corners: Vec<_> = corners.iter().map(place).collect();
-        let inwards = -side.out * thickness;
-        let depth = if side.upright {
-            [0.0, inwards, 0.0]
-        } else {
-            [0.0, 0.0, inwards]
-        };
-        slab(&corners, depth)
+        let mut inwards = [0.0; 3];
+        inwards[side.axis] = -side.out * thickness;
+        slab(&corners, inwards)
     }
 }
 

@@ -175,6 +175,19 @@ fn the_boom_has_its_place_and_its_wall_from_stock() {
     }
 }
 
+/// The solver lets the boom pass its greatest diameter by a rounding error. The rear end is then
+/// a little larger than the body.
+#[test]
+fn a_boom_at_its_greatest_diameter_fits() {
+    let models = models();
+    let (brief, mut aircraft) = varied(&models, PLAIN, 0);
+    let body = &mut aircraft.design.body;
+    body.cone.end = 1.0 + 1e-8;
+    let boom = body.boom.as_mut().unwrap();
+    boom.front_diameter = 0.7 * body.cone.end * body.width.min(body.height);
+    body_of(&brief, &models, &aircraft, PLAIN.motors).unwrap();
+}
+
 /// The boom of a V tail climbs from inside the body to the tail.
 #[test]
 fn the_wing_touches_the_body_and_the_tail_touches_the_boom() {

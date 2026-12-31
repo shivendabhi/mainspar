@@ -72,24 +72,18 @@ impl Fuselage<'_> {
         if wall >= radius(quarter) {
             return Err(misfit("body", "boom", quarter));
         }
-        for x in hull.cuts(front, hull.length()) {
+        for x in hull.cuts([front, hull.length()]) {
             if !hull.holds(x, &circle([0.0, axis.height(x)], radius(x))) {
                 return Err(misfit("body", "boom", x));
             }
         }
         // Its ends are upright, so that the front lies flat against the bulkhead.
-        let (solid, frame) = along_x(&[front, quarter, end], |x| {
+        let solid = along_x(&[front, quarter, end], |x| {
             let at = [0.0, axis.height(x)];
             let inside = ellipse(at, [radius(x) - wall; 2]);
             vec![ellipse(at, [radius(x); 2]), hole(inside)]
         });
         let density = construction.boom.laminate.density;
-        Ok(Part::new(
-            "boom".to_owned(),
-            "boom".to_owned(),
-            density,
-            solid,
-            frame,
-        ))
+        Ok(Part::new("boom", "boom", density, solid))
     }
 }
