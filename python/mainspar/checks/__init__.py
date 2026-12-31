@@ -1,8 +1,9 @@
-"""Checks of a sized aircraft with slower programs, which mainspar runs but does not contain.
+"""Better numbers for a sized aircraft, from a slower program or from the aircraft itself.
 
-:func:`calculix` gives better numbers for the wing to :meth:`Study.refine <mainspar.Study.refine>`.
-It needs `CalculiX <https://www.calculix.de>`_. If the command that starts CalculiX is not
-``ccx``, put it in the environment variable ``CALCULIX``.
+:func:`glide_drag` works out the drag of a real aircraft from glides. :func:`calculix` checks the
+wing for :meth:`Study.refine <mainspar.Study.refine>`, and needs `CalculiX
+<https://www.calculix.de>`_. If the command that starts CalculiX is not ``ccx``, put it in the
+environment variable ``CALCULIX``.
 """
 
 from collections.abc import Sequence
@@ -10,8 +11,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 from .. import Aircraft, Study
 from ._calculix import buckling_factor, test_wing
+from ._glide import Glide, glide_drag
 
-__all__ = ["buckling", "calculix"]
+__all__ = ["Glide", "buckling", "calculix", "glide_drag"]
 
 
 def calculix(study: Study, aircraft: Sequence[Aircraft]) -> list[dict[str, float]]:
