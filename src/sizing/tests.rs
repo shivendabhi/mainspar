@@ -290,6 +290,25 @@ fn no_aircraft_flies_on_a_false_thrust() {
     }
 }
 
+/// The nose tapers, so the motor has the least room at its front. The first payload is lower than
+/// the motor.
+#[test]
+fn the_nose_holds_the_motor() {
+    let (models, mut brief) = (models(), brief());
+    for payload_height in [0.03, 0.06] {
+        brief.mission.payload.size[2] = payload_height;
+        let problem = Problem::new(&brief, Concept::default(), &models).unwrap();
+        let mut unknowns = problem.unknowns(&problem.starting_points(1).unwrap()[0]);
+        unknowns.motor_mass = 1.0;
+        let [diameter, length] = super::motor_size(unknowns.motor_mass);
+        let body = problem.design(&unknowns).body;
+        let front = 0.5 - 0.5 * length / body.nose.length;
+        let width = body.height * (body.nose.end + (1.0 - body.nose.end) * front);
+        assert!((width - diameter - 0.02).abs() < 1e-9, "{width}");
+        assert!(body.nose.end <= 1.0, "{}", body.nose.end);
+    }
+}
+
 /// The rear end is 0.47 of the body, or as wide as the boom and its walls need.
 #[test]
 fn the_rear_end_of_the_body_holds_the_boom() {

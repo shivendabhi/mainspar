@@ -93,7 +93,7 @@ unknowns! {
     /// Pitch divided by diameter.
     propeller_pitch,
     battery_mass,
-    /// Space between the payload and the outside of the body, on each side.
+    /// Least space between the payload and the outside of the body, on each side.
     payload_clearance,
     /// The mission gives this and the distance, unless a score leaves them open.
     payload_mass,

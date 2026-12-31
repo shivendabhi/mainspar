@@ -326,7 +326,7 @@ Sizing finds these numbers, and every other dimension follows from them. You can
 | `propeller_diameter` | m | Diameter of a propeller |
 | `propeller_pitch` | | Pitch divided by diameter |
 | `battery_mass` | kg | Mass of the battery |
-| `payload_clearance` | m | Space between the payload and the outside of the body on each side, at least 10 mm. It grows when thick longerons need more room |
+| `payload_clearance` | m | Least space between the payload and the outside of the body on each side, at least 10 mm. It grows when thick longerons need more room. The body can be larger around a wide motor or a thick boom, and a shell is an oval around the corners of this space |
 | `payload_mass`, `distance` | kg, m | Those of the mission, unless a score opens a range |
 
 ### NoAircraft
