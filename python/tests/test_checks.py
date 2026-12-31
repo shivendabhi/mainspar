@@ -1,4 +1,4 @@
-"""The model of a wing that goes to CalculiX. Tests that solve it need CalculiX."""
+"""The models that go to CalculiX and SU2. Tests that solve one need its program."""
 
 import math
 import os
@@ -12,8 +12,10 @@ from unittest import mock
 from test_study import PLAIN, STUDY
 
 from mainspar import Airfoil, Style, checks
+from mainspar.checks._body import WALL, mesh, outline
 from mainspar.checks._wing import Fineness, Mesh, Wing
 
+SU2 = shlex.split(os.environ.get("SU2", "SU2_CFD"))[0]
 CALCULIX = shlex.split(os.environ.get("CALCULIX", "ccx"))[0]
 
 
@@ -78,6 +80,45 @@ class WingModel(unittest.TestCase):
                 [found] = checks.calculix(models, [models.size(PLAIN)])
                 self.assertAlmostEqual(found["wing bending stiffness"], 1.0, delta=0.15)
                 self.assertAlmostEqual(found["wing strength"], 1.0, delta=0.10)
+
+
+class BodyModel(unittest.TestCase):
+    def setUp(self):
+        self.aircraft = STUDY.evaluate(PLAIN, STUDY.size(PLAIN))
+        self.body = self.aircraft.design.body
+        self.radius = self.body.width / 2 / self.body.length
+        self.outside = outline(self.body, self.radius)
+
+    def test_the_outside_is_the_body_with_smooth_edges(self):
+        xs, radii = zip(*self.outside)
+        self.assertEqual(sorted(xs), list(xs))
+        self.assertEqual((radii[0], radii[-1]), (0.0, 0.0))
+        self.assertAlmostEqual(max(radii), self.radius)
+        slopes = [
+            math.atan2(d - b, c - a) for (a, b), (c, d) in zip(self.outside, self.outside[1:])
+        ]
+        self.assertLess(max(abs(b - a) for a, b in zip(slopes, slopes[1:])), math.radians(6))
+
+    def test_the_first_elements_are_thin_enough(self):
+        reynolds, middle, row = 1e6, 110, 221
+        lines = mesh(self.outside, reynolds).splitlines()
+        first = next(i for i, line in enumerate(lines) if line.startswith("NPOIN")) + 1
+        wall, next_to_it = (
+            tuple(map(float, lines[first + i].split())) for i in (middle, middle + row)
+        )
+        height = math.dist(wall, next_to_it)
+        self.assertAlmostEqual(height * reynolds, WALL, delta=0.01 * WALL)
+
+    def test_a_missing_program_says_how_to_get_it(self):
+        with mock.patch.dict(os.environ, {"SU2": "no-such-program"}):
+            with self.assertRaisesRegex(RuntimeError, "Install SU2 from"):
+                STUDY.refine(PLAIN, checks.su2)
+
+    @unittest.skipUnless(shutil.which(SU2), "SU2 is not installed")
+    def test_the_formula_agrees_with_su2(self):
+        [found] = checks.su2(STUDY, [self.aircraft])
+        ratio = found["body drag"] / self.aircraft.performance.drag.body
+        self.assertAlmostEqual(ratio, 0.85, delta=0.15)
 
 
 if __name__ == "__main__":

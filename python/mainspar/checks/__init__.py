@@ -1,9 +1,14 @@
 """Better numbers for a sized aircraft, from a slower program or from the aircraft itself.
 
-:func:`glide_drag` works out the drag of a real aircraft from glides. :func:`calculix` checks the
-wing for :meth:`Study.refine <mainspar.Study.refine>`, and needs `CalculiX
-<https://www.calculix.de>`_. If the command that starts CalculiX is not ``ccx``, put it in the
-environment variable ``CALCULIX``.
+:func:`glide_drag` works out the drag of a real aircraft from glides. The others run a program
+that you install yourself:
+
+- :func:`calculix` and :func:`buckling` need `CalculiX <https://www.calculix.de>`_. If the command
+  that starts it is not ``ccx``, put it in the environment variable ``CALCULIX``.
+- :func:`su2` needs `SU2 <https://su2code.github.io>`_. If the command that starts it is not
+  ``SU2_CFD``, put it in the environment variable ``SU2``.
+
+Pass ``calculix`` or ``su2`` to :meth:`Study.refine <mainspar.Study.refine>`.
 """
 
 from collections.abc import Sequence
@@ -12,8 +17,9 @@ from concurrent.futures import ThreadPoolExecutor
 from .. import Aircraft, Study
 from ._calculix import buckling_factor, test_wing
 from ._glide import Glide, glide_drag
+from ._su2 import body_drag
 
-__all__ = ["Glide", "buckling", "calculix", "glide_drag"]
+__all__ = ["Glide", "buckling", "calculix", "glide_drag", "su2"]
 
 
 def calculix(study: Study, aircraft: Sequence[Aircraft]) -> list[dict[str, float]]:
@@ -42,3 +48,14 @@ def buckling(study: Study, aircraft: Aircraft) -> float:
     wrinkles on its foam, because the elements are much longer than such a wave.
     """
     return buckling_factor(study, aircraft)
+
+
+def su2(study: Study, aircraft: Sequence[Aircraft]) -> list[dict[str, float]]:
+    """Drag of each body in cruise, without its booms.
+
+    A round body with the same section area stands for the body, and the edges behind the nose
+    and in front of the cone are rounded. The wing, the propeller, and the fittings are not there.
+    """
+    with ThreadPoolExecutor() as pool:
+        found = list(pool.map(lambda own: body_drag(study, own), aircraft))
+    return [{"body drag": drag} for drag in found]

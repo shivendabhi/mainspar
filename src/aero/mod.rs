@@ -96,7 +96,9 @@ pub struct Drag<T> {
     pub induced: T,
     /// Airfoil drag of the wing, tail, and fin.
     pub surfaces: T,
+    /// Without its booms.
     pub body: T,
+    pub booms: T,
     pub fittings: T,
     pub flap_gaps: T,
     /// Housings of motors on the wing.
@@ -109,6 +111,7 @@ impl<T: Scalar> Drag<T> {
         self.induced
             + self.surfaces
             + self.body
+            + self.booms
             + self.fittings
             + self.flap_gaps
             + self.pods
@@ -120,6 +123,7 @@ impl<T: Scalar> Drag<T> {
             induced: self.induced * factor,
             surfaces: self.surfaces * factor,
             body: self.body * factor,
+            booms: self.booms * factor,
             fittings: self.fittings * factor,
             flap_gaps: self.flap_gaps * factor,
             pods: self.pods * factor,
@@ -188,12 +192,18 @@ impl Aerodynamics {
         let surfaces = (strip_drag + surface_change + self.fin_drag(design, flight)?)
             * pressure
             * self.factors.surface_drag;
-        let body = body::drag_area(&design.body, flight) * pressure * self.factors.body_drag;
+        let along_body = pressure * self.factors.body_drag;
+        let body = body::drag_area(&design.body, flight) * along_body;
+        let booms = match &design.body.boom {
+            Some(boom) => body::boom_drag_area(boom, flight) * along_body,
+            None => T::from(0.0),
+        };
         let drag = Drag {
             induced: pressure * (along.dot(&force) + drag_change),
             surfaces,
             body,
-            fittings: (surfaces + body) * self.factors.fittings_share,
+            booms,
+            fittings: (surfaces + body + booms) * self.factors.fittings_share,
             flap_gaps: match concept.lift {
                 Lift::Plain => T::from(0.0),
                 Lift::Flapped => surfaces * self.factors.flap_gap,

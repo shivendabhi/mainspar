@@ -277,6 +277,7 @@ impl Numbers {
         let better = numbers.into_iter().map(|(quantity, value)| BetterNumber {
             quantity: match quantity.as_str() {
                 "drag" => Quantity::Drag,
+                "body drag" => Quantity::BodyDrag,
                 "stall lift" => Quantity::StallLift,
                 "energy" => Quantity::Energy,
                 "wing bending stiffness" => Quantity::WingBending,

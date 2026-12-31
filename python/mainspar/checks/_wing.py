@@ -282,4 +282,3 @@ def _faces(material: Material, thickness: float, core: float) -> tuple[Layer, ..
         return (Layer(material, thickness),)
     face = Layer(material, thickness / 2)
     return face, Layer(CORE, core), face
-

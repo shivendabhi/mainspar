@@ -2,18 +2,17 @@
 
 from __future__ import annotations
 
-import os
 import re
-import shlex
-import subprocess
 import tempfile
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from ._program import Program
 from ._wing import SKIN_STRENGTH, Element, Fineness, Material, Mesh, Wing
 
+CALCULIX = Program("CalculiX", "ccx", "https://www.calculix.de", "CALCULIX")
 CLAMPED = 0.1
 """Share of the half span next to the root whose strains are left out, because the clamp disturbs
 them."""
@@ -207,25 +206,10 @@ def step(kind: str, forces: dict[int, float], output: list[str], axis: int = 3) 
 
 def run(lines: list[str]) -> str:
     """The results that CalculiX prints for a model."""
-    command = shlex.split(os.environ.get("CALCULIX", "ccx"))
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         (Path(folder) / "wing.inp").write_text("\n".join([*lines, ""]))
-        # CalculiX gave wrong answers with many threads.
-        one_thread = os.environ | {"OMP_NUM_THREADS": "1"}
-        try:
-            done = subprocess.run(
-                [*command, "wing"], cwd=folder, env=one_thread, capture_output=True, text=True
-            )
-        except FileNotFoundError:
-            raise RuntimeError(
-                f"there is no program `{command[0]}`. Install CalculiX from "
-                "https://www.calculix.de, and put the command that starts it in the environment "
-                "variable CALCULIX if it is not `ccx`"
-            ) from None
-        results = Path(folder) / "wing.dat"
-        if done.returncode or "*ERROR" in done.stdout or not results.exists():
-            raise RuntimeError(f"CalculiX stopped: {(done.stdout + done.stderr)[-2000:]}")
-        return results.read_text()
+        CALCULIX.run(folder, "wing")
+        return (Path(folder) / "wing.dat").read_text()
 
 
 def blocks(text: str) -> list[tuple[str, list[list[str]]]]:

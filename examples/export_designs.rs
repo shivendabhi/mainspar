@@ -93,7 +93,7 @@ fn print(name: &str, aircraft: &Aircraft) {
             ("drag", drag.total()),
             ("induced drag", drag.induced),
             ("surface drag", drag.surfaces),
-            ("body drag", drag.body),
+            ("body drag", drag.body + drag.booms),
             ("stall lift", performance.stall.lift()),
             ("cruise thrust", performance.cruise_power.thrust),
             ("cruise power", performance.cruise_power.chemical_power),

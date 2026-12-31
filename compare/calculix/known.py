@@ -82,7 +82,12 @@ def plate(radius=None):
     text = [*model(places, elements), "*NSET,NSET=EDGES", *map(str, held)]
     if radius is None:
         axis = 2
-        text += ["*BOUNDARY", "EDGES,3", f"{numbers[across, 0]},1", f"{numbers[across, 2 * along]},1"]
+        text += [
+            "*BOUNDARY",
+            "EDGES,3",
+            f"{numbers[across, 0]},1",
+            f"{numbers[across, 2 * along]},1",
+        ]
     else:
         # Out of the plate, across it, and along it. With edges that slide sideways, it would
         # buckle at about half of the stress.

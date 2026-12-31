@@ -1,4 +1,5 @@
 use super::*;
+use crate::aero;
 use crate::design::Lift;
 use crate::fixtures::{brief, models};
 use crate::goal::Score;
@@ -324,6 +325,30 @@ fn more_drag_does_not_count_twice_in_the_energy() {
     let again = evaluate(&corrected, concept, &models, &design).unwrap();
     let energy = again.performance.energy_used;
     assert!((energy / level.energy_used - 1.0).abs() < 1e-9);
+}
+
+#[test]
+fn a_better_drag_of_the_body_changes_only_the_body() {
+    let (concept, models) = (Concept::default(), models());
+    let mut brief = brief();
+    let design = middle(&brief);
+    let drag = |brief: &Brief| {
+        let aircraft = evaluate(brief, concept, &models, &design);
+        aircraft.map(|aircraft| aircraft.performance.drag)
+    };
+    let before = drag(&brief).unwrap();
+    let body = 1.4 * before.body;
+    brief.correct(concept, &design, vec![number(Quantity::BodyDrag, body)]);
+    let after = drag(&brief).unwrap();
+    assert!((after.body / body - 1.0).abs() < 1e-12);
+    assert_eq!(aero::Drag { body, ..before }, aero::Drag { body, ..after });
+
+    brief.correct(concept, &design, vec![number(Quantity::Drag, 5.0)]);
+    let both = drag(&brief).unwrap_err();
+    assert!(matches!(
+        both,
+        SizingError::Correction(CorrectionError::BodyTwice)
+    ));
 }
 
 /// Two designs that lie close together, with the scatter of real measurements, say little

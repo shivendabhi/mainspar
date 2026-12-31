@@ -4,23 +4,24 @@ use std::f64::consts::{LN_10, PI};
 
 use crate::Scalar;
 use crate::aero::Flight;
-use crate::design::Body;
+use crate::design::{Body, Boom};
 
-/// Drag divided by dynamic pressure.
+/// Drag of the body without its booms, divided by dynamic pressure.
 pub(super) fn drag_area<T: Scalar>(body: &Body<T>, flight: &Flight<T>) -> T {
     let perimeter = (body.width + body.height) * 2.0 * body.mean_perimeter();
-    let mut total = part_drag_area(
+    part_drag_area(
         body.length,
         (body.width + body.height) * 0.5,
         perimeter * body.length,
         flight,
-    );
-    if let Some(boom) = &body.boom {
-        let diameter = (boom.front_diameter + boom.rear_diameter) * 0.5;
-        total += part_drag_area(boom.length, diameter, diameter * PI * boom.length, flight)
-            * f64::from(boom.count);
-    }
-    total
+    )
+}
+
+/// Drag of all booms, divided by dynamic pressure.
+pub(super) fn boom_drag_area<T: Scalar>(boom: &Boom<T>, flight: &Flight<T>) -> T {
+    let diameter = (boom.front_diameter + boom.rear_diameter) * 0.5;
+    part_drag_area(boom.length, diameter, diameter * PI * boom.length, flight)
+        * f64::from(boom.count)
 }
 
 /// Hoerner, *Fluid-Dynamic Drag* (1965), chapter 6, for streamlined bodies with a

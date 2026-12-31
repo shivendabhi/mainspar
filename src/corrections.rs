@@ -14,6 +14,7 @@ use nalgebra::{DMatrix, DVector};
 use thiserror::Error;
 
 use crate::Scalar;
+use crate::aero::Drag;
 use crate::design::Concept;
 use crate::goal::Goal;
 use crate::mass::{Basis, MassItem, MassList, SourceId};
@@ -30,6 +31,8 @@ pub enum Quantity {
     Mass(String),
     /// Of the whole aircraft in cruise, in newtons.
     Drag,
+    /// Of the body in cruise, without booms, in newtons.
+    BodyDrag,
     /// The most that the aircraft can lift at the stall speed, in newtons.
     StallLift,
     /// What the flight takes out of the battery, in joules, with the propeller at the speed
@@ -61,6 +64,8 @@ pub enum CorrectionError {
     Given(String),
     #[error("no dimension is named `{0}`")]
     NoSuchDimension(String),
+    #[error("the better drag of the whole aircraft already covers its body. Give one of them")]
+    BodyTwice,
     #[error("a better number must be above zero, and not {0}")]
     NotPositive(f64),
     #[error("each design needs its own better numbers, so {wanted} lists and not {given}")]
@@ -297,6 +302,10 @@ impl Corrections {
         models: &Models,
     ) -> Result<Vec<Correction>, SizingError> {
         let mut fitted = self.fit_some(properties, models, None)?;
+        let has = |quantity| fitted.iter().any(|own| own.quantity == quantity);
+        if has(Quantity::Drag) && has(Quantity::BodyDrag) {
+            return Err(CorrectionError::BodyTwice.into());
+        }
         let energy = self.fit_some(properties, models, Some(&fitted))?;
         fitted.extend(energy);
         for whole in &fitted {
@@ -344,9 +353,8 @@ impl Corrections {
             let x = DVector::from_vec(problem.scaled(&design));
             let mut aircraft = problem.evaluate(&design)?;
             if let Some(others) = others {
-                let drag = aircraft.performance.drag.total()
-                    * ratio(others, &Quantity::Drag, x.as_slice());
-                design.cruise_shaft_speed = problem.level_shaft_speed(&design, drag)?;
+                let drag = corrected_drag(aircraft.performance.drag, others, x.as_slice());
+                design.cruise_shaft_speed = problem.level_shaft_speed(&design, drag.total())?;
                 aircraft = problem.evaluate(&design)?;
             }
             for number in check.numbers.iter().filter(wanted) {
@@ -427,6 +435,7 @@ impl Quantity {
                 }
             }
             Self::Drag => Ok(performance.drag.total()),
+            Self::BodyDrag => Ok(performance.drag.body),
             Self::StallLift => Ok(performance.stall.lift()),
             Self::Energy => Ok(performance.energy_used),
             Self::WingBending | Self::WingTwist | Self::WingStrength => Ok(1.0),
@@ -457,6 +466,19 @@ pub(crate) fn ratio<T: Scalar>(corrections: &[Correction], quantity: &Quantity, 
         .iter()
         .find(|correction| correction.quantity == *quantity)
         .map_or(T::from(1.0), |correction| correction.ratio(x))
+}
+
+/// A better drag of the body says nothing about the fittings on it, so they keep their drag.
+pub(crate) fn corrected_drag<T: Scalar>(
+    drag: Drag<T>,
+    corrections: &[Correction],
+    x: &[T],
+) -> Drag<T> {
+    let corrected = Drag {
+        body: drag.body * ratio(corrections, &Quantity::BodyDrag, x),
+        ..drag
+    };
+    corrected.scaled(ratio(corrections, &Quantity::Drag, x))
 }
 
 /// Replaces the lines of each corrected part with one line for the whole part.

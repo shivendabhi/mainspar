@@ -171,6 +171,7 @@ fn force_gradients_match_a_numerical_check() {
     check!("induced drag", |f: Forces<_>| f.drag.induced);
     check!("surface drag", |f: Forces<_>| f.drag.surfaces);
     check!("body drag", |f: Forces<_>| f.drag.body);
+    check!("boom drag", |f: Forces<_>| f.drag.booms);
     check!("fittings drag", |f: Forces<_>| f.drag.fittings);
     check!("moment", moment_about_middle);
     check!("neutral point", |f: Forces<_>| f.neutral_point);
