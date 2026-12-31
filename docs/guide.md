@@ -115,12 +115,13 @@ for failure in result.failed:
         print(f"  flies with {change}")
 ```
 
-The same study over 160 km in two hours prints this for the plain wing:
+The same study over 162 km in two hours prints this for the plain wing:
 
 ```
 Plain wing does not fly the mission
-  misses arrival in time by 2.8%
+  misses arrival in time by 2.5%
   flies with allowance.as_built at its low end
+  flies with body.drag at its low end
   flies with fittings.share at its low end
   flies with max_lift.section at its high end
   flies with surface.section_drag at its low end
@@ -128,7 +129,7 @@ Plain wing does not fly the mission
   flies with propeller.torque at its low end
 ```
 
-No aircraft with a plain wing can be fast enough with the battery that it can carry. The closest one is 3% too slow, so a longer time limit is the first thing to ask for. The last lines list the inputs that would be enough on their own. For example, the concept would fly if its fittings had as little drag as the low end of their range.
+No aircraft with a plain wing can be fast enough with the battery that it can carry. The closest one is 2.5% too slow, so a longer time limit is the first thing to ask for. The last lines list the inputs that would be enough on their own. For example, the concept would fly if its fittings had as little drag as the low end of their range.
 
 ## Size one concept
 
