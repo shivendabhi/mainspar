@@ -1,17 +1,12 @@
 //! What the body carries, as boxes and cylinders.
 
-use std::f64::consts::PI;
-
 use super::hull::{Walls, circle};
 use super::{Fuselage, Part, PartsError, Shape, along_x, misfit};
 use crate::design::Motors;
 use crate::parts::loft::{ellipse, rectangle};
 use crate::power::BATTERY;
-use crate::sizing::{AVIONICS_LENGTH, Models, battery_length};
+use crate::sizing::{AVIONICS_LENGTH, Models, battery_length, motor_size};
 
-/// Diameter of a motor of 1 kg. It grows with the cube root of the mass.
-const MOTOR_DIAMETER: f64 = 0.075;
-const MOTOR_DENSITY: f64 = 4000.0;
 /// Space between a propeller beside the body and the body.
 const PROPELLER_SPACE: f64 = 0.02;
 
@@ -122,8 +117,8 @@ impl Fuselage<'_> {
         let design = &self.aircraft.design;
         let (mass, x) = self.listed("motors");
         let each = mass / self.motors.count();
-        let radius = 0.5 * MOTOR_DIAMETER * each.cbrt();
-        let length = each / MOTOR_DENSITY / (PI * radius * radius);
+        let [diameter, length] = motor_size(each);
+        let radius = 0.5 * diameter;
         let [front, rear] = [x - 0.5 * length, x + 0.5 * length];
         let middle = self.hull.top - 0.5 * design.body.height;
         let places = match self.motors {

@@ -15,7 +15,7 @@ mod weighing;
 
 use thiserror::Error;
 
-pub(crate) use geometry::AVIONICS_LENGTH;
+pub(crate) use geometry::{AVIONICS_LENGTH, motor_size};
 pub(crate) use requirements::battery_length;
 
 pub use aircraft::{Aircraft, Outcome, Performance};

@@ -227,7 +227,6 @@ def model(opti, concept, x):
         "tail behind the body": plane.body_length - plane.wing_x - tail_front,
         "tail behind the wing": 0.75 * plane.wing.root_chord - tail_front,
         "tail span": at_most(plane.tail.span, plane.wing.span),
-        "boom diameter": at_most(plane.boom_front, c.BOOM_SHARE * min(c.BODY_WIDTH, c.BODY_HEIGHT)),
         "takeoff mass adds up": at_most(total, takeoff_mass),
         "static margin": c.STATIC_MARGIN - static_margin,
         "tail size": at_least(volume, c.TAIL_VOLUME),

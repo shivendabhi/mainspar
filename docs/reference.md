@@ -326,6 +326,7 @@ Sizing finds these numbers, and every other dimension follows from them. You can
 | `propeller_diameter` | m | Diameter of a propeller |
 | `propeller_pitch` | | Pitch divided by diameter |
 | `battery_mass` | kg | Mass of the battery |
+| `payload_clearance` | m | Space between the payload and the outside of the body on each side, at least 10 mm. It grows when thick longerons need more room |
 | `payload_mass`, `distance` | kg, m | Those of the mission, unless a score opens a range |
 
 ### NoAircraft
@@ -399,7 +400,7 @@ In Rust, the function is `parts::build`, and the types are `Built`, `SurfacePart
 | `tail behind the body` | The tail is behind the end of the body |
 | `tail behind the wing` | The tail is behind the rear edge of the wing |
 | `tail span` | The tail is no wider than the wing |
-| `boom diameter` | The boom fits into the body |
+| `longerons in the body` | The longerons of a wood frame fit beside the payload and into both ends of the body |
 | `static margin` | The aircraft is stable by at least the static margin in the rules |
 | `tail size` | The tail volume is at least that in the rules |
 | `tail lift at the stall`, `tail download at the stall` | The tail can hold the aircraft in trim at the stall |

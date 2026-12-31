@@ -29,7 +29,7 @@ impl CrossSection {
     }
 
     /// Width and height of the smallest section that a box fits into.
-    pub(crate) fn around(self, width: f64, height: f64) -> [f64; 2] {
+    pub(crate) fn around<T: Scalar>(self, width: T, height: T) -> [T; 2] {
         let growth = match self {
             Self::Box => 1.0,
             Self::Oval => SQRT_2,

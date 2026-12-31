@@ -4,10 +4,10 @@ use crate::Scalar;
 use crate::design::{Design, Motors};
 use crate::loads::{GRAVITY, LoadRequirements, larger, smaller};
 use crate::power::OperatingPoint;
-use crate::sizing::geometry::{BOOM_SHARE, NOSE_LENGTH};
+use crate::sizing::geometry::NOSE_LENGTH;
 use crate::sizing::problem::Problem;
 use crate::sizing::{Performance, Unknowns};
-use crate::structure::{WingFlex, boom_slope};
+use crate::structure::{WingFlex, boom_slope, sized_body};
 use serde::Serialize;
 
 /// Length of the box of the battery, which is as wide and as high as the payload and fills the
@@ -178,16 +178,17 @@ impl Problem<'_> {
             rules.static_margin,
         ));
         list.extend(self.tail_limits(design, performance, loads));
+        list.extend(self.longeron_limit(design, performance, loads));
         list.push(
             at_least("thrust in cruise", performance.cruise_power.thrust, drag).of(Kind::Balance),
         );
         match self.concept.motors {
             Motors::One => {
-                let [width, height] = self.section;
+                let sides = design.body.width + design.body.height;
                 list.push(at_least(
                     "propeller around the body",
                     design.power.propeller.diameter,
-                    rules.propeller_to_body * 0.5 * (width + height),
+                    sides * (0.5 * rules.propeller_to_body),
                 ));
             }
             // The propellers are clear of the body.
@@ -224,7 +225,7 @@ impl Problem<'_> {
     }
 
     /// From front to rear, the body holds the battery, payload, and avionics.
-    fn arrangement<T: Scalar>(&self, design: &Design<T>, battery_x: T) -> [Requirement<T>; 7] {
+    fn arrangement<T: Scalar>(&self, design: &Design<T>, battery_x: T) -> [Requirement<T>; 6] {
         let size @ [payload_length, ..] = self.brief.mission.payload.size;
         let (body, wing_x, tail) = (&design.body, design.wing.x, &design.tail);
         let volume = self.models.power.battery_volume(&design.power.battery);
@@ -234,7 +235,6 @@ impl Problem<'_> {
         let chord = tail.fin.map_or(chord, |fin| larger(chord, fin.root_chord));
         // From the quarter chord of the wing.
         let tail_front = tail.arm - chord * 0.25;
-        let boom = body.boom.map_or(T::from(0.0), |boom| boom.front_diameter);
         let metres = |name, value, limit| at_least_in(Measure::Metres, name, value, limit);
         [
             metres(
@@ -261,11 +261,6 @@ impl Problem<'_> {
                 design.wing.surface.root_chord * 0.75,
             ),
             at_most("tail span", tail.surface.span, design.wing.surface.span),
-            at_most(
-                "boom diameter",
-                boom,
-                smaller(body.width, body.height) * BOOM_SHARE,
-            ),
         ]
     }
 
@@ -310,6 +305,31 @@ impl Problem<'_> {
             at_most("tail lift at the stall", lift, greatest_lift),
             at_most("tail download at the stall", -lift, greatest_lift),
         ]
+    }
+
+    /// The longerons of a wood frame need room next to the payload. At both ends of the body, they
+    /// also need space between them for the posts.
+    fn longeron_limit<T: Scalar>(
+        &self,
+        design: &Design<T>,
+        performance: &Performance<T>,
+        loads: &LoadRequirements<T>,
+    ) -> Option<Requirement<T>> {
+        /// Length of the shortest post between two longerons.
+        const SHORTEST_POST: f64 = 0.005;
+        let mass = performance.takeoff_mass();
+        let (sizes, _) = sized_body(design, &self.construction, loads, mass);
+        let pair = sizes.truss?.longeron_area.sqrt() * 2.0;
+        let body = &design.body;
+        let [_, width, height] = self.brief.mission.payload.size;
+        let end = smaller(body.width, body.height) * smaller(body.nose.end, body.cone.end);
+        let beside = larger(body.width - width, body.height - height);
+        Some(at_least_in(
+            Measure::Metres,
+            "longerons in the body",
+            smaller(end - SHORTEST_POST, beside),
+            pair,
+        ))
     }
 
     /// The limits of the motor, battery, and propeller at one shaft speed.

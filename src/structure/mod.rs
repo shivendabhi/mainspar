@@ -219,12 +219,12 @@ fn tail_loads<T: Scalar>(surface: &Surface<T>, pressure: T, safety_factor: f64) 
 }
 
 /// The sizes in the body that the mass list counts, and the wall at the front of its boom.
-pub(crate) fn sized_body(
-    design: &Design<f64>,
+pub(crate) fn sized_body<T: Scalar>(
+    design: &Design<T>,
     construction: &Construction,
-    requirements: &LoadRequirements,
-    takeoff_mass: f64,
-) -> (BodySizes<f64>, Option<f64>) {
+    requirements: &LoadRequirements<T>,
+    takeoff_mass: T,
+) -> (BodySizes<T>, Option<T>) {
     let behind = tail_and_boom(design, construction, requirements, takeoff_mass);
     let (body, wing_x, arm) = (&design.body, design.wing.x, design.tail.arm);
     let wall = |boom| boom::boom_wall(boom, &construction.boom, behind.tip_load);

@@ -198,14 +198,51 @@ fn demands_and_balance_match_a_hand_calculation() {
         );
         near("tail behind the body", body.length - wing.x - front);
         near("tail span", tail.surface.span / wing.surface.span - 1.0);
-        let boom = body.boom.unwrap().front_diameter;
-        near(
-            "boom diameter",
-            boom / (0.7 * body.width.min(body.height)) - 1.0,
-        );
         // Half of the 0.3 m payload, and half of the 0.12 m avionics.
         assert!((place("avionics") - place("payload") - 0.21).abs() < 1e-9);
     }
+}
+
+/// The body grows where the motor, the boom, or the longerons need more room than the payload.
+#[test]
+#[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
+fn the_parts_fit_into_the_body() {
+    let flat = [0.3, 0.15, 0.03];
+    let missions = [
+        (2.0, flat, 100e3, BodyStyle::WoodFrame),
+        (2.0, flat, 150e3, BodyStyle::WoodFrame),
+        (2.0, flat, 150e3, BodyStyle::Shell),
+        // Thick longerons reach into the corners beside this payload.
+        (8.5, [0.3, 0.12, 0.12], 100e3, BodyStyle::WoodFrame),
+    ];
+    let mut cases = Vec::new();
+    for mission in missions {
+        for motors in [Motors::One, Motors::Two] {
+            for tail in [TailShape::Conventional, TailShape::Vee] {
+                cases.push((mission, motors, tail));
+            }
+        }
+    }
+    let models = models();
+    in_parallel(&cases, |case| {
+        let &((mass, size, distance, body), motors, tail) = case;
+        let mut brief = brief();
+        brief.mission.payload = Payload { mass, size };
+        brief.mission.distance = distance;
+        brief.mission.time_limit = distance / 100e3 * 3600.0;
+        brief.style.body = body;
+        let concept = Concept {
+            motors,
+            tail,
+            ..Concept::default()
+        };
+        let Outcome::Solved(aircraft) = super::size(&brief, concept, &models, 2).unwrap() else {
+            panic!("no aircraft for {case:?}");
+        };
+        if let Err(error) = crate::parts::build(&brief, concept, &models, &aircraft) {
+            panic!("{case:?}: {error}");
+        }
+    });
 }
 
 /// This mission needs more energy than the aircraft can carry. The body is flat, so the tail sits
