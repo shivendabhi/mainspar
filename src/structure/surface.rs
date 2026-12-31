@@ -85,6 +85,8 @@ pub struct SurfaceLoads<T> {
     pub max_tip_deflection: Option<f64>,
     /// Stiffness of the surface divided by what the formulas give for the same parts.
     pub bending_stiffness: T,
+    /// The same for the load at which it fails.
+    pub strength: T,
 }
 
 /// Parts of a surface, as its lines in the mass list name them after the surface.
@@ -177,6 +179,13 @@ pub struct SparSection<T> {
     pub cap_area: T,
     /// Of all web laminate together.
     pub web_thickness: T,
+    /// Greatest strain of the skin in compression. `None` for a skin that carries no bending.
+    pub skin_strain: Option<T>,
+    /// Greatest shear stress of the web.
+    pub web_stress: T,
+    /// The lift at which the first part fails here by the formulas alone, divided by the ultimate
+    /// lift. `None` at the tip, which carries nothing.
+    pub strength: Option<T>,
 }
 
 /// A spar sized for the loads on it, with or without a skin that helps.
@@ -185,6 +194,8 @@ pub(super) struct SizedSpar<'a, T> {
     skin: Option<(&'a SizedSkin, T)>,
     surface: &'a Surface<T>,
     safety_factor: f64,
+    /// See [`SurfaceLoads::strength`].
+    strength_ratio: T,
     limit: HalfSpan<T>,
     /// Tip deflection at limit load of a spar that is only strong enough.
     deflection: T,
@@ -206,6 +217,7 @@ impl<'a, T: Scalar> SizedSpar<'a, T> {
             skin,
             surface,
             safety_factor: loads.safety_factor,
+            strength_ratio: loads.strength,
             limit: HalfSpan::new(surface, loads.limit),
             deflection: zero,
             stiffening: T::from(1.0),
@@ -229,7 +241,7 @@ impl<'a, T: Scalar> SizedSpar<'a, T> {
 
     /// Area of one cap that carries the loads.
     fn strong_enough(&self, station: &Station<T>) -> T {
-        let moment = station.moment * self.safety_factor;
+        let moment = station.moment * self.safety_factor / self.strength_ratio;
         let area = self.section(station).cap_area_for_moment(moment);
         larger(area, T::from(self.spar.minimum_cap_area))
     }
@@ -268,30 +280,38 @@ impl<'a, T: Scalar> SizedSpar<'a, T> {
         // tip has no stiffness, and keeps `least`.
         let least = self.strong_enough(station);
         let area = section.cap_area_for_stiffness(section.stiffness(least) * self.stiffening);
+        let cap_area = larger(area, least);
+        let web_stress = self.web_stress(section.depth);
+        let needed_web = station.shear * self.safety_factor / section.depth / web_stress;
+        let web_thickness = larger(
+            needed_web / self.strength_ratio,
+            T::from(self.spar.minimum_web_thickness),
+        );
+        let moment = station.moment * self.safety_factor;
+        let chord = self.surface.chord_at(station.fraction);
         SparSection {
             fraction: station.fraction,
             depth: section.depth,
-            cap_area: larger(area, least),
-            web_thickness: self.web_thickness(station, section.depth),
+            cap_area,
+            web_thickness,
+            skin_strain: self.skin.and_then(|(skin, _)| skin.greatest_strain(chord)),
+            web_stress,
+            strength: (moment.re() > 0.0).then(|| {
+                let bending = section.greatest_moment(cap_area) / moment;
+                smaller(bending, web_thickness / needed_web)
+            }),
         }
     }
 
-    fn web_thickness(&self, station: &Station<T>, depth: T) -> T {
-        let Spar {
-            web_laminate,
-            web_core,
-            minimum_web_thickness,
-            ..
-        } = *self.spar;
-        let strength = T::from(web_laminate.strength);
-        let bearable = web_core.map_or(strength, |core| {
-            smaller(
-                strength,
-                core.web_buckling_stress(web_laminate.modulus, depth),
-            )
-        });
-        let required = station.shear * self.safety_factor / depth / bearable;
-        larger(required, T::from(minimum_web_thickness))
+    /// Greatest shear stress of the web, at which it breaks or buckles.
+    fn web_stress(&self, depth: T) -> T {
+        let Solid {
+            modulus, strength, ..
+        } = self.spar.web_laminate;
+        let strength = T::from(strength);
+        self.spar.web_core.map_or(strength, |core| {
+            smaller(strength, core.web_buckling_stress(modulus, depth))
+        })
     }
 }
 
@@ -316,6 +336,7 @@ mod tests {
         safety_factor: 1.5,
         max_tip_deflection: None,
         bending_stiffness: 1.0,
+        strength: 1.0,
     };
     const CARBON: Solid = Solid {
         density: 1600.0,

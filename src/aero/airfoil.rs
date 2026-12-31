@@ -142,7 +142,7 @@ impl Airfoil {
     }
 
     /// Heights of the upper and the lower side at a fraction of the chord, divided by chord.
-    pub(crate) fn sides(&self, x: f64, camber: f64, thickness_ratio: f64) -> [f64; 2] {
+    pub fn sides(&self, x: f64, camber: f64, thickness_ratio: f64) -> [f64; 2] {
         self.curves.sides(x, camber, thickness_ratio)
     }
 

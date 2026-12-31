@@ -76,7 +76,7 @@ impl SizedSkin {
     }
 
     /// Greatest strain in compression, or `None` for a skin that carries no bending.
-    fn greatest_strain<T: Scalar>(&self, chord: T) -> Option<T> {
+    pub(super) fn greatest_strain<T: Scalar>(&self, chord: T) -> Option<T> {
         let Solid {
             modulus, strength, ..
         } = self.laminate;
@@ -185,6 +185,11 @@ impl<T: Scalar> Section<T> {
 
     pub fn stiffness(&self, cap_area: T) -> T {
         self.per_cap_area * cap_area + self.skin_stiffness
+    }
+
+    /// Bending moment that strains the first part to its limit.
+    pub fn greatest_moment(&self, cap_area: T) -> T {
+        self.stiffness(cap_area) / self.least_per_moment
     }
 }
 

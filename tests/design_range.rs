@@ -7,7 +7,7 @@ use mainspar::aero::Airfoil;
 use mainspar::design::{
     Battery, Body, Boom, Design, Motor, Power, Propeller, Surface, Tail, Taper, Wing,
 };
-use mainspar::loads::{LoadRequirements, WingStiffness};
+use mainspar::loads::{LoadRequirements, WingRatios};
 use mainspar::mass::MassList;
 use mainspar::material::{Estimate, Properties, PropertyError};
 use mainspar::structure::{
@@ -219,7 +219,7 @@ fn weigh<T: Scalar>(
         wing_max_lift: 1.4,
         tail_max_lift: 0.8,
         max_tip_deflection,
-        wing_stiffness: WingStiffness::calculated(),
+        wing: WingRatios::calculated(),
     };
     mass_list(&design(x, sample), construction, &requirements, x[0], &[])
 }

@@ -882,7 +882,7 @@ class Study:
     def refine(
         self,
         concept: Concept,
-        numbers: Callable[[dict[str, float]], Mapping[str, float]],
+        numbers: Callable[[Study, list[Aircraft]], Sequence[Mapping[str, float]]],
         *,
         along: Sequence[str] = ("wing_span", "wing_chord", "wing_thickness", "airspeed"),
         rounds: int = 6,
@@ -891,27 +891,37 @@ class Study:
         """Sizes, corrects the models with better numbers, and sizes again, until the takeoff
         mass or the score stays the same.
 
-        ``numbers`` takes the unknowns of a design and returns better numbers for it, as
-        :meth:`corrected` takes them. Each round calls it once for the aircraft, and once for a
-        slightly different value of each dimension in ``along``.
+        Each round calls ``numbers`` once, with the study as it is corrected so far and a list
+        of aircraft. It returns better numbers for each of them, as :meth:`corrected` takes
+        them. The last aircraft in the list is the one of the round. The others have a slightly
+        different value of one dimension in ``along``. An empty dictionary leaves an aircraft
+        out.
 
-        The result is the aircraft of each round, and the corrected study.
+        The result is the aircraft of each round, and the corrected study. When the last two
+        aircraft still differ, it raises a ``RuntimeError`` and corrects nothing.
         """
         if rounds < 1:
             raise ValueError("refine needs at least one round")
         study = self
 
-        def answer(design: str) -> str:
+        def answer(designs: str) -> str:
             nonlocal study
-            unknowns = json.loads(design)
-            better = dict(numbers(unknowns))
-            study = study.corrected(concept, unknowns, better, source)
-            return _numbers(better, source)
+            aircraft = [study.evaluate(concept, design) for design in json.loads(designs)]
+            better = [dict(own) for own in numbers(study, aircraft)]
+            for own, found in zip(aircraft, better):
+                study = study.corrected(concept, own, found, source)
+            return f"[{','.join(_numbers(found, source) for found in better)}]"
 
-        found = _native.refine(
-            self._case(), _concept(concept), self._starts(), rounds, list(along), answer
+        found = json.loads(
+            _native.refine(
+                self._case(), _concept(concept), self._starts(), rounds, list(along), answer
+            )
         )
-        return [_outcome(outcome) for outcome in json.loads(found)], study
+        outcomes = [_outcome(outcome) for outcome in found["rounds"]]
+        if isinstance(outcomes[-1], Aircraft) and not found["settled"]:
+            masses = ", ".join(f"{own.takeoff_mass:.4g} kg" for own in outcomes)
+            raise RuntimeError(f"the aircraft still changes after {rounds} rounds: {masses}")
+        return outcomes, study
 
     def _starts(self) -> int:
         if not isinstance(self.starts, int) or not 1 <= self.starts <= _MOST_STARTS:

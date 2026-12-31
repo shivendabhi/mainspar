@@ -4,7 +4,7 @@ use serde::Serialize;
 
 use crate::Scalar;
 use crate::design::Wing;
-use crate::loads::{GRAVITY, LoadRequirements};
+use crate::loads::{GRAVITY, LoadRequirements, WingRatios};
 use crate::structure::beam::{HalfSpan, STRIPS};
 use crate::structure::section::torsion_stiffness;
 use crate::structure::surface::SizedSpar;
@@ -22,6 +22,10 @@ const LIFT_ARM: f64 = 0.15;
 pub struct WingFlex<T> {
     /// From the root to the tip.
     pub spar: Vec<SparSection<T>>,
+    /// Lift of the whole wing, in newtons, that it must carry without breaking.
+    pub ultimate_lift: T,
+    /// What better numbers make of the formulas.
+    pub ratios: WingRatios<T>,
     /// Torque that turns a unit of length by one radian, at the root. It changes with the cube
     /// of the chord.
     pub torsion_stiffness: T,
@@ -63,7 +67,7 @@ impl<T: Scalar> WingFlex<T> {
                     wing.surface.thickness_ratio,
                     wing.skin,
                 )
-                * requirements.wing_stiffness.twist,
+                * requirements.wing.twist,
         };
         let weight = takeoff_mass * GRAVITY;
         let pressure = |airspeed: T| airspeed.powi(2) * (0.5 * requirements.air_density);
@@ -72,6 +76,8 @@ impl<T: Scalar> WingFlex<T> {
         let twist_off = tube.twist_off_pressure(wing.surface.lift_slope());
         Some(Self {
             spar: sized.sections(),
+            ultimate_lift: loads.limit * loads.safety_factor,
+            ratios: requirements.wing,
             torsion_stiffness: tube.root_stiffness,
             tip_rise: sized.tip_deflection() * weight / loads.limit,
             tip_twist,
@@ -204,7 +210,6 @@ mod tests {
     use super::*;
     use crate::aero::Airfoil;
     use crate::design::Surface;
-    use crate::loads::WingStiffness;
     use crate::material::Properties;
     use crate::structure::{BodyStyle, Style, TailStyle, WingStyle};
 
@@ -286,7 +291,7 @@ mod tests {
             wing_max_lift: 1.5,
             tail_max_lift: 0.8,
             max_tip_deflection: None,
-            wing_stiffness: WingStiffness::calculated(),
+            wing: WingRatios::calculated(),
         };
         let flex = WingFlex::new(&wing, &construction, &requirements, 3.0, 24.0).unwrap();
         assert!(flex.tip_twist < 0.0);

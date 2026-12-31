@@ -5,7 +5,7 @@ use thiserror::Error;
 
 use crate::Scalar;
 use crate::aero::Air;
-use crate::loads::{LoadRequirements, WingStiffness};
+use crate::loads::{LoadRequirements, WingRatios};
 
 /// A flight in one direction at a constant airspeed.
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
@@ -309,7 +309,7 @@ impl Rules {
             wing_max_lift: WING_MAX_LIFT,
             tail_max_lift: self.tail_max_lift,
             max_tip_deflection: Some(MAX_TIP_DEFLECTION),
-            wing_stiffness: WingStiffness::calculated(),
+            wing: WingRatios::calculated(),
         }
     }
 }

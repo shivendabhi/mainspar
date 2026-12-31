@@ -39,6 +39,9 @@ pub enum Quantity {
     WingBending,
     /// Twist stiffness of the wing, divided by what the formulas give for the same parts.
     WingTwist,
+    /// The lift at which the first part of the wing fails, divided by what the formulas give for
+    /// the same parts.
+    WingStrength,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -60,6 +63,8 @@ pub enum CorrectionError {
     NoSuchDimension(String),
     #[error("a better number must be above zero, and not {0}")]
     NotPositive(f64),
+    #[error("each design needs its own better numbers, so {wanted} lists and not {given}")]
+    WrongCount { wanted: usize, given: usize },
     #[error("the propeller of the design cannot hold it against a drag of {0:.3} N")]
     TooMuchDrag(f64),
 }
@@ -138,15 +143,20 @@ pub struct Refined {
     pub rounds: Vec<Outcome>,
     /// The brief with every correction.
     pub brief: Brief,
+    /// Whether the takeoff mass or the score stayed the same in the last round.
+    pub settled: bool,
 }
 
 /// Sizes an aircraft, corrects the models with better numbers for it, and sizes again, until
 /// its takeoff mass or score stays the same or `rounds` are over.
 ///
-/// `numbers` gives the better numbers for a design. Each round asks for them once for the
-/// aircraft, and once for a slightly different value of each dimension in `along`, such as
-/// `wing_span`, that the brief leaves open. That tells how a correction changes with the
-/// dimension. Without it, the aircraft that stays the same need not be the best one.
+/// Each round calls `numbers` once with the brief as it is corrected so far and a list of designs,
+/// so that it can work on them side by side. It gives the better numbers for each. A list with no
+/// numbers leaves the design out.
+///
+/// The last design is the aircraft. The others have a slightly different value of one dimension in
+/// `along`, such as `wing_span`, that the brief leaves open. They tell how a correction changes
+/// with the dimension. Without them, the aircraft that stays the same need not be the best one.
 pub fn refine<E: From<SizingError>>(
     brief: &Brief,
     concept: Concept,
@@ -154,39 +164,50 @@ pub fn refine<E: From<SizingError>>(
     starts: usize,
     rounds: usize,
     along: &[&str],
-    mut numbers: impl FnMut(&Unknowns<f64>) -> Result<Vec<BetterNumber>, E>,
+    mut numbers: impl FnMut(&Brief, &[Unknowns<f64>]) -> Result<Vec<Vec<BetterNumber>>, E>,
 ) -> Result<Refined, E> {
     /// Largest change of the burden between two rounds that count as the same.
     const SETTLED: f64 = 1e-3;
     let mut brief = brief.clone();
     let mut found: Vec<Outcome> = Vec::new();
     let mut last: Option<f64> = None;
+    let mut settled = false;
     loop {
         let outcome = size(&brief, concept, models, starts)?;
         found.push(outcome.clone());
         let Outcome::Solved(aircraft) = outcome else {
             break;
         };
-        let settled = last.is_some_and(|last| (aircraft.log_burden - last).abs() < SETTLED);
+        settled = last.is_some_and(|last| (aircraft.log_burden - last).abs() < SETTLED);
         if settled || found.len() >= rounds {
             break;
         }
         last = Some(aircraft.log_burden);
         let given = brief.given();
+        let mut designs = Vec::new();
         for name in along {
             if given.get(name).is_some_and(Option::is_some) {
                 continue;
             }
-            if let Some(near) = beside(&brief, concept, models, &aircraft.unknowns, name)? {
-                brief.correct(concept, &near, numbers(&near)?);
-            }
+            designs.extend(beside(&brief, concept, models, &aircraft.unknowns, name)?);
         }
-        let design = &aircraft.unknowns;
-        brief.correct(concept, design, numbers(design)?);
+        designs.push(aircraft.unknowns);
+        let better = numbers(&brief, &designs)?;
+        if better.len() != designs.len() {
+            let error = CorrectionError::WrongCount {
+                wanted: designs.len(),
+                given: better.len(),
+            };
+            return Err(SizingError::from(error).into());
+        }
+        for (design, numbers) in designs.iter().zip(better) {
+            brief.correct(concept, design, numbers);
+        }
     }
     Ok(Refined {
         rounds: found,
         brief,
+        settled,
     })
 }
 
@@ -408,7 +429,7 @@ impl Quantity {
             Self::Drag => Ok(performance.drag.total()),
             Self::StallLift => Ok(performance.stall.lift()),
             Self::Energy => Ok(performance.energy_used),
-            Self::WingBending | Self::WingTwist => Ok(1.0),
+            Self::WingBending | Self::WingTwist | Self::WingStrength => Ok(1.0),
         }
     }
 }

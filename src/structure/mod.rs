@@ -164,7 +164,8 @@ fn wing_loads<T: Scalar>(
         limit: requirements.limit_loads(wing, takeoff_mass).wing,
         safety_factor: requirements.safety_factor,
         max_tip_deflection: requirements.max_tip_deflection,
-        bending_stiffness: requirements.wing_stiffness.bending,
+        bending_stiffness: requirements.wing.bending,
+        strength: requirements.wing.strength,
     }
 }
 
@@ -215,6 +216,7 @@ fn tail_loads<T: Scalar>(surface: &Surface<T>, pressure: T, safety_factor: f64) 
         safety_factor,
         max_tip_deflection: None,
         bending_stiffness: T::from(1.0),
+        strength: T::from(1.0),
     }
 }
 
@@ -272,7 +274,7 @@ fn finished<T: Scalar>(
 mod tests {
     use super::*;
     use crate::design::{Battery, Body, Boom, Motor, Power, Propeller, Taper, Wing};
-    use crate::loads::WingStiffness;
+    use crate::loads::WingRatios;
     use crate::material::{Layup, Solid};
 
     /// Skins of 0.5 kg/m2 on flat surfaces, so that areas are easy to check.
@@ -397,7 +399,7 @@ mod tests {
             wing_max_lift: 1.5,
             tail_max_lift: 0.75,
             max_tip_deflection: None,
-            wing_stiffness: WingStiffness::calculated(),
+            wing: WingRatios::calculated(),
         }
     }
 

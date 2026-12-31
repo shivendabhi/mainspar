@@ -187,11 +187,28 @@ class StudyTest(unittest.TestCase):
         def body(design):
             return {"body": 0.5 + 0.1 * design["body_length"]}
 
-        rounds, study = STUDY.refine(PLAIN, body, along=["wing_x"])
+        def bodies(study, aircraft):
+            return [body(own.unknowns) for own in aircraft]
+
+        rounds, study = STUDY.refine(PLAIN, bodies, along=["wing_x"])
         last = rounds[-1]
         self.assertGreater(len(rounds), 1)
         self.assertAlmostEqual(last.masses["body"], body(last.unknowns)["body"], places=2)
         self.assertAlmostEqual(study.size(PLAIN).takeoff_mass, last.takeoff_mass, places=3)
+
+    def test_refining_that_does_not_settle_is_an_error(self):
+        masses = iter([0.5, 1.5])
+
+        def restless(study, aircraft):
+            mass = next(masses)
+            return [{"body": mass} for _ in aircraft]
+
+        with self.assertRaisesRegex(RuntimeError, "still changes after 2 rounds"):
+            STUDY.refine(PLAIN, restless, rounds=2)
+
+    def test_each_design_needs_its_own_numbers(self):
+        with self.assertRaisesRegex(ValueError, "each design needs its own"):
+            STUDY.refine(PLAIN, lambda study, aircraft: [{"body": 0.5}])
 
     def test_a_v_tail_makes_a_different_aircraft(self):
         concepts = [*STUDY.concepts, Concept("vee", flaps=False, motors=1, tail="vee")]
