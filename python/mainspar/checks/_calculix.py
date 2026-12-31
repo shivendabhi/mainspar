@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from ._glide import GRAVITY
 from ._program import Program
 from ._wing import SKIN_STRENGTH, Element, Fineness, Material, Mesh, Wing
 
@@ -16,11 +17,8 @@ CALCULIX = Program("CalculiX", "ccx", "https://www.calculix.de", "CALCULIX")
 CLAMPED = 0.1
 """Share of the half span next to the root whose strains are left out, because the clamp disturbs
 them."""
-GRAVITY = 9.80665
 TWIST_AT = 0.9
 """Share of the half span where the twist is read, away from the forces at the tip."""
-
-
 FOR_BUCKLING = Fineness(span=60, bay=8, rear=6)
 """Buckling needs shorter elements along the span than strains do."""
 STRIPS = 200
@@ -57,6 +55,9 @@ def test_wing(study: Any, aircraft: Any, fineness: Fineness = Fineness()) -> Win
         for number, element in enumerate(mesh.elements, 1)
         if element.y > CLAMPED and _carries(wing, element.part)
     ]
+    # The formulas have to look at the same part of the wing, because it gets stronger outwards.
+    first = min(mesh.elements[number - 1].y for number in loaded)
+    outwards = [own["strength"] for own in wing.spar[:-1] if own["fraction"] > first]
     movement, strains = ["*NODE PRINT,NSET=READ", "U"], ["*EL PRINT,ELSET=LOADED", "E"]
     text = [
         *model(mesh.places, mesh.elements),
@@ -79,7 +80,7 @@ def test_wing(study: Any, aircraft: Any, fineness: Fineness = Fineness()) -> Win
         bending=flex.ratios.bending * flex.tip_rise / (risen[end] * level),
         twist=flex.ratios.twist * _twist(wing, flex.torsion_stiffness, read / tip) / twist,
         strength=_strength(mesh, strain),
-        formula=min(own["strength"] for own in flex.spar[:-1] if own["fraction"] >= CLAMPED),
+        formula=min(wing.spar_at("strength", first), *outwards),
     )
 
 
@@ -208,17 +209,16 @@ def run(lines: list[str]) -> str:
     """The results that CalculiX prints for a model."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         (Path(folder) / "wing.inp").write_text("\n".join([*lines, ""]))
-        CALCULIX.run(folder, "wing")
-        return (Path(folder) / "wing.dat").read_text()
+        return CALCULIX.run(folder, "wing", "wing.dat")
 
 
 def blocks(text: str) -> list[tuple[str, list[list[str]]]]:
     """Each table in the results, with its title."""
-    blocks: list[tuple[str, list[list[str]]]] = []
+    tables: list[tuple[str, list[list[str]]]] = []
     for line in text.splitlines():
         words = line.split()
         if words and words[0].isdigit():
-            blocks[-1][1].append(words)
+            tables[-1][1].append(words)
         elif words:
-            blocks.append((line.strip(), []))
-    return blocks
+            tables.append((line.strip(), []))
+    return tables

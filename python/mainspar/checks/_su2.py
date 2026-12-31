@@ -70,12 +70,11 @@ def drag_area(outside: list[Point], reynolds: float) -> float:
         unit = _plate_drag_area(outside, reynolds)
         settings = SETTINGS.format(viscosity=1 / reynolds, area=unit, steps=MOST_STEPS)
         (Path(folder) / "body.cfg").write_text(settings)
-        SU2.run(folder, "body.cfg")
-        with open(Path(folder) / "history.csv", newline="") as file:
-            steps = [
-                {name.strip(): value for name, value in row.items() if name}
-                for row in csv.DictReader(file, skipinitialspace=True)
-            ]
+        history = SU2.run(folder, "body.cfg", "history.csv")
+    steps = [
+        {name.strip(): value for name, value in row.items() if name}
+        for row in csv.DictReader(history.splitlines(), skipinitialspace=True)
+    ]
     drag = float(steps[-1]["CD"])
     if len(steps) >= MOST_STEPS or not math.isfinite(drag):
         raise RuntimeError(f"the flow in SU2 did not settle in {MOST_STEPS} steps")

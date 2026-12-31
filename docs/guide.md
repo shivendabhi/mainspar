@@ -457,7 +457,7 @@ A test flight tells more than a program, because it includes everything that sti
 
 In a steady glide with the motor off, the drag is the weight times the sink speed, divided by the airspeed.
 
-1. Weigh the aircraft as it flies.
+1. Load the aircraft to the takeoff mass of `best`. Drag depends on the mass and on the density of the air, so size `best` for the altitude and the temperature of the test.
 2. Fold the propeller or take it off, because a turning one adds drag.
 3. Choose a calm morning. Rising air changes the sink speed.
 4. Hold the cruise airspeed for at least 30 seconds. Note the height that you lose, the time, and the true airspeed.

@@ -2,8 +2,8 @@
 
 import math
 import os
-import shlex
 import shutil
+import sys
 import unittest
 from collections import defaultdict
 from dataclasses import replace
@@ -13,10 +13,10 @@ from test_study import PLAIN, STUDY
 
 from mainspar import Airfoil, Style, checks
 from mainspar.checks._body import WALL, mesh, outline
+from mainspar.checks._calculix import CALCULIX
+from mainspar.checks._program import Program
+from mainspar.checks._su2 import SU2
 from mainspar.checks._wing import Fineness, Mesh, Wing
-
-SU2 = shlex.split(os.environ.get("SU2", "SU2_CFD"))[0]
-CALCULIX = shlex.split(os.environ.get("CALCULIX", "ccx"))[0]
 
 
 def study(wing):
@@ -72,7 +72,7 @@ class WingModel(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Install CalculiX from"):
                 STUDY.refine(PLAIN, checks.calculix)
 
-    @unittest.skipUnless(shutil.which(CALCULIX), "CalculiX is not installed")
+    @unittest.skipUnless(shutil.which(CALCULIX.words()[0]), "CalculiX is not installed")
     def test_the_formulas_agree_with_calculix(self):
         for style in ("shell", "carbon-spar-ribs", "wood-ribs"):
             with self.subTest(style):
@@ -114,7 +114,12 @@ class BodyModel(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Install SU2 from"):
                 STUDY.refine(PLAIN, checks.su2)
 
-    @unittest.skipUnless(shutil.which(SU2), "SU2 is not installed")
+    def test_a_program_without_a_result_is_an_error(self):
+        silent = Program("Silent", f'"{sys.executable}" -c', "nowhere", "NO_SUCH_VARIABLE")
+        with self.assertRaisesRegex(RuntimeError, "Silent stopped"):
+            silent.run(".", "pass", "result.txt")
+
+    @unittest.skipUnless(shutil.which(SU2.words()[0]), "SU2 is not installed")
     def test_the_formula_agrees_with_su2(self):
         [found] = checks.su2(STUDY, [self.aircraft])
         ratio = found["body drag"] / self.aircraft.performance.drag.body

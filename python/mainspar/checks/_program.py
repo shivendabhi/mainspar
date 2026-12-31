@@ -15,9 +15,14 @@ class Program:
     variable: str
     """Environment variable with the command, if it is another one."""
 
-    def run(self, folder: str | Path, argument: str) -> str:
-        """What it prints in a folder with its input files."""
-        command = shlex.split(os.environ.get(self.variable, self.command))
+    def words(self) -> list[str]:
+        """The command, split into the program and its arguments."""
+        command = os.environ.get(self.variable, self.command)
+        return shlex.split(command.replace("\\", "/") if os.name == "nt" else command)
+
+    def run(self, folder: str, argument: str, result: str) -> str:
+        """The text of the file `result` that it writes into a folder with its input files."""
+        command = self.words()
         # CalculiX gave wrong answers with many threads.
         one_thread = os.environ | {"OMP_NUM_THREADS": "1"}
         try:
@@ -35,6 +40,7 @@ class Program:
                 f"put the command that starts it in the environment variable {self.variable} if it "
                 f"is not `{self.command}`"
             ) from None
-        if done.returncode or "*ERROR" in done.stdout:
+        file = Path(folder) / result
+        if done.returncode or "*ERROR" in done.stdout or not file.exists():
             raise RuntimeError(f"{self.name} stopped: {(done.stdout + done.stderr)[-2000:]}")
-        return done.stdout
+        return file.read_text()

@@ -113,7 +113,7 @@ A single ratio has a weakness. It puts the model right at one point, but not the
 
 Two checks run a program and hand its answer back as better numbers.
 
-The first builds the wing that mainspar sized out of small elements, with its skin, its web, its spar caps, and its foam or ribs. CalculiX bends it with the ultimate lift and twists it. The strain in each part, divided by the most that mainspar allows there, tells which part fails first. The tenth of the half span next to the root is left out, because the rigid clamp disturbs it. If CalculiX finds the wing weaker than the formulas do, mainspar makes the caps, the web, and the skin stronger by that much.
+The first builds the wing that mainspar sized out of small elements, with its skin, its web, its spar caps, and its foam or ribs. CalculiX bends it with the ultimate lift and twists it. The strain in each part, divided by the most that mainspar allows there, tells which part fails first. The tenth of the half span next to the root is left out, because the rigid clamp disturbs it. If CalculiX finds the wing weaker than the formulas do, mainspar makes the caps and the web thicker. If it finds the wing stronger, they get thinner.
 
 The second puts the body into a flow of air in SU2. A round body needs only a flat slice of mesh, so a run takes about a minute. A box has more outside surface than a round body with the same section area, and its drag is taken to grow with its perimeter.
 
@@ -133,7 +133,7 @@ There are three possible answers:
 
 A sensitivity is the change of the takeoff mass or the score when one input changes a little and the design adapts. It comes from the slopes that the optimizer already has, so mainspar can give one for every input without sizing the aircraft again. A requirement with room to spare has no effect, and leaves its input out of the list.
 
-## What release 0.4 covers
+## What release 0.5 covers
 
 This release covers these aircraft:
 
