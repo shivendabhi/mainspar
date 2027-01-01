@@ -97,7 +97,7 @@ for driver in result.ranked[-1].drivers[:3]:
 ```
 
 ```
-allowance.as_built                           -0.037 to +0.229 kg
+allowance.as_built                           -0.037 to +0.236 kg
 max_lift.section of plain wings              +0.138 to -0.100 kg
 max_lift.section of wings with flaps         -0.102 to +0.078 kg
 ```
@@ -121,7 +121,7 @@ The same study over 162 km in two hours prints this for the plain wing:
 
 ```
 Plain wing does not fly the mission
-  misses arrival in time by 2.7%
+  misses arrival in time by 2.8%
   flies with allowance.as_built at its low end
   flies with body.drag at its low end
   flies with fittings.share at its low end
@@ -131,7 +131,7 @@ Plain wing does not fly the mission
   flies with propeller.torque at its low end
 ```
 
-No aircraft with a plain wing can be fast enough with the battery that it can carry. The closest one is 2.7% too slow, so a longer time limit is the first thing to ask for. The last lines list the inputs that would be enough on their own. For example, the concept would fly if its fittings had as little drag as the low end of their range.
+No aircraft with a plain wing can be fast enough with the battery that it can carry. The closest one is 2.8% too slow, so a longer time limit is the first thing to ask for. The last lines list the inputs that would be enough on their own. For example, the concept would fly if its fittings had as little drag as the low end of their range.
 
 ## Size one concept
 
@@ -217,7 +217,7 @@ for span, one in zip(spans, aircraft):
 1.4 m  2.496 kg
 1.6 m  2.480 kg
 1.8 m  2.477 kg
-2.0 m  2.484 kg
+2.0 m  2.485 kg
 ```
 
 You can fix any name in `best.unknowns` except `payload_mass` and `distance`, which belong to the mission. The studies can also differ in the mission, the style, or the rules, which gives you a trade study over distance or stall speed. `sweep` starts each search from the aircraft before it, so put similar studies next to each other.
