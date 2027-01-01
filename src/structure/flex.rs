@@ -4,11 +4,11 @@ use serde::Serialize;
 
 use crate::Scalar;
 use crate::design::Wing;
-use crate::loads::{GRAVITY, LoadRequirements};
+use crate::loads::{GRAVITY, LoadRequirements, WingRatios};
 use crate::structure::beam::{HalfSpan, STRIPS};
 use crate::structure::section::torsion_stiffness;
 use crate::structure::surface::SizedSpar;
-use crate::structure::{SparSection, SurfaceConstruction, wing_loads};
+use crate::structure::{SparSection, SurfaceConstruction, wing_loads, wing_skin};
 
 /// Distance from the quarter chord back to the line that the wing twists around, divided by
 /// chord. An assumption.
@@ -22,6 +22,10 @@ const LIFT_ARM: f64 = 0.15;
 pub struct WingFlex<T> {
     /// From the root to the tip.
     pub spar: Vec<SparSection<T>>,
+    /// Lift of the whole wing, in newtons, that it must carry without breaking.
+    pub ultimate_lift: T,
+    /// What better numbers make of the formulas.
+    pub ratios: WingRatios<T>,
     /// Torque that turns a unit of length by one radian, at the root. It changes with the cube
     /// of the chord.
     pub torsion_stiffness: T,
@@ -51,8 +55,8 @@ impl<T: Scalar> WingFlex<T> {
             construction.sized_skin.as_ref()?,
         );
         let loads = wing_loads(&wing.surface, requirements, takeoff_mass);
-        let second_moment = skin.second_moment(&wing.airfoil, wing.skin);
-        let sized = SizedSpar::new(spar, Some((skin, second_moment)), &wing.surface, loads);
+        let shaped = wing_skin(wing, construction);
+        let sized = SizedSpar::new(spar, shaped, &wing.surface, loads);
         let tube = Tube {
             wing,
             root_stiffness: wing.surface.root_chord.powi(3)
@@ -63,7 +67,7 @@ impl<T: Scalar> WingFlex<T> {
                     wing.surface.thickness_ratio,
                     wing.skin,
                 )
-                * requirements.wing_stiffness.twist,
+                * requirements.wing.twist,
         };
         let weight = takeoff_mass * GRAVITY;
         let pressure = |airspeed: T| airspeed.powi(2) * (0.5 * requirements.air_density);
@@ -72,6 +76,8 @@ impl<T: Scalar> WingFlex<T> {
         let twist_off = tube.twist_off_pressure(wing.surface.lift_slope());
         Some(Self {
             spar: sized.sections(),
+            ultimate_lift: loads.limit * loads.safety_factor,
+            ratios: requirements.wing,
             torsion_stiffness: tube.root_stiffness,
             tip_rise: sized.tip_deflection() * weight / loads.limit,
             tip_twist,
@@ -204,9 +210,8 @@ mod tests {
     use super::*;
     use crate::aero::Airfoil;
     use crate::design::Surface;
-    use crate::loads::WingStiffness;
     use crate::material::Properties;
-    use crate::structure::{BodyStyle, Style, TailStyle, WingStyle};
+    use crate::structure::{BodyStyle, Style, SurfaceLoads, TailStyle, WingStyle};
 
     fn straight() -> Wing<f64> {
         Wing {
@@ -266,6 +271,30 @@ mod tests {
         assert!(tube.level_flight(0.0, 50.0)[STRIPS - 1] > 0.0);
     }
 
+    #[test]
+    fn camber_asks_for_a_stronger_spar() {
+        let construction = STYLE.construction(&Properties::standard()).unwrap().wing;
+        let loads = SurfaceLoads {
+            limit: 400.0,
+            safety_factor: 1.5,
+            max_tip_deflection: None,
+            bending_stiffness: 1.0,
+            strength: 1.0,
+        };
+        let root_cap = |camber| {
+            let wing = Wing {
+                camber,
+                ..straight()
+            };
+            let (spar, skin) = (
+                construction.spar.as_ref().unwrap(),
+                wing_skin(&wing, &construction),
+            );
+            SizedSpar::new(spar, skin, &wing.surface, loads).sections()[0].cap_area
+        };
+        assert!(root_cap(0.04) > 1.02 * root_cap(0.0));
+    }
+
     /// The spar is sized at a load of 3.8 times the weight, so the tips rise 3.8 times as far
     /// there as in cruise.
     #[test]
@@ -286,16 +315,15 @@ mod tests {
             wing_max_lift: 1.5,
             tail_max_lift: 0.8,
             max_tip_deflection: None,
-            wing_stiffness: WingStiffness::calculated(),
+            wing: WingRatios::calculated(),
         };
         let flex = WingFlex::new(&wing, &construction, &requirements, 3.0, 24.0).unwrap();
         assert!(flex.tip_twist < 0.0);
         assert_eq!(flex.build_washout, 0.03 + flex.tip_twist);
-        let skin = construction.sized_skin.as_ref().unwrap();
         let loads = wing_loads(&wing.surface, &requirements, 3.0);
         let spar = construction.spar.as_ref().unwrap();
-        let second_moment = skin.second_moment(&wing.airfoil, wing.skin);
-        let sized = SizedSpar::new(spar, Some((skin, second_moment)), &wing.surface, loads);
+        let shaped = wing_skin(&wing, &construction);
+        let sized = SizedSpar::new(spar, shaped, &wing.surface, loads);
         assert!((sized.tip_deflection() / flex.tip_rise - 3.8).abs() < 1e-9);
     }
 

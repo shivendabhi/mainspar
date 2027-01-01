@@ -1,4 +1,5 @@
 use super::*;
+use crate::aero;
 use crate::design::Lift;
 use crate::fixtures::{brief, models};
 use crate::goal::Score;
@@ -71,7 +72,13 @@ impl World {
                 design[*dimension] *= step;
                 let models = &world.models;
                 let aircraft = evaluate(&brief(), Concept::default(), models, &design).unwrap();
-                let value = quantity.calculated(&aircraft).unwrap() * step.powf(*power);
+                let right = quantity.calculated(&aircraft).unwrap();
+                // The formulas overrate the strength of every wing.
+                let share = match quantity {
+                    Quantity::WingStrength => 0.8,
+                    _ => 1.0,
+                };
+                let value = right * share * step.powf(*power);
                 let numbers = vec![number(quantity.clone(), value)];
                 world.brief.correct(Concept::default(), &design, numbers);
             }
@@ -87,6 +94,7 @@ impl World {
     fn measure(&self, design: &Unknowns<f64>) -> Result<Vec<BetterNumber>, SizingError> {
         let aircraft = self.fly(design)?;
         let performance = &aircraft.performance;
+        let ratios = aircraft.wing_flex.ratios;
         let drag = performance.drag.total();
         let problem = Problem::new(&self.brief, Concept::default(), &self.models)?;
         let level = Unknowns {
@@ -97,6 +105,7 @@ impl World {
             number(Quantity::Drag, drag),
             number(Quantity::StallLift, performance.stall.lift()),
             number(Quantity::Energy, self.fly(&level)?.performance.energy_used),
+            number(Quantity::WingStrength, ratios.strength),
         ];
         for part in [
             "wing",
@@ -120,7 +129,7 @@ impl World {
 #[cfg_attr(debug_assertions, ignore = "too slow without optimization")]
 fn corrections_lead_to_the_best_aircraft() {
     use Bound::{High, Low};
-    let cases: [Errors; 10] = [
+    let cases: [Errors; 12] = [
         (&[("body.drag", High), ("surface.section_drag", Low)], &[]),
         (&[("fittings.share", Low), ("max_lift.section", Low)], &[]),
         (&[("propeller.torque", High), ("body.drag", Low)], &[]),
@@ -156,13 +165,17 @@ fn corrections_lead_to_the_best_aircraft() {
                 (Quantity::StallLift, "wing_chord", -0.4),
             ],
         ),
+        (&[], &[(Quantity::WingStrength, "wing_span", -2.0)]),
+        (&[], &[(Quantity::WingStrength, "wing_thickness", 2.0)]),
     ];
     const ALONG: [&str; 4] = ["wing_span", "wing_chord", "wing_thickness", "airspeed"];
     let (brief, models) = (brief(), models());
     let found = try_in_parallel(&cases, |errors| {
         let world = World::new(*errors);
         let best = sized(&world.brief, &world.models).log_burden;
-        let numbers = |design: &Unknowns<f64>| world.measure(design);
+        let numbers = |_: &Brief, designs: &[Unknowns<f64>]| {
+            designs.iter().map(|design| world.measure(design)).collect()
+        };
         let refined = refine(&brief, Concept::default(), &models, 4, 6, &ALONG, numbers)?;
         let gaps = refined
             .rounds
@@ -314,6 +327,30 @@ fn more_drag_does_not_count_twice_in_the_energy() {
     assert!((energy / level.energy_used - 1.0).abs() < 1e-9);
 }
 
+#[test]
+fn a_better_drag_of_the_body_changes_only_the_body() {
+    let (concept, models) = (Concept::default(), models());
+    let mut brief = brief();
+    let design = middle(&brief);
+    let drag = |brief: &Brief| {
+        let aircraft = evaluate(brief, concept, &models, &design);
+        aircraft.map(|aircraft| aircraft.performance.drag)
+    };
+    let before = drag(&brief).unwrap();
+    let body = 1.4 * before.body;
+    brief.correct(concept, &design, vec![number(Quantity::BodyDrag, body)]);
+    let after = drag(&brief).unwrap();
+    assert!((after.body / body - 1.0).abs() < 1e-12);
+    assert_eq!(aero::Drag { body, ..before }, aero::Drag { body, ..after });
+
+    brief.correct(concept, &design, vec![number(Quantity::Drag, 5.0)]);
+    let both = drag(&brief).unwrap_err();
+    assert!(matches!(
+        both,
+        SizingError::Correction(CorrectionError::BodyTwice)
+    ));
+}
+
 /// Two designs that lie close together, with the scatter of real measurements, say little
 /// about an aircraft with a third of the span.
 #[test]
@@ -354,6 +391,28 @@ fn a_check_uses_the_distance_that_the_design_flew() {
     let numbers = vec![number(Quantity::Drag, energy.performance.drag.total())];
     brief.correct(concept, &design, numbers);
     evaluate(&brief, concept, &models, &design).unwrap();
+}
+
+/// The spar of a wing that is weaker than the formulas say gets thicker, until the formulas give
+/// it as much more strength as it needs.
+#[test]
+fn a_weaker_wing_gets_a_thicker_spar() {
+    let (concept, models) = (Concept::default(), models());
+    let mut brief = brief();
+    brief.style.wing = WingStyle::WoodRibs;
+    let design = middle(&brief);
+    let calculated = evaluate(&brief, concept, &models, &design).unwrap();
+    brief.correct(concept, &design, vec![number(Quantity::WingStrength, 0.8)]);
+    let weaker = evaluate(&brief, concept, &models, &design).unwrap();
+    let root = |aircraft: &Aircraft| aircraft.wing_flex.spar[0];
+    let near = |ratio: f64, expected: f64| assert!((ratio - expected).abs() < 1e-9, "{ratio}");
+    near(root(&calculated).strength.unwrap(), 1.0);
+    near(root(&weaker).strength.unwrap(), 1.0 / 0.8);
+    near(
+        root(&weaker).cap_area / root(&calculated).cap_area,
+        1.0 / 0.8,
+    );
+    assert!(line(&weaker, "wing spar") > line(&calculated, "wing spar"));
 }
 
 /// A wing that is less stiff than the formulas say bends and twists further.

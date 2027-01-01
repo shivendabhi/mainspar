@@ -157,10 +157,9 @@ fn build_with_skin(
     brief.fixed.wing_skin = Some(skin);
     // The place of the battery follows from every mass, so each design is laid out with the
     // corrections that it was sized with.
-    let mut corrected = brief.clone();
-    let masses = |design: &Unknowns<f64>| {
-        let aircraft = evaluate(&corrected, concept, models, design)?;
-        let built = Built::new(&corrected, concept, models, aircraft)?;
+    let masses = |corrected: &Brief, design: &Unknowns<f64>| {
+        let aircraft = evaluate(corrected, concept, models, design)?;
+        let built = Built::new(corrected, concept, models, aircraft)?;
         let better: Vec<_> = built
             .better_masses()
             .map(|(line, value)| BetterNumber {
@@ -169,10 +168,13 @@ fn build_with_skin(
                 source: SourceId("parts".to_owned()),
             })
             .collect();
-        corrected.correct(concept, design, better.clone());
         Ok::<_, PartsError>(better)
     };
-    let mut found = refine(&brief, concept, models, 1, ROUNDS, &[], masses)?;
+    let all = |corrected: &Brief, designs: &[Unknowns<f64>]| {
+        let designs = designs.iter();
+        designs.map(|design| masses(corrected, design)).collect()
+    };
+    let mut found = refine(&brief, concept, models, 1, ROUNDS, &[], all)?;
     let Some(Outcome::Solved(aircraft)) = found.rounds.pop() else {
         return Err(PartsError::NoAircraft);
     };

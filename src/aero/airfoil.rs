@@ -142,7 +142,7 @@ impl Airfoil {
     }
 
     /// Heights of the upper and the lower side at a fraction of the chord, divided by chord.
-    pub(crate) fn sides(&self, x: f64, camber: f64, thickness_ratio: f64) -> [f64; 2] {
+    pub fn sides(&self, x: f64, camber: f64, thickness_ratio: f64) -> [f64; 2] {
         self.curves.sides(x, camber, thickness_ratio)
     }
 
@@ -185,6 +185,20 @@ impl Airfoil {
         let share = 1.0 - (panels as f64).powi(-2);
         let bend = -4.0 / PI * self.moment_per_camber / share;
         self.zero_lift + bend * (1.5 - 2.0 * x)
+    }
+
+    /// Fraction of the chord where the airfoil is thickest.
+    pub(crate) fn thickest(&self) -> f64 {
+        let places = (1..100).map(|i| f64::from(i) / 100.0);
+        let height = |x: &f64| self.half_thickness(*x);
+        places
+            .max_by(|a, b| height(a).total_cmp(&height(b)))
+            .expect("there are places along the chord")
+    }
+
+    /// Height of the camber line at a fraction of the chord, for a unit camber.
+    pub(crate) fn camber_line(&self, x: f64) -> f64 {
+        self.curves.camber_line(x)
     }
 
     /// Distance from the camber line to the surface at a fraction of the chord, for a unit

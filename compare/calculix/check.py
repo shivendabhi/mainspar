@@ -1,30 +1,41 @@
-"""Compares how far a wing of each style bends and twists in CalculiX and in mainspar."""
+"""Compares wings of each style, for four missions, in CalculiX and in mainspar."""
 
-import sys
+import argparse
+import time
 from concurrent.futures import ThreadPoolExecutor
+from itertools import product
 
 from mainspar import Avionics, Concept, Mission, Style, Study
+from mainspar.checks._calculix import buckling_factor, test_wing
+from mainspar.checks._wing import Fineness
 
-from wing import SPAN, TWIST_AT, solve, wing_of
-
-GRAVITY = 9.80665
 CONCEPT = Concept("plain", flaps=False, motors=1)
 STYLES = {
     "shell": Style(wing="shell", tail="shell", body="shell", landing_gear=False),
-    "carbon-spar-ribs": Style(wing="carbon-spar-ribs", tail="film", body="wood-frame", landing_gear=False),
+    "carbon-spar-ribs": Style(
+        wing="carbon-spar-ribs", tail="film", body="wood-frame", landing_gear=False
+    ),
     "wood-ribs": Style(wing="wood-ribs", tail="film", body="wood-frame", landing_gear=False),
+}
+# Payload in kilograms, distance in kilometres, time in minutes, and stall speed in m/s.
+MISSIONS = {
+    "small": (0.3, 30, 35, 8.0),
+    "usual": (1.0, 60, 70, 9.0),
+    "fast": (1.5, 80, 55, 13.0),
+    "heavy": (5.0, 60, 60, 12.0),
 }
 
 
-def study(style):
+def study(style, mission="usual"):
+    payload, distance, time_limit, stall_speed = MISSIONS[mission]
     return Study(
         mission=Mission(
-            payload_mass=1.0,
+            payload_mass=payload,
             payload_size=(0.3, 0.12, 0.12),
-            distance=60e3,
-            time_limit=4200.0,
+            distance=distance * 1e3,
+            time_limit=time_limit * 60.0,
             headwind=5.0,
-            stall_speed=9.0,
+            stall_speed=stall_speed,
             climb_rate=2.0,
             climb_height=120.0,
             battery_reserve=0.2,
@@ -35,25 +46,34 @@ def study(style):
     )
 
 
-def stiffness(aircraft, style):
-    """Of the wing in CalculiX divided by that in mainspar, in bending and in twist."""
-    wing, flex = wing_of(aircraft, style), aircraft.wing_flex
-    movement = solve(wing, aircraft.takeoff_mass * GRAVITY)
-    step = TWIST_AT / SPAN
-    chords = [wing.chord((i + 0.5) * step) / wing.root_chord for i in range(SPAN)]
-    twist = sum(step * wing.half_span / (flex.torsion_stiffness * c**3) for c in chords)
-    return flex.tip_rise / movement.tip_rise, twist / movement.twist
-
-
-def compare(style):
-    aircraft = study(style).size(CONCEPT)
-    bending, twist = stiffness(aircraft, style)
-    return f"{style:18}{bending:8.3f}{twist:8.3f}"
+def compare(case):
+    style, mission, fineness = case
+    models = study(style, mission)
+    aircraft = models.size(CONCEPT)
+    begin = time.perf_counter()
+    found = test_wing(models, aircraft, fineness)
+    middle = time.perf_counter()
+    buckling = buckling_factor(models, aircraft)
+    end = time.perf_counter()
+    parts = ", ".join(f"{part} {value:.2f}" for part, value in found.strength.items() if value < 2)
+    return (
+        f"{style:18}{mission:8}{aircraft.takeoff_mass:6.2f}{found.bending:9.3f}{found.twist:8.3f}"
+        f"{found.formula:9.2f}{min(found.strength.values()):10.2f}{buckling:10.2f}"
+        f"{middle - begin:8.1f}{end - middle:6.1f}  {parts}"
+    )
 
 
 if __name__ == "__main__":
-    print("Stiffness in CalculiX divided by that in mainspar")
-    print(f"{'wing':18}{'bending':>8}{'twist':>8}")
-    with ThreadPoolExecutor() as pool:
-        for line in pool.map(compare, sys.argv[1:] or STYLES):
-            print(line)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--fine", type=int, default=1, help="divide every element by this number")
+    parser.add_argument("--workers", type=int, default=4)
+    options = parser.parse_args()
+    fineness = Fineness(*(options.fine * count for count in Fineness()))
+    print("Lift at which each part fails, divided by the ultimate lift, and CalculiX/mainspar")
+    print(
+        f"{'wing':18}{'mission':8}{'kg':>6}{'bending':>9}{'twist':>8}{'formula':>9}"
+        f"{'CalculiX':>10}{'buckling':>10}{'seconds':>14}  parts below 2"
+    )
+    with ThreadPoolExecutor(options.workers) as pool:
+        for line in pool.map(compare, product(STYLES, MISSIONS, [fineness])):
+            print(line, flush=True)

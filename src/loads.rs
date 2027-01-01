@@ -2,6 +2,7 @@
 
 use crate::Scalar;
 use crate::design::Surface;
+use serde::Serialize;
 
 pub const GRAVITY: f64 = 9.80665;
 
@@ -23,7 +24,7 @@ pub struct LoadRequirements<T = f64> {
     pub tail_max_lift: f64,
     /// Largest tip deflection at limit load, divided by the semispan.
     pub max_tip_deflection: Option<f64>,
-    pub wing_stiffness: WingStiffness<T>,
+    pub wing: WingRatios<T>,
 }
 
 /// Limit loads, in newtons.
@@ -34,18 +35,20 @@ pub struct LimitLoads<T> {
     pub tail_pressure: T,
 }
 
-/// Stiffness of the wing divided by what the formulas give for the same parts.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct WingStiffness<T = f64> {
+/// Stiffness and strength of the wing divided by what the formulas give for the same parts.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct WingRatios<T = f64> {
     pub bending: T,
     pub twist: T,
+    pub strength: T,
 }
 
-impl<T: Scalar> WingStiffness<T> {
+impl<T: Scalar> WingRatios<T> {
     pub fn calculated() -> Self {
         Self {
             bending: T::from(1.0),
             twist: T::from(1.0),
+            strength: T::from(1.0),
         }
     }
 }
@@ -109,7 +112,7 @@ mod tests {
             wing_max_lift: 1.5,
             tail_max_lift: 0.75,
             max_tip_deflection: None,
-            wing_stiffness: WingStiffness::calculated(),
+            wing: WingRatios::calculated(),
         }
     }
 

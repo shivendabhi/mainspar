@@ -99,21 +99,12 @@ impl Layout {
             let laminate = step * (thickest.fold(0.0, f64::max) / step - ROUNDING).ceil();
             layers(laminate, spar.web_laminate.density, spar.web_core)
         });
-        let height = |x: &f64| {
-            let sides = surface
-                .airfoil
-                .sides(*x, surface.camber, surface.surface.thickness_ratio);
-            sides[0] - sides[1]
-        };
-        let along_chord = (1..100).map(|i| f64::from(i) / 100.0);
         Ok(Self {
             rib_thickness: property(brief, "practice.rib_thickness")?,
             skin,
             webs,
             skin_end: (coverage < 1.0).then_some(coverage),
-            thickest: along_chord
-                .max_by(|a, b| height(a).total_cmp(&height(b)))
-                .expect("there are places along the chord"),
+            thickest: surface.airfoil.thickest(),
             cap_density: spar.caps.density,
             ribs: construction.ribs,
             foam_core: construction.foam_core,

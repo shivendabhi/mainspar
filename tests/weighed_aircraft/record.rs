@@ -6,7 +6,7 @@ use mainspar::aero::Airfoil;
 use mainspar::design::{
     Battery, Body, Boom, Design, Motor, Power, Propeller, Surface, Tail, Taper, Wing,
 };
-use mainspar::loads::{LoadRequirements, WingStiffness};
+use mainspar::loads::{LoadRequirements, WingRatios};
 use mainspar::structure::{BodyStyle, TailStyle, WingStyle};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -220,7 +220,7 @@ impl Airframe {
             wing_max_lift: 1.4,
             tail_max_lift: 0.8,
             max_tip_deflection: None,
-            wing_stiffness: WingStiffness::calculated(),
+            wing: WingRatios::calculated(),
         }
     }
 }

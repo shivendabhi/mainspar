@@ -5,10 +5,10 @@ use num_dual::{Derivative, Dual64, DualSVec64};
 
 use crate::Scalar;
 use crate::aero::Flight;
-use crate::corrections::{Correction, CorrectionError, Quantity, ratio};
+use crate::corrections::{Correction, CorrectionError, Quantity, corrected_drag, ratio};
 use crate::design::Concept;
 use crate::goal::Flown;
-use crate::loads::{LoadRequirements, WingStiffness};
+use crate::loads::{LoadRequirements, WingRatios};
 use crate::optimize::Values;
 use crate::sizing::unknowns::{COUNT, NAMES, Unknowns, Variable};
 use crate::sizing::{Aircraft, Brief, Models, Performance, SizingError};
@@ -180,7 +180,7 @@ impl<'a> Problem<'a> {
         let flight_time = mission.flight_time(unknowns.distance, airspeed);
         let performance = Performance {
             lift: forces.lift,
-            drag: forces.drag.scaled(correction(&Quantity::Drag)),
+            drag: corrected_drag(forces.drag, &self.corrections, &x),
             static_margin: (forces.neutral_point - centre) / design.wing.surface.mean_chord(),
             stall,
             cruise_shaft_speed: unknowns.cruise_shaft_speed,
@@ -199,9 +199,10 @@ impl<'a> Problem<'a> {
 
         // Mass. The loads follow from the takeoff mass, and the parts must add up to it.
         let loads = LoadRequirements {
-            wing_stiffness: WingStiffness {
+            wing: WingRatios {
                 bending: correction(&Quantity::WingBending),
                 twist: correction(&Quantity::WingTwist),
+                strength: correction(&Quantity::WingStrength),
             },
             ..self.brief.rules.loads(mission, airspeed)
         };

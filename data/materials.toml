@@ -58,7 +58,7 @@ glue = { value = 0.06, low = 0.03, high = 0.12, unit = "glue mass / joined mass"
 landing_gear = { value = 0.0648, low = 0.0298, high = 0.141, unit = "gear mass / takeoff mass", source = "Fitted to the weighed gears in data/aircraft/. A test checks it." }
 # The best estimate stays at 1, so no weighed part moves it. The range is how far
 # builders differ. `ranges_match_the_weighed_parts` works it out again.
-as_built = { value = 1.0, low = 0.580, high = 1.72, unit = "finished mass / planned mass", source = "Weighed wings, tails, and bodies in data/aircraft/" }
+as_built = { value = 1.0, low = 0.576, high = 1.74, unit = "finished mass / planned mass", source = "Weighed wings, tails, and bodies in data/aircraft/" }
 
 # Thicknesses that builders of small aircraft use when no load sets them.
 [practice]

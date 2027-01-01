@@ -43,9 +43,24 @@ A study is a mission, and how to size an aircraft for it.
 
 `design` is an `Aircraft`, or a dictionary with a value for each of its [unknowns](#unknowns). The guide lists [what you can correct](guide.md#use-better-numbers). By default, `refine` looks at neighbours along `wing_span`, `wing_chord`, `wing_thickness`, and `airspeed`.
 
+`numbers` in `corrected` is a dictionary. In `refine` it is a function of a study and a list of aircraft. It returns one dictionary for each aircraft, and an empty one leaves the aircraft out.
+
 The function `sweep(studies, concept)` sizes one aircraft for each study, and returns them in a list.
 
-Every method raises a `ValueError` when an input is not valid. It raises a `RuntimeError` for a design that the models do not cover, such as a wing that is far too thick.
+Every method raises a `ValueError` when an input is not valid. It raises a `RuntimeError` for a design that the models do not cover, such as a wing that is far too thick. `refine` also raises one when the aircraft still changes after the last round.
+
+### Checks
+
+The module `mainspar.checks` has functions that give better numbers. The guide shows how to [run the programs](guide.md#check-with-a-slower-program) and how to [fly the glides](guide.md#measure-the-drag-in-a-glide).
+
+| Function | Returns |
+|---|---|
+| `calculix(study, aircraft)` | The stiffness and the strength of each wing in a list of aircraft. Pass it to `refine` |
+| `su2(study, aircraft)` | The drag of each body in a list of aircraft. Pass it to `refine` |
+| `buckling(study, aircraft)` | The lift at which the wing of one aircraft buckles, divided by its ultimate lift |
+| `glide_drag(takeoff_mass, glides)` | An [`Estimate`](#estimate) of the drag in newtons, from at least four `Glide(height_lost, seconds, airspeed)` |
+
+The first three raise a `RuntimeError` when their program is missing or stops.
 
 In Rust, `sizing::Brief` holds these inputs, and `starts` is an argument of the functions that search. The brief also holds the [`properties`](guide.md#change-a-material) of the materials.
 
@@ -290,7 +305,9 @@ A `Part` has a `name`, a `mass`, a `position` in metres from the nose (aft, righ
 
 | Field | Unit | Meaning |
 |---|---|---|
-| `spar` | | Sections of the spar from the root to the tip. Each has its `fraction` of the way to the tip, its `depth`, the `cap_area` of one cap, and its `web_thickness` |
+| `spar` | | Sections of the spar from the root to the tip. Each has its `fraction` of the way to the tip, its `depth`, the `cap_area` of one cap, and its `web_thickness`. `skin_strain` and `web_stress` are the most that the skin takes in compression and the web in shear. `strength` is the lift at which the first part fails there by the formulas, divided by the ultimate lift. Where a skin helps to carry the bending, it counts the extra length that the caps run towards the tip |
+| `ultimate_lift` | N | Lift that the whole wing must carry without breaking |
+| `ratios` | | What better numbers make of the `bending` stiffness, the `twist` stiffness, and the `strength` of the wing. 1 without a correction |
 | `torsion_stiffness` | N m² | Stiffness against twist at the root. It changes with the cube of the chord |
 | `tip_rise` | m | How far the wing tips rise in cruise |
 | `tip_twist` | rad | How far the air turns the tips in cruise, nose up |

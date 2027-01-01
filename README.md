@@ -14,16 +14,17 @@ With mainspar you can:
 - hold any dimension at a value you choose, and size the rest around it
 - find out which inputs matter most, before you spend time on a test
 - replace a calculated number with one that you measured, and size again
+- check the wing in a finite element program and the body in a flow solver, and size again with what they find
 
 ## Example
 
 Which concept should carry 2 kg over 100 km in one hour, against a wind of 5 m/s? `python/examples/deliver.py` compares four of them and prints the takeoff mass of each, with its 90% range:
 
 ```
-Flaps, one motor          7.08 kg, 5.55 to 11.30
-Flaps, two motors         7.38 kg, 5.63 to 12.31
-Plain wing, one motor     7.43 kg, 5.68 to 12.83
-Plain wing, two motors    7.81 kg, 5.78 to 14.20
+Flaps, one motor          7.10 kg, 5.55 to 11.45
+Flaps, two motors         7.41 kg, 5.63 to 12.48
+Plain wing, one motor     7.47 kg, 5.68 to 13.08
+Plain wing, two motors    7.85 kg, 5.79 to 14.51
 Winner: none
 ```
 

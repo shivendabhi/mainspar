@@ -5,7 +5,7 @@ import numpy as onp
 
 import constants as c
 from constants import MATERIALS as M
-from sections import MOMENT_PER_CAMBER
+from sections import MOMENT_PER_CAMBER, camber_line
 from surface import Surface
 
 STATIONS = 40
@@ -18,6 +18,12 @@ SKIN_SECOND_MOMENT = 0.275387
 OUTLINE = 2.0393
 # How far the lift acts in front of the line that the wing twists around, in chords.
 LIFT_ARM = 0.15
+# How much further out the caps run than the bending moment asks for, in widths of
+# the skin. This one covers the whole chord.
+CAP_OVERLAP = 0.15
+# Where the airfoil is thickest, which is where the spar is, and places all along the skin.
+SPAR_PLACE = 0.3
+SKIN_PLACES = (onp.arange(40) + 0.5) / 40
 GLUE = M["allowance.glue"]
 AS_BUILT = M["allowance.as_built"]
 # Stress at which the skin and the web wrinkle on their foam.
@@ -118,7 +124,20 @@ def twist_off_airspeed(plane):
     return np.sqrt(2 * pressure / c.DENSITY)
 
 
-def _spar_mass(surface, skin, load, max_deflection):
+def _skin_reach(camber, thickness_ratio):
+    """How far the upper skin gets from the line that the section bends around, in thicknesses. The
+    line goes through the spar, at the angle at which the skin does not bend the wing sideways."""
+    x = SKIN_PLACES
+    half = 5 * (
+        0.2969 * onp.sqrt(x) + x * (-0.1260 + x * (-0.3516 + x * (0.2843 - 0.1015 * x)))
+    )
+    behind = x - SPAR_PLACE
+    rise = camber_line(x) - camber_line(onp.array([SPAR_PLACE]))
+    above = rise - behind * onp.sum(rise * behind) / onp.sum(behind**2)
+    return np.maximum(0.5, np.max(camber / thickness_ratio * above + half))
+
+
+def _spar_mass(surface, skin, load, max_deflection, camber):
     """Two carbon caps and a web, on both sides. The caps bend together with the skin."""
     length = surface.span / 2
     x = onp.linspace(0, 1, STATIONS + 1)
@@ -143,9 +162,11 @@ def _spar_mass(surface, skin, load, max_deflection):
     skin_stiffness = 0.0
     if skin is not None:
         modulus = M["carbon_laminate.modulus"]
+        reach = _skin_reach(camber, surface.thickness_ratio)
         skin_stiffness = SKIN_SECOND_MOMENT * chord * thickness**2 * skin * modulus
-        per_moment = np.maximum(per_moment, thickness / 2 * modulus / SKIN_STRESS)
-    least = moment * c.SAFETY_FACTOR * per_moment
+        per_moment = np.maximum(per_moment, thickness * reach * modulus / SKIN_STRESS)
+    overlap = CAP_OVERLAP if skin is not None else 0.0
+    least = (moment + shear * overlap * chord) * c.SAFETY_FACTOR * per_moment
     caps = np.maximum((least - skin_stiffness) / per_cap_area, M["practice.cap_area"])
     if max_deflection is not None:
         stiffness = caps * per_cap_area + skin_stiffness
@@ -160,10 +181,10 @@ def _spar_mass(surface, skin, load, max_deflection):
     return 2 * (cap_mass + integrate(web * depth) * M["carbon_laminate.density"])
 
 
-def _surface_parts(name, surface, skin, load, max_deflection=None):
+def _surface_parts(name, surface, skin, load, max_deflection, camber):
     """Each part as its mass, and how far it is behind the quarter chord in mean chords."""
-    spar = _spar_mass(surface, skin, load, max_deflection)
-    alone = _spar_mass(surface, None, load, max_deflection)
+    spar = _spar_mass(surface, skin, load, max_deflection, camber)
+    alone = _spar_mass(surface, None, load, max_deflection, camber)
     root, tip = surface.root_chord, surface.tip_chord
     section_area = (
         (root**2 + root * tip + tip**2) / 3 * surface.thickness_ratio * AIRFOIL_FULLNESS
@@ -189,8 +210,10 @@ def _finish(name, parts, position):
     return {key: (mass * AS_BUILT, position(x)) for key, (mass, x) in parts.items()}
 
 
-def _surface_items(name, surface, skin, load, quarter_chord, max_deflection=None):
-    parts = _surface_parts(name, surface, skin, load, max_deflection)
+def _surface_items(
+    name, surface, skin, load, quarter_chord, max_deflection=None, camber=0.0
+):
+    parts = _surface_parts(name, surface, skin, load, max_deflection, camber)
     return _finish(name, parts, lambda x: quarter_chord + x * surface.mean_chord)
 
 
@@ -258,7 +281,13 @@ def items(plane, takeoff_mass, airspeed):
     boom = perimeter * plane.boom_length * wall * M["wrapped_carbon.density"]
     return {
         **_surface_items(
-            "wing", plane.wing, plane.wing_skin, lift, plane.wing_x, c.MAX_TIP_DEFLECTION
+            "wing",
+            plane.wing,
+            plane.wing_skin,
+            lift,
+            plane.wing_x,
+            c.MAX_TIP_DEFLECTION,
+            plane.camber,
         ),
         **tail,
         **_body_items(plane, lift),

@@ -94,13 +94,14 @@ fn wing_section(properties: &Properties) -> Result<MassList<f64>, PropertyError>
         safety_factor: 1.0,
         max_tip_deflection: None,
         bending_stiffness: 1.0,
+        strength: 1.0,
     };
     let mut items = surface_items(
         "section",
         &surface,
         &Airfoil::generic(),
         &construction,
-        0.0,
+        None,
         unloaded,
         [0.0; 3],
     );

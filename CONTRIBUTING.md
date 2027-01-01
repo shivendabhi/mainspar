@@ -41,7 +41,8 @@ Start with `src/sizing/problem.rs`. Its function `evaluate` takes one aircraft t
 | `python/` | The Python package. `python/src/lib.rs` connects it to the Rust library |
 | `data/` | The numbers that the models read, and the published aircraft that the tests use |
 | `compare/aerosandbox/` | The same sizing problem in another program, as a check |
-| `compare/calculix/` | A finite element model of a wing, for how far it bends and twists |
+| `python/mainspar/checks/` | Checks of the wing in CalculiX and of the body in SU2, and the drag from glides |
+| `compare/calculix/`, `compare/su2/` | Problems with known answers for these checks |
 
 The optimizer needs the slope of every result. Write model functions for any `Scalar`, and they work both with plain numbers and with numbers that carry a gradient.
 

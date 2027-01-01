@@ -66,7 +66,7 @@ The numbers behind the models are in `data/`, and [each one names its source](da
 
 The skin of the wing and its spar share the work. mainspar chooses the skin thickness together with the shape of the wing, and then sizes the spar for the loads.
 
-- **Bending.** The spar and a composite skin bend as one beam, and the spar caps carry what the skin leaves. The tips may not bend too far.
+- **Bending.** The spar and a composite skin bend as one beam, and the spar caps carry what the skin leaves. A cap that gets thinner towards the tip hands its load to the skin next to it. The caps therefore run further out than the bending moment asks for, by 15% of the width of the skin. Camber moves the top of the skin further from the line that the section bends around, which strains it more. The tips may not bend too far.
 - **Buckling.** No load that the wing is built for may wrinkle a skin on foam, or buckle a sandwich skin between two ribs. Balsa sheeting buckles early, so it counts as carrying no bending.
 - **Twist.** The skin and the web form a closed tube. The air may not twist the wing too far at the highest airspeed, and the airspeed at which the wing would twist off must be well above that.
 
@@ -109,6 +109,14 @@ The corrected study leads to a slightly different aircraft, with slightly differ
 
 A single ratio has a weakness. It puts the model right at one point, but not the way that the model changes around it. If the model understates how the wing mass grows with span, the rounds settle on a wing that is too long. Numbers for a few neighbouring designs, such as one with a shorter wing, correct the slope as well. Far from the designs that you checked, even a good slope is a guess, so a correction changes by a factor of 1.5 at most.
 
+### Checks with other programs
+
+Two checks run a program and hand its answer back as better numbers.
+
+The first builds the wing that mainspar sized out of small elements, with its skin, its web, its spar caps, and its foam or ribs. CalculiX bends it with the ultimate lift and twists it. The strain in each part, divided by the most that mainspar allows there, tells which part fails first. The tenth of the half span next to the root is left out, because the rigid clamp disturbs it. If CalculiX finds the wing weaker than the formulas do, mainspar makes the caps and the web thicker. If it finds the wing stronger, they stay as they are, because one place with strength to spare says little about the others.
+
+The second puts the body into a flow of air in SU2. A round body needs only a flat slice of mesh, so a run takes about a minute. A box has more outside surface than a round body with the same section area, and its drag is taken to grow with its perimeter.
+
 ## Compare concepts
 
 Early in a design you do not know how much glue the builder will use, or how much energy the battery really holds. Each uncertain input of the models has a best estimate and a 90% range. mainspar moves each input to both ends of its range, lets the design adapt, and records the change. Together, the changes give the 90% range of the takeoff mass or the score.
@@ -125,7 +133,7 @@ There are three possible answers:
 
 A sensitivity is the change of the takeoff mass or the score when one input changes a little and the design adapts. It comes from the slopes that the optimizer already has, so mainspar can give one for every input without sizing the aircraft again. A requirement with room to spare has no effect, and leaves its input out of the list.
 
-## What release 0.4 covers
+## What release 0.5 covers
 
 This release covers these aircraft:
 

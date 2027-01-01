@@ -3,6 +3,7 @@
 //! Python passes a brief as JSON and gets results back as JSON. The dataclasses in
 //! `mainspar/__init__.py` are what a user sees.
 
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use mainspar::aero::{self, AeroError, Aerodynamics, Airfoil, Grid};
@@ -276,10 +277,12 @@ impl Numbers {
         let better = numbers.into_iter().map(|(quantity, value)| BetterNumber {
             quantity: match quantity.as_str() {
                 "drag" => Quantity::Drag,
+                "body drag" => Quantity::BodyDrag,
                 "stall lift" => Quantity::StallLift,
                 "energy" => Quantity::Energy,
                 "wing bending stiffness" => Quantity::WingBending,
                 "wing twist stiffness" => Quantity::WingTwist,
+                "wing strength" => Quantity::WingStrength,
                 _ => Quantity::Mass(quantity),
             },
             value,
@@ -502,7 +505,7 @@ fn build(py: Python<'_>, case: Case, concept: &str, design: &str) -> Result<Stri
     })
 }
 
-/// `numbers` takes a design as JSON, and returns [`Numbers`] as JSON.
+/// `numbers` takes a list of designs as JSON, and returns [`Numbers`] for each as JSON.
 #[pyfunction]
 fn refine(
     py: Python<'_>,
@@ -515,19 +518,48 @@ fn refine(
 ) -> Result<String, Stop> {
     let (raised, concept, brief) = read(case, concept)?;
     let along: Vec<&str> = along.iter().map(String::as_str).collect();
-    let better = |design: &Unknowns<f64>| -> Result<Vec<BetterNumber>, Stop> {
-        let design = value(design).to_string();
-        let answer: String = Python::attach(|py| numbers.call1(py, (design,))?.extract(py))?;
-        Ok(parse::<Numbers>(&answer)?.better())
+    let better = |_: &Brief, designs: &[Unknowns<f64>]| -> Result<Vec<Vec<BetterNumber>>, Stop> {
+        let designs = value(designs).to_string();
+        let answer: String = Python::attach(|py| numbers.call1(py, (designs,))?.extract(py))?;
+        let answers = parse::<Vec<Numbers>>(&answer)?.into_iter();
+        Ok(answers.map(Numbers::better).collect())
     };
     raised.run(py, |models| {
         let refined = corrections::refine(&brief, concept, models, starts, rounds, &along, better)?;
-        Ok(value(&refined.rounds))
+        Ok(json!({ "rounds": refined.rounds, "settled": refined.settled }))
     })
+}
+
+/// Heights of the upper and the lower side of an airfoil at fractions of the chord, divided by
+/// chord.
+#[pyfunction]
+fn sides(
+    airfoil: &str,
+    camber: f64,
+    thickness_ratio: f64,
+    places: Vec<f64>,
+) -> PyResult<Vec<[f64; 2]>> {
+    let airfoil = match parse::<Option<AirfoilInput>>(airfoil)? {
+        Some(own) => Arc::new(own.airfoil()?),
+        None => Airfoil::generic(),
+    };
+    let places = places.into_iter();
+    Ok(places
+        .map(|x| airfoil.sides(x, camber, thickness_ratio))
+        .collect())
+}
+
+/// The value of every material property, by its name.
+#[pyfunction]
+fn properties() -> String {
+    let properties = Properties::standard();
+    value(properties.values().collect::<BTreeMap<_, _>>()).to_string()
 }
 
 #[pymodule]
 fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add_function(wrap_pyfunction!(properties, module)?)?;
+    module.add_function(wrap_pyfunction!(sides, module)?)?;
     module.add_function(wrap_pyfunction!(parse_dat, module)?)?;
     module.add_function(wrap_pyfunction!(proportions, module)?)?;
     module.add_function(wrap_pyfunction!(airfoils, module)?)?;

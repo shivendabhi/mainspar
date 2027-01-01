@@ -14,6 +14,7 @@ use nalgebra::{DMatrix, DVector};
 use thiserror::Error;
 
 use crate::Scalar;
+use crate::aero::Drag;
 use crate::design::Concept;
 use crate::goal::Goal;
 use crate::mass::{Basis, MassItem, MassList, SourceId};
@@ -30,6 +31,8 @@ pub enum Quantity {
     Mass(String),
     /// Of the whole aircraft in cruise, in newtons.
     Drag,
+    /// Of the body in cruise, without booms, in newtons.
+    BodyDrag,
     /// The most that the aircraft can lift at the stall speed, in newtons.
     StallLift,
     /// What the flight takes out of the battery, in joules, with the propeller at the speed
@@ -39,6 +42,9 @@ pub enum Quantity {
     WingBending,
     /// Twist stiffness of the wing, divided by what the formulas give for the same parts.
     WingTwist,
+    /// The lift at which the first part of the wing fails, divided by what the formulas give for
+    /// the same parts.
+    WingStrength,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -58,8 +64,12 @@ pub enum CorrectionError {
     Given(String),
     #[error("no dimension is named `{0}`")]
     NoSuchDimension(String),
+    #[error("the better drag of the whole aircraft already covers its body. Give one of them")]
+    BodyTwice,
     #[error("a better number must be above zero, and not {0}")]
     NotPositive(f64),
+    #[error("each design needs its own better numbers, so {wanted} lists and not {given}")]
+    WrongCount { wanted: usize, given: usize },
     #[error("the propeller of the design cannot hold it against a drag of {0:.3} N")]
     TooMuchDrag(f64),
 }
@@ -138,15 +148,20 @@ pub struct Refined {
     pub rounds: Vec<Outcome>,
     /// The brief with every correction.
     pub brief: Brief,
+    /// Whether the takeoff mass or the score stayed the same in the last round.
+    pub settled: bool,
 }
 
 /// Sizes an aircraft, corrects the models with better numbers for it, and sizes again, until
 /// its takeoff mass or score stays the same or `rounds` are over.
 ///
-/// `numbers` gives the better numbers for a design. Each round asks for them once for the
-/// aircraft, and once for a slightly different value of each dimension in `along`, such as
-/// `wing_span`, that the brief leaves open. That tells how a correction changes with the
-/// dimension. Without it, the aircraft that stays the same need not be the best one.
+/// Each round calls `numbers` once with the brief as it is corrected so far and a list of designs,
+/// so that it can work on them side by side. It gives the better numbers for each. A list with no
+/// numbers leaves the design out.
+///
+/// The last design is the aircraft. The others have a slightly different value of one dimension in
+/// `along`, such as `wing_span`, that the brief leaves open. They tell how a correction changes
+/// with the dimension. Without them, the aircraft that stays the same need not be the best one.
 pub fn refine<E: From<SizingError>>(
     brief: &Brief,
     concept: Concept,
@@ -154,39 +169,50 @@ pub fn refine<E: From<SizingError>>(
     starts: usize,
     rounds: usize,
     along: &[&str],
-    mut numbers: impl FnMut(&Unknowns<f64>) -> Result<Vec<BetterNumber>, E>,
+    mut numbers: impl FnMut(&Brief, &[Unknowns<f64>]) -> Result<Vec<Vec<BetterNumber>>, E>,
 ) -> Result<Refined, E> {
     /// Largest change of the burden between two rounds that count as the same.
     const SETTLED: f64 = 1e-3;
     let mut brief = brief.clone();
     let mut found: Vec<Outcome> = Vec::new();
     let mut last: Option<f64> = None;
+    let mut settled = false;
     loop {
         let outcome = size(&brief, concept, models, starts)?;
         found.push(outcome.clone());
         let Outcome::Solved(aircraft) = outcome else {
             break;
         };
-        let settled = last.is_some_and(|last| (aircraft.log_burden - last).abs() < SETTLED);
+        settled = last.is_some_and(|last| (aircraft.log_burden - last).abs() < SETTLED);
         if settled || found.len() >= rounds {
             break;
         }
         last = Some(aircraft.log_burden);
         let given = brief.given();
+        let mut designs = Vec::new();
         for name in along {
             if given.get(name).is_some_and(Option::is_some) {
                 continue;
             }
-            if let Some(near) = beside(&brief, concept, models, &aircraft.unknowns, name)? {
-                brief.correct(concept, &near, numbers(&near)?);
-            }
+            designs.extend(beside(&brief, concept, models, &aircraft.unknowns, name)?);
         }
-        let design = &aircraft.unknowns;
-        brief.correct(concept, design, numbers(design)?);
+        designs.push(aircraft.unknowns);
+        let better = numbers(&brief, &designs)?;
+        if better.len() != designs.len() {
+            let error = CorrectionError::WrongCount {
+                wanted: designs.len(),
+                given: better.len(),
+            };
+            return Err(SizingError::from(error).into());
+        }
+        for (design, numbers) in designs.iter().zip(better) {
+            brief.correct(concept, design, numbers);
+        }
     }
     Ok(Refined {
         rounds: found,
         brief,
+        settled,
     })
 }
 
@@ -276,6 +302,10 @@ impl Corrections {
         models: &Models,
     ) -> Result<Vec<Correction>, SizingError> {
         let mut fitted = self.fit_some(properties, models, None)?;
+        let has = |quantity| fitted.iter().any(|own| own.quantity == quantity);
+        if has(Quantity::Drag) && has(Quantity::BodyDrag) {
+            return Err(CorrectionError::BodyTwice.into());
+        }
         let energy = self.fit_some(properties, models, Some(&fitted))?;
         fitted.extend(energy);
         for whole in &fitted {
@@ -323,9 +353,8 @@ impl Corrections {
             let x = DVector::from_vec(problem.scaled(&design));
             let mut aircraft = problem.evaluate(&design)?;
             if let Some(others) = others {
-                let drag = aircraft.performance.drag.total()
-                    * ratio(others, &Quantity::Drag, x.as_slice());
-                design.cruise_shaft_speed = problem.level_shaft_speed(&design, drag)?;
+                let drag = corrected_drag(aircraft.performance.drag, others, x.as_slice());
+                design.cruise_shaft_speed = problem.level_shaft_speed(&design, drag.total())?;
                 aircraft = problem.evaluate(&design)?;
             }
             for number in check.numbers.iter().filter(wanted) {
@@ -406,9 +435,10 @@ impl Quantity {
                 }
             }
             Self::Drag => Ok(performance.drag.total()),
+            Self::BodyDrag => Ok(performance.drag.body),
             Self::StallLift => Ok(performance.stall.lift()),
             Self::Energy => Ok(performance.energy_used),
-            Self::WingBending | Self::WingTwist => Ok(1.0),
+            Self::WingBending | Self::WingTwist | Self::WingStrength => Ok(1.0),
         }
     }
 }
@@ -436,6 +466,19 @@ pub(crate) fn ratio<T: Scalar>(corrections: &[Correction], quantity: &Quantity, 
         .iter()
         .find(|correction| correction.quantity == *quantity)
         .map_or(T::from(1.0), |correction| correction.ratio(x))
+}
+
+/// A better drag of the body says nothing about the fittings on it, so they keep their drag.
+pub(crate) fn corrected_drag<T: Scalar>(
+    drag: Drag<T>,
+    corrections: &[Correction],
+    x: &[T],
+) -> Drag<T> {
+    let corrected = Drag {
+        body: drag.body * ratio(corrections, &Quantity::BodyDrag, x),
+        ..drag
+    };
+    corrected.scaled(ratio(corrections, &Quantity::Drag, x))
 }
 
 /// Replaces the lines of each corrected part with one line for the whole part.

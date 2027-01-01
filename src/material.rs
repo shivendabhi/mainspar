@@ -128,6 +128,12 @@ impl Properties {
         Ok(self.estimate(name)?.value)
     }
 
+    /// Every name and its value.
+    pub fn values(&self) -> impl Iterator<Item = (&str, f64)> {
+        let pairs = self.0.iter();
+        pairs.map(|(name, property)| (name.as_str(), property.estimate.value))
+    }
+
     /// Names of the properties whose range has a width.
     pub fn uncertain(&self) -> impl Iterator<Item = &str> {
         self.0
