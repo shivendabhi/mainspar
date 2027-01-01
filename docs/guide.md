@@ -82,9 +82,9 @@ for contender in result.ranked:
 
 ```
 Winner: None
-Flaps and V tail  2.47 kg, 2.05 to 3.54  span 1.70 m  battery 0.45 kg
-Flaps             2.48 kg, 2.05 to 3.59  span 1.75 m  battery 0.45 kg
-Plain wing        2.49 kg, 2.03 to 3.79  span 1.85 m  battery 0.47 kg
+Flaps and V tail  2.47 kg, 2.05 to 3.56  span 1.70 m  battery 0.45 kg
+Flaps             2.48 kg, 2.05 to 3.61  span 1.75 m  battery 0.45 kg
+Plain wing        2.49 kg, 2.03 to 3.83  span 1.85 m  battery 0.47 kg
 ```
 
 The three masses differ by 15 g, while the range of each is more than a kilogram wide. The range covers what nobody knows at this stage, such as how much glue you will use and how much drag the fittings add. A `winner` of `None` with several concepts in `ranked` means a tie. Choose between them for another reason, such as which one you can build best.
@@ -97,7 +97,7 @@ for driver in result.ranked[-1].drivers[:3]:
 ```
 
 ```
-allowance.as_built                           -0.037 to +0.217 kg
+allowance.as_built                           -0.037 to +0.229 kg
 max_lift.section of plain wings              +0.138 to -0.100 kg
 max_lift.section of wings with flaps         -0.102 to +0.078 kg
 ```
@@ -307,7 +307,7 @@ print(f"{built.wing.ribs} ribs, {built.wing.rib_spacing * 1000:.1f} mm apart")
 2.477 kg before, 2.450 kg with real parts
 wing spar                    30.1 g
 wing nose box               190.1 g
-wing ribs                    18.1 g
+wing ribs                    18.2 g
 horizontal tail spar          4.5 g
 horizontal tail sheeting      5.8 g
 horizontal tail ribs          1.3 g
@@ -321,7 +321,7 @@ body firewall and bulkhead   40.2 g
 body wing and gear mounts    59.4 g
 body floor                   13.0 g
 landing gear                158.8 g
-25 ribs, 72.6 mm apart
+25 ribs, 72.5 mm apart
 ```
 
 `built.aircraft` meets every requirement of the study with these parts. Its span and chord can differ a little from those of `best`, so work with `built.aircraft` from here on.
