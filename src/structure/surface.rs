@@ -99,6 +99,11 @@ const SECTION_CENTRE: f64 = 0.17;
 /// Of a part that covers the whole chord.
 const MID_CHORD: f64 = 0.25;
 
+/// How much further than the formulas ask the caps run towards the tip, divided by chord. A cap
+/// that gets thinner hands its load to the skin beside it, and the skin needs this length to
+/// spread it. Chosen from wings in CalculiX.
+const CAP_OVERLAP: f64 = 0.15;
+
 /// Mass items for a surface with its quarter chord at `quarter_chord`. The laminate of its
 /// sized skin is `skin_thickness` thick.
 pub fn surface_items<T: Scalar>(
@@ -239,9 +244,20 @@ impl<'a, T: Scalar> SizedSpar<'a, T> {
         Section::new(self.spar, self.skin, chord, thickness)
     }
 
+    /// Bending moment that the caps and the skin must carry without breaking. Where they work
+    /// together, it is the one a little closer to the root.
+    fn ultimate_moment(&self, station: &Station<T>) -> T {
+        let chord = self.surface.chord_at(station.fraction);
+        let working = self
+            .skin
+            .is_some_and(|(skin, _)| skin.greatest_strain(chord).is_some());
+        let overlap = chord * if working { CAP_OVERLAP } else { 0.0 };
+        (station.moment + station.shear * overlap) * self.safety_factor
+    }
+
     /// Area of one cap that carries the loads.
     fn strong_enough(&self, station: &Station<T>) -> T {
-        let moment = station.moment * self.safety_factor / self.strength_ratio;
+        let moment = self.ultimate_moment(station) / self.strength_ratio;
         let area = self.section(station).cap_area_for_moment(moment);
         larger(area, T::from(self.spar.minimum_cap_area))
     }
@@ -287,7 +303,7 @@ impl<'a, T: Scalar> SizedSpar<'a, T> {
             needed_web / self.strength_ratio,
             T::from(self.spar.minimum_web_thickness),
         );
-        let moment = station.moment * self.safety_factor;
+        let moment = self.ultimate_moment(station);
         let chord = self.surface.chord_at(station.fraction);
         SparSection {
             fraction: station.fraction,
@@ -405,6 +421,30 @@ mod tests {
         let mass = mass_within_deflection(&caps(0.0), 0.050);
         assert!((mass - 0.0467).abs() < 0.0004, "{mass}");
         assert_eq!(mass_within_deflection(&caps(0.0), 0.2), strong_enough);
+    }
+
+    /// A wing of constant chord carries the shear of 0.15 x 0.2 m on top of its bending moment.
+    #[test]
+    fn caps_that_work_with_a_skin_run_further_out() {
+        let skin = SizedSkin {
+            name: "skin",
+            laminate: CARBON,
+            shear_modulus: 1e9,
+            support: SkinSupport::Foam {
+                wrinkling_stress: 200e6,
+            },
+            coverage: 1.0,
+            stock_thickness: 0.0,
+        };
+        let spar = caps(0.0);
+        // Too thin to take any of the load.
+        let with_skin = SizedSpar::new(&spar, Some((&skin, 0.0)), &WING, LOADS);
+        let alone = SizedSpar::new(&spar, None, &WING, LOADS);
+        for station in &with_skin.limit.stations {
+            let needed = 1.5 * (station.moment + 0.03 * station.shear);
+            assert!((with_skin.ultimate_moment(station) - needed).abs() < 1e-9);
+            assert!((alone.ultimate_moment(station) - 1.5 * station.moment).abs() < 1e-9);
+        }
     }
 
     /// The skin alone has 50 GPa * 0.275387 * 0.2 * 0.02^2 * 0.0002 = 220.3 N m2, and the tip

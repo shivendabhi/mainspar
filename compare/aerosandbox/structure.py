@@ -18,6 +18,8 @@ SKIN_SECOND_MOMENT = 0.275387
 OUTLINE = 2.0393
 # How far the lift acts in front of the line that the wing twists around, in chords.
 LIFT_ARM = 0.15
+# How much further out the caps run than the bending moment asks for, in chords.
+CAP_OVERLAP = 0.15
 GLUE = M["allowance.glue"]
 AS_BUILT = M["allowance.as_built"]
 # Stress at which the skin and the web wrinkle on their foam.
@@ -145,7 +147,8 @@ def _spar_mass(surface, skin, load, max_deflection):
         modulus = M["carbon_laminate.modulus"]
         skin_stiffness = SKIN_SECOND_MOMENT * chord * thickness**2 * skin * modulus
         per_moment = np.maximum(per_moment, thickness / 2 * modulus / SKIN_STRESS)
-    least = moment * c.SAFETY_FACTOR * per_moment
+    overlap = CAP_OVERLAP if skin is not None else 0.0
+    least = (moment + shear * overlap * chord) * c.SAFETY_FACTOR * per_moment
     caps = np.maximum((least - skin_stiffness) / per_cap_area, M["practice.cap_area"])
     if max_deflection is not None:
         stiffness = caps * per_cap_area + skin_stiffness
