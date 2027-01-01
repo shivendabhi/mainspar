@@ -22,7 +22,7 @@ def lattice_slope(x, panels):
     return ZERO_LIFT_PER_CAMBER + bend * (1.5 - 2 * x)
 
 
-def _camber_line(x):
+def camber_line(x):
     front = x * (2 * CAMBER_PEAK - x) / CAMBER_PEAK**2
     rear = (1 - 2 * CAMBER_PEAK + x * (2 * CAMBER_PEAK - x)) / (1 - CAMBER_PEAK) ** 2
     return np.where(x < CAMBER_PEAK, front, rear)
@@ -34,8 +34,8 @@ def _outline(camber, thickness_ratio, flapped):
     x = 0.5 * (1 - np.cos(np.pi * steps / 80))
     shape = 0.2969 * np.sqrt(x) + x * (-0.1260 + x * (-0.3516 + x * (0.2843 - 0.1015 * x)))
     side = np.where(steps <= 0, 1.0, -1.0)
-    y = camber * _camber_line(x) + side * 5 * thickness_ratio * shape
-    hinge_height = camber * _camber_line(np.array([FLAP_HINGE]))[0]
+    y = camber * camber_line(x) + side * 5 * thickness_ratio * shape
+    hinge_height = camber * camber_line(np.array([FLAP_HINGE]))[0]
     turn = np.clip((x - FLAP_HINGE) / FLAP_BEND + 0.5, 0, 1) * np.radians(FLAP_ANGLE) * flapped
     dx, dy = x - FLAP_HINGE, y - hinge_height
     return np.stack(

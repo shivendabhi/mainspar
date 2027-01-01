@@ -101,7 +101,7 @@ fn wing_section(properties: &Properties) -> Result<MassList<f64>, PropertyError>
         &surface,
         &Airfoil::generic(),
         &construction,
-        0.0,
+        None,
         unloaded,
         [0.0; 3],
     );

@@ -22,6 +22,20 @@ pub struct SizedSkin {
     pub stock_thickness: f64,
 }
 
+/// A skin at its place on an airfoil.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ShapedSkin<'a, T> {
+    pub skin: &'a SizedSkin,
+    /// Of all laminate together.
+    pub thickness: T,
+    /// Second moment of area of both sides around the chord line, for a chord and an airfoil
+    /// thickness of one.
+    pub(super) second_moment: T,
+    /// How far the upper side gets from the line that the section bends around, divided by the
+    /// airfoil thickness.
+    pub(super) reach: T,
+}
+
 /// What keeps a skin from buckling when the wing bends.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum SkinSupport {
@@ -100,16 +114,48 @@ impl SizedSkin {
         Some(smaller(stress, T::from(strength)) / modulus)
     }
 
-    /// Second moment of area of both sides around the chord line, for a chord and an airfoil
-    /// thickness of one.
-    pub(super) fn second_moment<T: Scalar>(&self, airfoil: &Airfoil, skin_thickness: T) -> T {
+    /// The skin on an airfoil whose camber and thickness are divided by chord.
+    ///
+    /// The line that a section bends around goes through the middle of the spar, which carries most
+    /// of the load. It lies at the angle at which the skin does not bend the wing forwards or
+    /// backwards.
+    pub(super) fn on<T: Scalar>(
+        &self,
+        airfoil: &Airfoil,
+        [camber, thickness_ratio]: [T; 2],
+        thickness: T,
+    ) -> ShapedSkin<'_, T> {
         const STRIPS: u32 = 40;
         let width = self.coverage / f64::from(STRIPS);
-        let square = |strip: u32| {
-            let height = airfoil.half_thickness((f64::from(strip) + 0.5) * width);
-            height * height
-        };
-        skin_thickness * (2.0 * width * (0..STRIPS).map(square).sum::<f64>())
+        let places = || (0..STRIPS).map(|strip| (f64::from(strip) + 0.5) * width);
+        let squares = places().map(|x| airfoil.half_thickness(x).powi(2));
+
+        let spar = self.spar_place(airfoil);
+        let rise = |x: f64| airfoil.camber_line(x) - airfoil.camber_line(spar);
+        let slope = places().map(|x| rise(x) * (x - spar)).sum::<f64>()
+            / places().map(|x| (x - spar).powi(2)).sum::<f64>();
+        let reach = places().map(|x| {
+            camber / thickness_ratio * (rise(x) - slope * (x - spar)) + airfoil.half_thickness(x)
+        });
+        ShapedSkin {
+            skin: self,
+            thickness,
+            second_moment: thickness * (2.0 * width * squares.sum::<f64>()),
+            reach: reach.fold(T::from(0.5), larger),
+        }
+    }
+
+    /// Fraction of the chord. The spar is at the rear end of the skin, or where the airfoil is
+    /// thickest under a skin that goes all around it.
+    fn spar_place(&self, airfoil: &Airfoil) -> f64 {
+        if self.coverage < 1.0 {
+            return self.coverage;
+        }
+        let places = (1..100).map(|i| f64::from(i) / 100.0);
+        let height = |x: &f64| airfoil.half_thickness(*x);
+        places
+            .max_by(|a, b| height(a).total_cmp(&height(b)))
+            .expect("there are places along the chord")
     }
 }
 
@@ -153,16 +199,17 @@ pub(super) struct Section<T> {
 }
 
 impl<T: Scalar> Section<T> {
-    /// `skin` comes with its [`SizedSkin::second_moment`].
-    pub fn new(spar: &Spar, skin: Option<(&SizedSkin, T)>, chord: T, thickness: T) -> Self {
+    pub fn new(spar: &Spar, skin: Option<&ShapedSkin<T>>, chord: T, thickness: T) -> Self {
         let depth = thickness * spar.depth_ratio;
         let caps = depth * 0.5 * (spar.caps.modulus / spar.caps.strength);
-        let working = skin.and_then(|(skin, second_moment)| {
-            let stiffness = chord * thickness.powi(2) * second_moment * skin.laminate.modulus;
-            Some((stiffness, skin.greatest_strain(chord)?))
+        let working = skin.and_then(|own| {
+            let modulus = own.skin.laminate.modulus;
+            let stiffness = chord * thickness.powi(2) * own.second_moment * modulus;
+            let least = thickness * own.reach / own.skin.greatest_strain(chord)?;
+            Some((stiffness, larger(caps, least)))
         });
         let (skin_stiffness, least_per_moment) = match working {
-            Some((stiffness, strain)) => (stiffness, larger(caps, thickness * 0.5 / strain)),
+            Some(working) => working,
             None => (T::from(0.0), caps),
         };
         Self {
@@ -235,8 +282,8 @@ mod tests {
     /// A chord of 0.25 m, 30 mm thick, under 0.2 mm of skin.
     fn section() -> Section<f64> {
         let skin = skin(1.0);
-        let second_moment = skin.second_moment(&Airfoil::generic(), 0.0002);
-        Section::new(&spar(), Some((&skin, second_moment)), 0.25, 0.03)
+        let shaped = skin.on(&Airfoil::generic(), [0.0, 0.12], 0.0002);
+        Section::new(&spar(), Some(&shaped), 0.25, 0.03)
     }
 
     /// The thickness formula squared is a polynomial in the root of x. Its integral over
@@ -244,9 +291,26 @@ mod tests {
     #[test]
     fn the_second_moment_matches_the_exact_integral() {
         for (coverage, integral) in [(1.0, 0.137694), (0.45, 0.088019)] {
-            let found: f64 = skin(coverage).second_moment(&Airfoil::generic(), 1.0);
-            assert!((found / (2.0 * integral) - 1.0).abs() < 1e-3);
+            let skin = skin(coverage);
+            let found = skin.on(&Airfoil::generic(), [0.0, 0.12], 1.0_f64);
+            assert!((found.second_moment / (2.0 * integral) - 1.0).abs() < 1e-3);
+            assert!((found.reach - 0.5).abs() < 1e-3);
         }
+    }
+
+    /// Up to 40% of the chord, a unit of camber rises by 5 x - 6.25 x^2. With a spar at 40%, where
+    /// this is level, the skin in front of it lies at a slope of 0.75 * 6.25 * 0.4 = 1.875. At 30%
+    /// of the chord, where the airfoil is thickest, the skin is 1.875 * 0.1 - 6.25 * 0.1^2 = 0.125
+    /// above that line.
+    #[test]
+    fn camber_moves_the_skin_away_from_the_line_that_it_bends_around() {
+        let skin = skin(0.4);
+        let found = skin.on(&Airfoil::generic(), [0.03, 0.12], 0.0002_f64);
+        assert!(
+            (found.reach - (0.5 + 0.25 * 0.125)).abs() < 2.5e-3,
+            "{}",
+            found.reach
+        );
     }
 
     /// Caps of 5 mm2 that are 24 mm apart have 100 GPa * 5e-6 * 0.024^2 / 2 = 144 N m2. The
@@ -340,7 +404,8 @@ mod tests {
             support: SkinSupport::RibsOnly,
             ..skin(1.0)
         };
-        let with = Section::new(&spar(), Some((&skin, 1e-3)), 0.25, 0.03);
+        let shaped = skin.on(&Airfoil::generic(), [0.04, 0.12], 0.0002);
+        let with = Section::new(&spar(), Some(&shaped), 0.25, 0.03);
         assert_eq!(with, Section::new(&spar(), None, 0.25, 0.03));
     }
 }

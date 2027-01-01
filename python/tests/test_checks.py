@@ -82,12 +82,16 @@ class WingModel(unittest.TestCase):
                 self.assertAlmostEqual(found["wing strength"], 1.0, delta=0.10)
 
     @unittest.skipUnless(shutil.which(CALCULIX.words()[0]), "CalculiX is not installed")
-    def test_a_moulded_wing_holds_its_ultimate_lift(self):
-        for taper in (0.4, 1.0):
-            with self.subTest(taper):
-                models = replace(study("shell"), fixed={"wing_taper": taper})
+    def test_a_wing_holds_its_ultimate_lift(self):
+        for style, name, value in (
+            ("shell", "wing_taper", 0.4),
+            ("shell", "wing_taper", 1.0),
+            ("carbon-spar-ribs", "wing_span", 3.2),
+        ):
+            with self.subTest(style, fixed=(name, value)):
+                models = replace(study(style), fixed={name: value})
                 found = test_wing(models, models.size(PLAIN))
-                self.assertGreater(min(found.strength.values()), 0.98)
+                self.assertGreater(min(found.strength.values()), 1.0)
 
     def test_a_check_never_makes_a_wing_weaker(self):
         for strength, expected in ((1.2, 1.0), (0.9, 0.9)):

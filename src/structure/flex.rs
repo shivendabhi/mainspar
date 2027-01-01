@@ -8,7 +8,7 @@ use crate::loads::{GRAVITY, LoadRequirements, WingRatios};
 use crate::structure::beam::{HalfSpan, STRIPS};
 use crate::structure::section::torsion_stiffness;
 use crate::structure::surface::SizedSpar;
-use crate::structure::{SparSection, SurfaceConstruction, wing_loads};
+use crate::structure::{SparSection, SurfaceConstruction, wing_loads, wing_skin};
 
 /// Distance from the quarter chord back to the line that the wing twists around, divided by
 /// chord. An assumption.
@@ -55,8 +55,8 @@ impl<T: Scalar> WingFlex<T> {
             construction.sized_skin.as_ref()?,
         );
         let loads = wing_loads(&wing.surface, requirements, takeoff_mass);
-        let second_moment = skin.second_moment(&wing.airfoil, wing.skin);
-        let sized = SizedSpar::new(spar, Some((skin, second_moment)), &wing.surface, loads);
+        let shaped = wing_skin(wing, construction);
+        let sized = SizedSpar::new(spar, shaped, &wing.surface, loads);
         let tube = Tube {
             wing,
             root_stiffness: wing.surface.root_chord.powi(3)
@@ -296,11 +296,10 @@ mod tests {
         let flex = WingFlex::new(&wing, &construction, &requirements, 3.0, 24.0).unwrap();
         assert!(flex.tip_twist < 0.0);
         assert_eq!(flex.build_washout, 0.03 + flex.tip_twist);
-        let skin = construction.sized_skin.as_ref().unwrap();
         let loads = wing_loads(&wing.surface, &requirements, 3.0);
         let spar = construction.spar.as_ref().unwrap();
-        let second_moment = skin.second_moment(&wing.airfoil, wing.skin);
-        let sized = SizedSpar::new(spar, Some((skin, second_moment)), &wing.surface, loads);
+        let shaped = wing_skin(&wing, &construction);
+        let sized = SizedSpar::new(spar, shaped, &wing.surface, loads);
         assert!((sized.tip_deflection() / flex.tip_rise - 3.8).abs() < 1e-9);
     }
 

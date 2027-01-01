@@ -187,6 +187,11 @@ impl Airfoil {
         self.zero_lift + bend * (1.5 - 2.0 * x)
     }
 
+    /// Height of the camber line at a fraction of the chord, for a unit camber.
+    pub(crate) fn camber_line(&self, x: f64) -> f64 {
+        self.curves.camber_line(x)
+    }
+
     /// Distance from the camber line to the surface at a fraction of the chord, for a unit
     /// thickness.
     pub(crate) fn half_thickness(&self, x: f64) -> f64 {

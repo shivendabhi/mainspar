@@ -9,7 +9,7 @@ use crate::loads::{larger, smaller};
 use crate::mass::MassItem;
 use crate::material::{Layup, Solid};
 use crate::structure::beam::{HalfSpan, Station};
-use crate::structure::section::Section;
+use crate::structure::section::{Section, ShapedSkin};
 use crate::structure::{Core, SizedSkin};
 
 /// Two caps that taper with the load, joined by a web, from the root to the tip.
@@ -74,6 +74,17 @@ impl SurfaceConstruction {
     pub fn stock_skin(&self) -> f64 {
         self.sized_skin.map_or(0.0, |skin| skin.stock_thickness)
     }
+
+    /// The sized skin on an airfoil whose camber and thickness are divided by chord.
+    pub fn shaped_skin<T: Scalar>(
+        &self,
+        airfoil: &Airfoil,
+        proportions: [T; 2],
+        skin_thickness: T,
+    ) -> Option<ShapedSkin<'_, T>> {
+        let skin = self.sized_skin.as_ref()?;
+        Some(skin.on(airfoil, proportions, skin_thickness))
+    }
 }
 
 /// Loads on a surface, both halves together.
@@ -102,16 +113,16 @@ const MID_CHORD: f64 = 0.25;
 /// How much further than the formulas ask the caps run towards the tip, divided by the width of
 /// the skin. A cap that gets thinner hands its load to the skin beside it, and the skin needs this
 /// length to spread it. Chosen from wings in CalculiX.
-const CAP_OVERLAP: f64 = 0.15;
+const CAP_OVERLAP: f64 = 0.1;
 
-/// Mass items for a surface with its quarter chord at `quarter_chord`. The laminate of its
-/// sized skin is `skin_thickness` thick.
+/// Mass items for a surface with its quarter chord at `quarter_chord`. `skin` is the
+/// [`SurfaceConstruction::shaped_skin`] of its construction.
 pub fn surface_items<T: Scalar>(
     component: &str,
     surface: &Surface<T>,
     airfoil: &Airfoil,
     construction: &SurfaceConstruction,
-    skin_thickness: T,
+    skin: Option<ShapedSkin<T>>,
     loads: SurfaceLoads<T>,
     quarter_chord: [T; 3],
 ) -> Vec<MassItem<T>> {
@@ -122,10 +133,8 @@ pub fn surface_items<T: Scalar>(
         MassItem::calculated(format!("{component} {part}"), mass, position)
     };
 
-    let skin = construction.sized_skin.as_ref();
     let mut items = Vec::new();
     if let Some(spar) = &construction.spar {
-        let skin = skin.map(|skin| (skin, skin.second_moment(airfoil, skin_thickness)));
         let mass = SizedSpar::new(spar, skin, surface, loads).mass();
         items.push(item(SPAR, mass, 0.0));
         if construction.spar_joints > 0.0 {
@@ -145,8 +154,11 @@ pub fn surface_items<T: Scalar>(
         let mass = section_area(surface, airfoil) * surface.span * density;
         items.push(item(FOAM_CORE, mass, SECTION_CENTRE));
     }
-    if let Some(skin) = skin {
-        let mass = wetted_area(surface) * skin.areal_mass(skin_thickness) * skin.coverage;
+    if let Some(ShapedSkin {
+        skin, thickness, ..
+    }) = skin
+    {
+        let mass = wetted_area(surface) * skin.areal_mass(thickness) * skin.coverage;
         items.push(item(skin.name, mass, MID_CHORD));
     }
     for skin in &construction.skins {
@@ -196,7 +208,7 @@ pub struct SparSection<T> {
 /// A spar sized for the loads on it, with or without a skin that helps.
 pub(super) struct SizedSpar<'a, T> {
     spar: &'a Spar,
-    skin: Option<(&'a SizedSkin, T)>,
+    skin: Option<ShapedSkin<'a, T>>,
     surface: &'a Surface<T>,
     safety_factor: f64,
     /// See [`SurfaceLoads::strength`].
@@ -209,10 +221,9 @@ pub(super) struct SizedSpar<'a, T> {
 }
 
 impl<'a, T: Scalar> SizedSpar<'a, T> {
-    /// `skin` comes with its [`SizedSkin::second_moment`].
     pub fn new(
         spar: &'a Spar,
-        skin: Option<(&'a SizedSkin, T)>,
+        skin: Option<ShapedSkin<'a, T>>,
         surface: &'a Surface<T>,
         loads: SurfaceLoads<T>,
     ) -> Self {
@@ -241,7 +252,7 @@ impl<'a, T: Scalar> SizedSpar<'a, T> {
     fn section(&self, station: &Station<T>) -> Section<T> {
         let chord = self.surface.chord_at(station.fraction);
         let thickness = chord * self.surface.thickness_ratio;
-        Section::new(self.spar, self.skin, chord, thickness)
+        Section::new(self.spar, self.skin.as_ref(), chord, thickness)
     }
 
     /// Bending moment that the caps and the skin must carry without breaking. Where they work
@@ -249,7 +260,7 @@ impl<'a, T: Scalar> SizedSpar<'a, T> {
     fn ultimate_moment(&self, station: &Station<T>) -> T {
         let chord = self.surface.chord_at(station.fraction);
         let width = match self.skin {
-            Some((skin, _)) if skin.greatest_strain(chord).is_some() => skin.coverage,
+            Some(own) if own.skin.greatest_strain(chord).is_some() => own.skin.coverage,
             _ => 0.0,
         };
         (station.moment + station.shear * chord * (width * CAP_OVERLAP)) * self.safety_factor
@@ -310,7 +321,7 @@ impl<'a, T: Scalar> SizedSpar<'a, T> {
             depth: section.depth,
             cap_area,
             web_thickness,
-            skin_strain: self.skin.and_then(|(skin, _)| skin.greatest_strain(chord)),
+            skin_strain: self.skin.and_then(|own| own.skin.greatest_strain(chord)),
             web_stress,
             strength: (moment.re() > 0.0).then(|| {
                 let bending = section.greatest_moment(cap_area) / moment;
@@ -385,7 +396,7 @@ mod tests {
 
     fn spar_mass(
         spar: &Spar,
-        skin: Option<(&SizedSkin, f64)>,
+        skin: Option<ShapedSkin<f64>>,
         surface: &Surface<f64>,
         loads: SurfaceLoads<f64>,
     ) -> f64 {
@@ -423,7 +434,7 @@ mod tests {
         assert_eq!(mass_within_deflection(&caps(0.0), 0.2), strong_enough);
     }
 
-    /// A wing of constant chord carries the shear of 0.15 x 0.1 m on top of its bending moment.
+    /// A wing of constant chord carries the shear of 0.1 x 0.1 m on top of its bending moment.
     #[test]
     fn caps_that_work_with_a_skin_run_further_out() {
         let skin = SizedSkin {
@@ -437,11 +448,12 @@ mod tests {
             stock_thickness: 0.0,
         };
         let spar = caps(0.0);
-        // Too thin to take any of the load.
-        let with_skin = SizedSpar::new(&spar, Some((&skin, 0.0)), &WING, LOADS);
+        // Takes none of the load.
+        let thin = skin.on(&Airfoil::generic(), [0.0, 0.1], 0.0);
+        let with_skin = SizedSpar::new(&spar, Some(thin), &WING, LOADS);
         let alone = SizedSpar::new(&spar, None, &WING, LOADS);
         for station in &with_skin.limit.stations {
-            let needed = 1.5 * (station.moment + 0.015 * station.shear);
+            let needed = 1.5 * (station.moment + 0.01 * station.shear);
             assert!((with_skin.ultimate_moment(station) - needed).abs() < 1e-9);
             assert!((alone.ultimate_moment(station) - 1.5 * station.moment).abs() < 1e-9);
         }
@@ -465,13 +477,13 @@ mod tests {
             coverage: 1.0,
             stock_thickness: 0.0002,
         };
-        let second_moment = skin.second_moment(&Airfoil::generic(), 0.0002);
+        let shaped = skin.on(&Airfoil::generic(), [0.0, 0.1], 0.0002);
         let mass = |max_tip_deflection| {
             let loads = SurfaceLoads {
                 max_tip_deflection,
                 ..LOADS
             };
-            spar_mass(&caps(0.0), Some((&skin, second_moment)), &WING, loads)
+            spar_mass(&caps(0.0), Some(shaped), &WING, loads)
         };
         let stiff = mass(Some(0.0503 / 2.0));
         assert_eq!(mass(None), 0.0);
@@ -569,7 +581,7 @@ mod tests {
             &WING,
             &Airfoil::generic(),
             &construction,
-            0.0,
+            None,
             LOADS,
             [0.0; 3],
         );

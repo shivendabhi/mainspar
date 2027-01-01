@@ -14,7 +14,7 @@ pub use body::{BodyConstruction, CrossSection, Formers, Plate, PlateSize, Truss}
 pub use boom::{BoomConstruction, boom_slope};
 pub use flex::WingFlex;
 pub use range::mass_range;
-pub use section::{Core, SizedSkin, SkinSupport};
+pub use section::{Core, ShapedSkin, SizedSkin, SkinSupport};
 pub(crate) use style::SHEETING;
 pub use style::{BodyStyle, Style, TailStyle, WingStyle};
 pub(crate) use surface::{FOAM_CORE, RIBS, SPAR};
@@ -24,7 +24,7 @@ pub use surface::{
 
 use crate::Scalar;
 use crate::aero::Airfoil;
-use crate::design::{Design, Surface, Tail};
+use crate::design::{Design, Surface, Tail, Wing};
 use crate::loads::{GRAVITY, LoadRequirements};
 use crate::mass::{MassItem, MassList};
 use crate::structure::body::BodyLoads;
@@ -75,7 +75,7 @@ pub fn mass_list<T: Scalar>(
         &design.wing.surface,
         &design.wing.airfoil,
         &construction.wing,
-        design.wing.skin,
+        wing_skin(&design.wing, &construction.wing),
         wing_loads(&design.wing.surface, requirements, takeoff_mass),
         wing_position,
     );
@@ -187,7 +187,7 @@ fn tail_items<T: Scalar>(
             surface,
             &Airfoil::generic(),
             &construction.tail,
-            T::from(construction.tail.stock_skin()),
+            tail_skin(surface, &construction.tail),
             loads,
             position,
         );
@@ -208,6 +208,24 @@ fn tail_items<T: Scalar>(
         ..item
     }));
     items
+}
+
+fn wing_skin<'a, T: Scalar>(
+    wing: &Wing<T>,
+    construction: &'a SurfaceConstruction,
+) -> Option<ShapedSkin<'a, T>> {
+    let proportions = [wing.camber, wing.surface.thickness_ratio];
+    construction.shaped_skin(&wing.airfoil, proportions, wing.skin)
+}
+
+/// Tails have no camber.
+fn tail_skin<'a, T: Scalar>(
+    surface: &Surface<T>,
+    construction: &'a SurfaceConstruction,
+) -> Option<ShapedSkin<'a, T>> {
+    let proportions = [T::from(0.0), surface.thickness_ratio];
+    let thickness = T::from(construction.stock_skin());
+    construction.shaped_skin(&Airfoil::generic(), proportions, thickness)
 }
 
 fn tail_loads<T: Scalar>(surface: &Surface<T>, pressure: T, safety_factor: f64) -> SurfaceLoads<T> {
@@ -242,10 +260,7 @@ pub(crate) fn tail_spar(
     safety_factor: f64,
 ) -> Vec<SparSection<f64>> {
     let spar = construction.spar.as_ref().expect("every tail has a spar");
-    let skin = construction.sized_skin.as_ref().map(|skin| {
-        let thickness = construction.stock_skin();
-        (skin, skin.second_moment(&Airfoil::generic(), thickness))
-    });
+    let skin = tail_skin(surface, construction);
     let loads = tail_loads(surface, pressure, safety_factor);
     surface::SizedSpar::new(spar, skin, surface, loads).sections()
 }
