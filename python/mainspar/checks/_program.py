@@ -17,7 +17,7 @@ class Program:
 
     def words(self) -> list[str]:
         """The command, split into the program and its arguments."""
-        command = os.environ.get(self.variable, self.command)
+        command = os.environ.get(self.variable) or self.command
         return shlex.split(command.replace("\\", "/") if os.name == "nt" else command)
 
     def run(self, folder: str, argument: str, result: str) -> str:

@@ -205,6 +205,8 @@ class StudyTest(unittest.TestCase):
 
         with self.assertRaisesRegex(RuntimeError, "still changes after 2 rounds"):
             STUDY.refine(PLAIN, restless, rounds=2)
+        with self.assertRaisesRegex(ValueError, "at least two rounds"):
+            STUDY.refine(PLAIN, restless, rounds=1)
 
     def test_each_design_needs_its_own_numbers(self):
         with self.assertRaisesRegex(ValueError, "each design needs its own"):

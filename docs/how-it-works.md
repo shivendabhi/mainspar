@@ -113,7 +113,7 @@ A single ratio has a weakness. It puts the model right at one point, but not the
 
 Two checks run a program and hand its answer back as better numbers.
 
-The first builds the wing that mainspar sized out of small elements, with its skin, its web, its spar caps, and its foam or ribs. CalculiX bends it with the ultimate lift and twists it. The strain in each part, divided by the most that mainspar allows there, tells which part fails first. The tenth of the half span next to the root is left out, because the rigid clamp disturbs it. If CalculiX finds the wing weaker than the formulas do, mainspar makes the caps and the web thicker. If it finds the wing stronger, they get thinner.
+The first builds the wing that mainspar sized out of small elements, with its skin, its web, its spar caps, and its foam or ribs. CalculiX bends it with the ultimate lift and twists it. The strain in each part, divided by the most that mainspar allows there, tells which part fails first. The tenth of the half span next to the root is left out, because the rigid clamp disturbs it. If CalculiX finds the wing weaker than the formulas do, mainspar makes the caps and the web thicker. If it finds the wing stronger, they stay as they are, because one place with strength to spare says little about the others.
 
 The second puts the body into a flow of air in SU2. A round body needs only a flat slice of mesh, so a run takes about a minute. A box has more outside surface than a round body with the same section area, and its drag is taken to grow with its perimeter.
 

@@ -13,7 +13,7 @@ from test_study import PLAIN, STUDY
 
 from mainspar import Airfoil, Style, checks
 from mainspar.checks._body import WALL, mesh, outline
-from mainspar.checks._calculix import CALCULIX
+from mainspar.checks._calculix import CALCULIX, WingTest, test_wing
 from mainspar.checks._program import Program
 from mainspar.checks._su2 import SU2
 from mainspar.checks._wing import Fineness, Mesh, Wing
@@ -81,6 +81,21 @@ class WingModel(unittest.TestCase):
                 self.assertAlmostEqual(found["wing bending stiffness"], 1.0, delta=0.15)
                 self.assertAlmostEqual(found["wing strength"], 1.0, delta=0.10)
 
+    @unittest.skipUnless(shutil.which(CALCULIX.words()[0]), "CalculiX is not installed")
+    def test_a_moulded_wing_holds_its_ultimate_lift(self):
+        for taper in (0.4, 1.0):
+            with self.subTest(taper):
+                models = replace(study("shell"), fixed={"wing_taper": taper})
+                found = test_wing(models, models.size(PLAIN))
+                self.assertGreater(min(found.strength.values()), 0.98)
+
+    def test_a_check_never_makes_a_wing_weaker(self):
+        for strength, expected in ((1.2, 1.0), (0.9, 0.9)):
+            found = WingTest(1.0, 1.0, {"web": 2.0, "upper skin": strength}, formula=1.0)
+            with mock.patch.object(checks, "test_wing", return_value=found):
+                [better] = checks.calculix(STUDY, [None])
+            self.assertAlmostEqual(better["wing strength"], expected)
+
 
 class BodyModel(unittest.TestCase):
     def setUp(self):
@@ -113,6 +128,11 @@ class BodyModel(unittest.TestCase):
         with mock.patch.dict(os.environ, {"SU2": "no-such-program"}):
             with self.assertRaisesRegex(RuntimeError, "Install SU2 from"):
                 STUDY.refine(PLAIN, checks.su2)
+
+    @unittest.skipUnless(os.name == "nt", "only Windows has such paths")
+    def test_a_path_may_have_backslashes(self):
+        with mock.patch.dict(os.environ, {"SU2": r"C:\tools\SU2_CFD.exe"}):
+            self.assertEqual(SU2.words(), ["C:/tools/SU2_CFD.exe"])
 
     def test_a_program_without_a_result_is_an_error(self):
         silent = Program("Silent", f'"{sys.executable}" -c', "nowhere", "NO_SUCH_VARIABLE")

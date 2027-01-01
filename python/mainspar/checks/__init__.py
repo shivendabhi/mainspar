@@ -25,6 +25,9 @@ __all__ = ["Glide", "buckling", "calculix", "glide_drag", "su2"]
 def calculix(study: Study, aircraft: Sequence[Aircraft]) -> list[dict[str, float]]:
     """Stiffness and strength of each wing, divided by what the formulas say.
 
+    The strength is at most 1. One ratio stands for the whole wing, and parts of it could fail if
+    a larger one made the spar thinner everywhere.
+
     It takes the material data and the loads of mainspar, so it checks the formulas and not
     the materials.
     """
@@ -34,7 +37,7 @@ def calculix(study: Study, aircraft: Sequence[Aircraft]) -> list[dict[str, float
         {
             "wing bending stiffness": test.bending,
             "wing twist stiffness": test.twist,
-            "wing strength": min(test.strength.values()) / test.formula,
+            "wing strength": min(1.0, min(test.strength.values()) / test.formula),
         }
         for test in found
     ]
