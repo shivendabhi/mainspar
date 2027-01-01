@@ -25,19 +25,20 @@ __all__ = ["Glide", "buckling", "calculix", "glide_drag", "su2"]
 def calculix(study: Study, aircraft: Sequence[Aircraft]) -> list[dict[str, float]]:
     """Stiffness and strength of each wing, divided by what the formulas say.
 
-    The strength is at most 1. One ratio stands for the whole wing, and parts of it could fail if
-    a larger one made the spar thinner everywhere.
+    The strength is at most 1, and the same for the whole list. One ratio stands for a whole wing,
+    and parts of it could fail if a larger one made the spar thinner everywhere.
 
     It takes the material data and the loads of mainspar, so it checks the formulas and not
     the materials.
     """
     with ThreadPoolExecutor() as pool:
         found = list(pool.map(lambda own: test_wing(study, own), aircraft))
+    strength = min(min(test.strength.values()) / test.formula for test in found)
     return [
         {
             "wing bending stiffness": test.bending,
             "wing twist stiffness": test.twist,
-            "wing strength": min(1.0, min(test.strength.values()) / test.formula),
+            "wing strength": min(1.0, strength),
         }
         for test in found
     ]

@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import math
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import product
 from typing import Any, NamedTuple
 
@@ -65,7 +65,7 @@ class Style:
     caps: Material
     cap_strength: float
     web_place: float
-    """Fraction of the chord. For a shell it is an assumption."""
+    """Fraction of the chord. `Wing.of` puts the web of a shell where its airfoil is thickest."""
     closed: bool = False
     """The skin goes all the way around the airfoil. Otherwise it ends at the web."""
     skin_core: float = 0.0
@@ -111,15 +111,22 @@ class Wing:
     @classmethod
     def of(cls, study: Any, aircraft: Any) -> Wing:
         """The wing of an :class:`~mainspar.Aircraft` that a :class:`~mainspar.Study` gave."""
-        wing = aircraft.design.wing
+        wing, style = aircraft.design.wing, STYLES[study.style.wing]
+        airfoil = json.dumps(study.airfoil and study.airfoil._input())
+        thickness = wing.surface.thickness_ratio
+        if style.closed:
+            places = [place / 100 for place in range(1, 100)]
+            sides = _native.sides(airfoil, wing.camber, thickness, places)
+            _, thickest = max((up - low, place) for place, (up, low) in zip(places, sides))
+            style = replace(style, web_place=thickest)
         return cls(
-            style=STYLES[study.style.wing],
+            style=style,
             half_span=wing.surface.span / 2,
             root_chord=wing.surface.root_chord,
             tip_chord=wing.surface.tip_chord,
-            airfoil=json.dumps(study.airfoil and study.airfoil._input()),
+            airfoil=airfoil,
             camber=wing.camber,
-            thickness=wing.surface.thickness_ratio,
+            thickness=thickness,
             skin=wing.skin,
             spar=tuple(aircraft.wing_flex.spar),
         )

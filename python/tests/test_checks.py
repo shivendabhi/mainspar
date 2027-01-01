@@ -94,11 +94,11 @@ class WingModel(unittest.TestCase):
                 self.assertGreater(min(found.strength.values()), 1.0)
 
     def test_a_check_never_makes_a_wing_weaker(self):
-        for strength, expected in ((1.2, 1.0), (0.9, 0.9)):
-            found = WingTest(1.0, 1.0, {"web": 2.0, "upper skin": strength}, formula=1.0)
-            with mock.patch.object(checks, "test_wing", return_value=found):
-                [better] = checks.calculix(STUDY, [None])
-            self.assertAlmostEqual(better["wing strength"], expected)
+        for strengths, expected in (((1.2, 1.3), 1.0), ((0.9, 1.2), 0.9)):
+            found = [WingTest(1.0, 1.0, {"web": 2.0, "upper skin": own}, 1.0) for own in strengths]
+            with mock.patch.object(checks, "test_wing", side_effect=found):
+                better = checks.calculix(STUDY, [None, None])
+            self.assertEqual([own["wing strength"] for own in better], [expected, expected])
 
 
 class BodyModel(unittest.TestCase):
