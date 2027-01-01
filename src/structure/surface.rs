@@ -99,9 +99,9 @@ const SECTION_CENTRE: f64 = 0.17;
 /// Of a part that covers the whole chord.
 const MID_CHORD: f64 = 0.25;
 
-/// How much further than the formulas ask the caps run towards the tip, divided by chord. A cap
-/// that gets thinner hands its load to the skin beside it, and the skin needs this length to
-/// spread it. Chosen from wings in CalculiX.
+/// How much further than the formulas ask the caps run towards the tip, divided by the width of
+/// the skin. A cap that gets thinner hands its load to the skin beside it, and the skin needs this
+/// length to spread it. Chosen from wings in CalculiX.
 const CAP_OVERLAP: f64 = 0.15;
 
 /// Mass items for a surface with its quarter chord at `quarter_chord`. The laminate of its
@@ -248,11 +248,11 @@ impl<'a, T: Scalar> SizedSpar<'a, T> {
     /// together, it is the one a little closer to the root.
     fn ultimate_moment(&self, station: &Station<T>) -> T {
         let chord = self.surface.chord_at(station.fraction);
-        let working = self
-            .skin
-            .is_some_and(|(skin, _)| skin.greatest_strain(chord).is_some());
-        let overlap = chord * if working { CAP_OVERLAP } else { 0.0 };
-        (station.moment + station.shear * overlap) * self.safety_factor
+        let width = match self.skin {
+            Some((skin, _)) if skin.greatest_strain(chord).is_some() => skin.coverage,
+            _ => 0.0,
+        };
+        (station.moment + station.shear * chord * (width * CAP_OVERLAP)) * self.safety_factor
     }
 
     /// Area of one cap that carries the loads.
@@ -423,7 +423,7 @@ mod tests {
         assert_eq!(mass_within_deflection(&caps(0.0), 0.2), strong_enough);
     }
 
-    /// A wing of constant chord carries the shear of 0.15 x 0.2 m on top of its bending moment.
+    /// A wing of constant chord carries the shear of 0.15 x 0.1 m on top of its bending moment.
     #[test]
     fn caps_that_work_with_a_skin_run_further_out() {
         let skin = SizedSkin {
@@ -433,7 +433,7 @@ mod tests {
             support: SkinSupport::Foam {
                 wrinkling_stress: 200e6,
             },
-            coverage: 1.0,
+            coverage: 0.5,
             stock_thickness: 0.0,
         };
         let spar = caps(0.0);
@@ -441,7 +441,7 @@ mod tests {
         let with_skin = SizedSpar::new(&spar, Some((&skin, 0.0)), &WING, LOADS);
         let alone = SizedSpar::new(&spar, None, &WING, LOADS);
         for station in &with_skin.limit.stations {
-            let needed = 1.5 * (station.moment + 0.03 * station.shear);
+            let needed = 1.5 * (station.moment + 0.015 * station.shear);
             assert!((with_skin.ultimate_moment(station) - needed).abs() < 1e-9);
             assert!((alone.ultimate_moment(station) - 1.5 * station.moment).abs() < 1e-9);
         }

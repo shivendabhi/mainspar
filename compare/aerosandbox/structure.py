@@ -18,7 +18,8 @@ SKIN_SECOND_MOMENT = 0.275387
 OUTLINE = 2.0393
 # How far the lift acts in front of the line that the wing twists around, in chords.
 LIFT_ARM = 0.15
-# How much further out the caps run than the bending moment asks for, in chords.
+# How much further out the caps run than the bending moment asks for, in widths of
+# the skin. This one covers the whole chord.
 CAP_OVERLAP = 0.15
 GLUE = M["allowance.glue"]
 AS_BUILT = M["allowance.as_built"]

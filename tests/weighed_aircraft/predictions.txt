@@ -13,11 +13,11 @@ asat-daedalus-2026
   TOTAL                             2737.9  range 2095.9 to 3909.4
 
 atlantiksolar
-  wing                              2130.7
+  wing                              2115.1
   tail                               169.5
   body                               238.1
   boom                               194.3
-  TOTAL                             2732.6  range 1613.9 to 4659.8
+  TOTAL                             2717.0  range 1605.1 to 4632.4
 
 balsa-bullet
   wing                               342.4
@@ -27,11 +27,11 @@ balsa-bullet
   TOTAL                             1857.9  range 1526.5 to 2431.0
 
 beihang-solar
-  wing                              1974.1
+  wing                              1960.8
   tail                               160.9
   body                               241.3
   boom                                71.1
-  TOTAL                             2447.4  range 1401.8 to 4244.2
+  TOTAL                             2434.1  range 1394.2 to 4220.9
 
 blue-emu
   wing                               510.1
@@ -105,11 +105,11 @@ gatech-fuel-cell
   TOTAL                            15959.4  range 13305.1 to 21009.6
 
 helios-91
-  wing                              1363.9
+  wing                              1360.9
   tail                               172.9
   body                               222.0
   boom                               194.8
-  TOTAL                             3839.3  range 3036.2 to 5301.1
+  TOTAL                             3836.3  range 3035.6 to 5289.7
 
 hermes-cx7
   wing                               434.9
@@ -140,11 +140,11 @@ jeff
   TOTAL                             2727.7  range 2073.6 to 3878.4
 
 leeuav
-  wing                              1460.2
+  wing                              1457.2
   tail                                97.5
   body                               430.6
   boom                               122.3
-  TOTAL                             2110.7  range 1226.5 to 3679.3
+  TOTAL                             2107.7  range 1225.5 to 3670.2
 
 nood-rider-821
   wing                               313.1
@@ -175,11 +175,11 @@ polito-aetos-2026
   TOTAL                             3144.3  range 2337.7 to 4596.5
 
 sunsailor-1
-  wing                              1275.3
+  wing                              1273.7
   tail                                97.1
   body                               280.4
   boom                               174.4
-  TOTAL                             3630.1  range 2893.8 to 4937.0
+  TOTAL                             3628.5  range 2893.4 to 4930.8
 
 ubi-bock-2026
   wing                              1115.8

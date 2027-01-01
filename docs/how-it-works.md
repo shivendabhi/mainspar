@@ -66,7 +66,7 @@ The numbers behind the models are in `data/`, and [each one names its source](da
 
 The skin of the wing and its spar share the work. mainspar chooses the skin thickness together with the shape of the wing, and then sizes the spar for the loads.
 
-- **Bending.** The spar and a composite skin bend as one beam, and the spar caps carry what the skin leaves. A cap that gets thinner towards the tip hands its load to the skin next to it. The caps therefore run 0.15 chord further out than the bending moment asks for. The tips may not bend too far.
+- **Bending.** The spar and a composite skin bend as one beam, and the spar caps carry what the skin leaves. A cap that gets thinner towards the tip hands its load to the skin next to it. The caps therefore run further out than the bending moment asks for, by 15% of the width of the skin. The tips may not bend too far.
 - **Buckling.** No load that the wing is built for may wrinkle a skin on foam, or buckle a sandwich skin between two ribs. Balsa sheeting buckles early, so it counts as carrying no bending.
 - **Twist.** The skin and the web form a closed tube. The air may not twist the wing too far at the highest airspeed, and the airspeed at which the wing would twist off must be well above that.
 
