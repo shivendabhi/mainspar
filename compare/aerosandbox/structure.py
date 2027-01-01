@@ -20,7 +20,7 @@ OUTLINE = 2.0393
 LIFT_ARM = 0.15
 # How much further out the caps run than the bending moment asks for, in widths of
 # the skin. This one covers the whole chord.
-CAP_OVERLAP = 0.1
+CAP_OVERLAP = 0.15
 # Where the airfoil is thickest, which is where the spar is, and places all along the skin.
 SPAR_PLACE = 0.3
 SKIN_PLACES = (onp.arange(40) + 0.5) / 40

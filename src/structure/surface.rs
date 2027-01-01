@@ -113,7 +113,7 @@ const MID_CHORD: f64 = 0.25;
 /// How much further than the formulas ask the caps run towards the tip, divided by the width of
 /// the skin. A cap that gets thinner hands its load to the skin beside it, and the skin needs this
 /// length to spread it. Chosen from wings in CalculiX.
-const CAP_OVERLAP: f64 = 0.1;
+const CAP_OVERLAP: f64 = 0.15;
 
 /// Mass items for a surface with its quarter chord at `quarter_chord`. `skin` is the
 /// [`SurfaceConstruction::shaped_skin`] of its construction.
@@ -434,7 +434,7 @@ mod tests {
         assert_eq!(mass_within_deflection(&caps(0.0), 0.2), strong_enough);
     }
 
-    /// A wing of constant chord carries the shear of 0.1 x 0.1 m on top of its bending moment.
+    /// A wing of constant chord carries the shear of 0.15 x 0.1 m on top of its bending moment.
     #[test]
     fn caps_that_work_with_a_skin_run_further_out() {
         let skin = SizedSkin {
@@ -453,7 +453,7 @@ mod tests {
         let with_skin = SizedSpar::new(&spar, Some(thin), &WING, LOADS);
         let alone = SizedSpar::new(&spar, None, &WING, LOADS);
         for station in &with_skin.limit.stations {
-            let needed = 1.5 * (station.moment + 0.01 * station.shear);
+            let needed = 1.5 * (station.moment + 0.015 * station.shear);
             assert!((with_skin.ultimate_moment(station) - needed).abs() < 1e-9);
             assert!((alone.ultimate_moment(station) - 1.5 * station.moment).abs() < 1e-9);
         }

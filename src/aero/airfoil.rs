@@ -187,6 +187,15 @@ impl Airfoil {
         self.zero_lift + bend * (1.5 - 2.0 * x)
     }
 
+    /// Fraction of the chord where the airfoil is thickest.
+    pub(crate) fn thickest(&self) -> f64 {
+        let places = (1..100).map(|i| f64::from(i) / 100.0);
+        let height = |x: &f64| self.half_thickness(*x);
+        places
+            .max_by(|a, b| height(a).total_cmp(&height(b)))
+            .expect("there are places along the chord")
+    }
+
     /// Height of the camber line at a fraction of the chord, for a unit camber.
     pub(crate) fn camber_line(&self, x: f64) -> f64 {
         self.curves.camber_line(x)

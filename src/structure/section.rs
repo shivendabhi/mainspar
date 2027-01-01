@@ -116,9 +116,9 @@ impl SizedSkin {
 
     /// The skin on an airfoil whose camber and thickness are divided by chord.
     ///
-    /// The line that a section bends around goes through the middle of the spar, which carries most
-    /// of the load. It lies at the angle at which the skin does not bend the wing forwards or
-    /// backwards.
+    /// The line that a section bends around is taken to go through the middle of the spar, which is
+    /// right where the caps are large. It lies at the angle at which the skin does not bend the
+    /// wing forwards or backwards.
     pub(super) fn on<T: Scalar>(
         &self,
         airfoil: &Airfoil,
@@ -149,13 +149,10 @@ impl SizedSkin {
     /// thickest under a skin that goes all around it.
     fn spar_place(&self, airfoil: &Airfoil) -> f64 {
         if self.coverage < 1.0 {
-            return self.coverage;
+            self.coverage
+        } else {
+            airfoil.thickest()
         }
-        let places = (1..100).map(|i| f64::from(i) / 100.0);
-        let height = |x: &f64| airfoil.half_thickness(*x);
-        places
-            .max_by(|a, b| height(a).total_cmp(&height(b)))
-            .expect("there are places along the chord")
     }
 }
 
@@ -301,16 +298,15 @@ mod tests {
     /// Up to 40% of the chord, a unit of camber rises by 5 x - 6.25 x^2. With a spar at 40%, where
     /// this is level, the skin in front of it lies at a slope of 0.75 * 6.25 * 0.4 = 1.875. At 30%
     /// of the chord, where the airfoil is thickest, the skin is 1.875 * 0.1 - 6.25 * 0.1^2 = 0.125
-    /// above that line.
+    /// above that line. A skin all around has its spar at 30%. Sums over 100,000 strips give it a
+    /// reach of 0.6079 where the camber is as large as the thickness.
     #[test]
     fn camber_moves_the_skin_away_from_the_line_that_it_bends_around() {
-        let skin = skin(0.4);
-        let found = skin.on(&Airfoil::generic(), [0.03, 0.12], 0.0002_f64);
-        assert!(
-            (found.reach - (0.5 + 0.25 * 0.125)).abs() < 2.5e-3,
-            "{}",
-            found.reach
-        );
+        for (coverage, camber, expected) in [(0.4, 0.03, 0.5 + 0.25 * 0.125), (1.0, 0.12, 0.6079)] {
+            let skin = skin(coverage);
+            let found = skin.on(&Airfoil::generic(), [camber, 0.12], 0.0002_f64);
+            assert!((found.reach - expected).abs() < 2.5e-3, "{}", found.reach);
+        }
     }
 
     /// Caps of 5 mm2 that are 24 mm apart have 100 GPa * 5e-6 * 0.024^2 / 2 = 144 N m2. The

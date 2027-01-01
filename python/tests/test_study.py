@@ -59,7 +59,7 @@ class StudyTest(unittest.TestCase):
         self.assertEqual(result.winner, "plain")
         self.assertEqual(result.failed, [])
         aircraft = plain.aircraft
-        self.assertAlmostEqual(plain.merit.value, 7.46, delta=0.01)
+        self.assertAlmostEqual(plain.merit.value, 7.47, delta=0.01)
         self.assertAlmostEqual(aircraft.takeoff_mass, plain.merit.value, places=9)
         self.assertAlmostEqual(sum(aircraft.masses.values()), plain.merit.value, places=5)
         self.assertLess(plain.merit.low, plain.merit.value)

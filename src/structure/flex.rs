@@ -211,7 +211,7 @@ mod tests {
     use crate::aero::Airfoil;
     use crate::design::Surface;
     use crate::material::Properties;
-    use crate::structure::{BodyStyle, Style, TailStyle, WingStyle};
+    use crate::structure::{BodyStyle, Style, SurfaceLoads, TailStyle, WingStyle};
 
     fn straight() -> Wing<f64> {
         Wing {
@@ -269,6 +269,30 @@ mod tests {
             root_stiffness: 30.0,
         };
         assert!(tube.level_flight(0.0, 50.0)[STRIPS - 1] > 0.0);
+    }
+
+    #[test]
+    fn camber_asks_for_a_stronger_spar() {
+        let construction = STYLE.construction(&Properties::standard()).unwrap().wing;
+        let loads = SurfaceLoads {
+            limit: 400.0,
+            safety_factor: 1.5,
+            max_tip_deflection: None,
+            bending_stiffness: 1.0,
+            strength: 1.0,
+        };
+        let root_cap = |camber| {
+            let wing = Wing {
+                camber,
+                ..straight()
+            };
+            let (spar, skin) = (
+                construction.spar.as_ref().unwrap(),
+                wing_skin(&wing, &construction),
+            );
+            SizedSpar::new(spar, skin, &wing.surface, loads).sections()[0].cap_area
+        };
+        assert!(root_cap(0.04) > 1.02 * root_cap(0.0));
     }
 
     /// The spar is sized at a load of 3.8 times the weight, so the tips rise 3.8 times as far

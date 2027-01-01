@@ -84,7 +84,7 @@ for contender in result.ranked:
 Winner: None
 Flaps and V tail  2.47 kg, 2.05 to 3.56  span 1.70 m  battery 0.45 kg
 Flaps             2.48 kg, 2.05 to 3.61  span 1.75 m  battery 0.45 kg
-Plain wing        2.49 kg, 2.03 to 3.83  span 1.85 m  battery 0.47 kg
+Plain wing        2.49 kg, 2.03 to 3.83  span 1.84 m  battery 0.47 kg
 ```
 
 The three masses differ by 15 g, while the range of each is more than a kilogram wide. The range covers what nobody knows at this stage, such as how much glue you will use and how much drag the fittings add. A `winner` of `None` with several concepts in `ranked` means a tie. Choose between them for another reason, such as which one you can build best.
@@ -97,7 +97,7 @@ for driver in result.ranked[-1].drivers[:3]:
 ```
 
 ```
-allowance.as_built                           -0.037 to +0.236 kg
+allowance.as_built                           -0.037 to +0.238 kg
 max_lift.section of plain wings              +0.138 to -0.100 kg
 max_lift.section of wings with flaps         -0.102 to +0.078 kg
 ```
