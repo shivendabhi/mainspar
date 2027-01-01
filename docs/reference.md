@@ -305,7 +305,7 @@ A `Part` has a `name`, a `mass`, a `position` in metres from the nose (aft, righ
 
 | Field | Unit | Meaning |
 |---|---|---|
-| `spar` | | Sections of the spar from the root to the tip. Each has its `fraction` of the way to the tip, its `depth`, the `cap_area` of one cap, and its `web_thickness`. `skin_strain` and `web_stress` are the most that the skin takes in compression and the web in shear. `strength` is the lift at which the first part fails there by the formulas, divided by the ultimate lift |
+| `spar` | | Sections of the spar from the root to the tip. Each has its `fraction` of the way to the tip, its `depth`, the `cap_area` of one cap, and its `web_thickness`. `skin_strain` and `web_stress` are the most that the skin takes in compression and the web in shear. `strength` is the lift at which the first part fails there by the formulas, divided by the ultimate lift. Where a skin helps to carry the bending, it counts the extra length that the caps run towards the tip |
 | `ultimate_lift` | N | Lift that the whole wing must carry without breaking |
 | `ratios` | | What better numbers make of the `bending` stiffness, the `twist` stiffness, and the `strength` of the wing. 1 without a correction |
 | `torsion_stiffness` | N m² | Stiffness against twist at the root. It changes with the cube of the chord |
